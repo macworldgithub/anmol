@@ -1,0 +1,5 @@
+# Reference screenshots contain real client data: keep local only
+research/screenshots/
+research/raw/
+node_modules/
+dist/

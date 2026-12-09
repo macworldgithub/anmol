@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { DayView, TimelineView, WeekView, us, weekStart } from './CalendarViews'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCalendarDays, faCaretDown, faChevronLeft, faChevronRight, faFileExcel, faPalette, faBan } from '@fortawesome/free-solid-svg-icons'
+import { faComment } from '@fortawesome/free-regular-svg-icons'
+import { Button, STATUS_COLOR } from '../components/ui'
+import { CheckList, FiltersButton, SearchBox, STYLE_FILTERS, StatusPill, ViewDropdown, cx } from '../components/kit'
+import { BLOCKED, EVENTS, HOLIDAYS, OWNERS, STATUSES, TODAY } from '../data/seed'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+type Mode = 'month' | 'week' | 'day' | 'timeline'
+const MODES: Mode[] = ['month', 'week', 'day', 'timeline']
+const modeFromHash = (h: string): Mode => (MODES.find(m => h.startsWith(`#/${m}`)) ?? 'month')
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** "4:00 pm" -> "4p", "10:30 am" -> "10:30a" */
+const shortTime = (t: string) => t.replace(':00', '').replace(/\s?(a|p)m$/, '$1')
+const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n) + '...' : s)
+
+export default function Calendar() {
+  const [month, setMonth] = useState(new Date(2026, 11, 1))
+  const [cursor, setCursor] = useState(new Date(TODAY + 'T12:00:00'))
+  const [q, setQ] = useState('')
+  const loc = useLocation()
+  const nav = useNavigate()
+  const mode = modeFromHash(loc.hash)
+  const setMode = (m: string) => nav({ hash: `#/${m}` })
+  useEffect(() => { if (!loc.hash) nav({ hash: '#/month' }, { replace: true }) }, [loc.hash, nav])
+  const [styles, setStyles] = useState('all')
+
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const start = new Date(first)
+  start.setDate(1 - ((first.getDay() + 6) % 7))
+  const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d })
+  const weeks = Array.from({ length: 6 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter(w => w.some(d => d.getMonth() === month.getMonth()))
+  const shift = (n: number) => {
+    if (mode === 'month') return setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1))
+    const d = new Date(cursor); d.setDate(d.getDate() + n * (mode === 'week' ? 7 : 1)); setCursor(d)
+  }
+  const unit = mode === 'month' ? 'Month' : mode === 'week' ? 'Week' : 'Day'
+  const today = () => { setMonth(new Date(2026, 11, 1)); setCursor(new Date(TODAY + 'T12:00:00')) }
+  const ws = weekStart(cursor); const we = new Date(ws); we.setDate(ws.getDate() + 6)
+  const events = EVENTS.filter(e => e.name.toLowerCase().includes(q.toLowerCase()))
+
+  return (
+    <div className="min-h-[calc(100vh-54px)] bg-white px-[10px] pt-[5px] pb-[20px]">
+      <div className="flex items-center justify-between px-[10px] pt-[5px]">
+        <div className="flex gap-[10px]">
+          <ViewDropdown icon={faCalendarDays} value={mode} onChange={setMode} options={[{ value: 'month', label: 'Month View' }, { value: 'week', label: 'Week View' }, { value: 'day', label: 'Day View' }, { value: 'timeline', label: 'Timeline View' }]} />
+          <ViewDropdown icon={faCalendarDays} value={styles} onChange={setStyles} options={[{ value: 'all', label: 'All Event Styles' }, { value: 'onsite', label: 'On-Site Events' }, { value: 'catering', label: 'Catering Events' }]} />
+        </div>
+        <div className="flex items-center gap-[10px]">
+          <SearchBox value={q} onChange={setQ} width={196} />
+          <button className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full bg-primary text-[12px] text-white" title="Color key"><FontAwesomeIcon icon={faPalette} /></button>
+          <FiltersButton sections={[
+            { title: 'Favorites', body: <a href="#" className="text-[13px]">Save current filters as…</a> },
+            { title: 'Status', body: <CheckList items={STATUSES.map(s => ({ key: s, label: <StatusPill status={s} /> }))} /> },
+            { title: 'Locations & Rooms', body: <CheckList items={['Anmol', 'Banquets', 'Clubs', 'Dining Room (Food Tastings)', 'Drop-Off', 'Hotel', 'In House', 'Pick-Up']} /> },
+            { title: 'Owners', body: <CheckList items={OWNERS} /> },
+            { title: 'Event Style', body: <CheckList items={STYLE_FILTERS} /> },
+            { title: 'Color By', body: <div className="space-y-[4px] text-[13px]">{['Room', 'Location', 'Status', 'Event Style'].map(c => <label key={c} className="flex items-center gap-[8px]"><input type="radio" name="colorby" defaultChecked={c === 'Status'} className="accent-primary" />{c}</label>)}</div> },
+            { title: 'Advanced Filters', body: <a href="#" className="text-[13px]">Show</a> },
+          ]} />
+        </div>
+      </div>
+
+      <div className="mt-[5px] flex items-center justify-between px-[10px]">
+        <Button variant="white" size="sm" className="text-heading" onClick={() => shift(-1)}><FontAwesomeIcon icon={faChevronLeft} className="text-[9px]" />Previous {unit}</Button>
+        {mode !== 'month' ? (
+          <div className="flex items-center gap-[5px]">
+            <div className="flex h-[34px] items-center border border-[#e5e6e7] text-[14px] text-[#888]">
+              <span className="flex h-full w-[36px] items-center justify-center border-r border-[#e5e6e7] text-heading"><FontAwesomeIcon icon={faCalendarDays} className="text-[12px]" /></span>
+              {mode === 'week'
+                ? <span className="bg-[#eee] px-[6px] leading-[32px]">{us(ws)} - {us(we)}</span>
+                : <><span className="border-r border-[#e5e6e7] px-[6px] leading-[32px]">{cursor.toLocaleDateString('en-US', { weekday: 'short' })}</span><span className="w-[88px] px-[6px]">{us(cursor)}</span></>}
+            </div>
+            <Button size="sm" className="py-[6px]" onClick={today}>Today</Button>
+          </div>
+        ) : (
+        <div className="flex items-center gap-[5px]">
+          <select value={month.getMonth()} onChange={e => setMonth(new Date(month.getFullYear(), +e.target.value, 1))} className="h-[34px] w-[95px] border border-[#e5e6e7] px-[4px] text-[14px] text-[#888]">
+            {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+          </select>
+          <select value={month.getFullYear()} onChange={e => setMonth(new Date(+e.target.value, month.getMonth(), 1))} className="h-[34px] w-[72px] border border-[#e5e6e7] px-[4px] text-[14px] text-[#888]">
+            {[2025, 2026, 2027, 2028].map(y => <option key={y}>{y}</option>)}
+          </select>
+          <Button size="sm" className="py-[6px]" onClick={today}>Today</Button>
+        </div>
+        )}
+        <Button variant="white" size="sm" className="text-heading" onClick={() => shift(1)}>Next {unit}<FontAwesomeIcon icon={faChevronRight} className="text-[9px]" /></Button>
+      </div>
+
+      {mode !== 'month' && (
+        <div className="mt-[10px] border-t border-[#ddd] pt-[14px]">
+          {mode === 'week' && <WeekView cursor={cursor} events={events} />}
+          {mode === 'day' && <DayView cursor={cursor} events={events} />}
+          {mode === 'timeline' && <TimelineView cursor={cursor} events={events} />}
+        </div>
+      )}
+      {mode === 'month' && <>
+      <table className="mt-[10px] w-full table-fixed border-collapse">
+        <thead>
+          <tr>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <th key={d} className="border border-[#ddd] text-[14px] leading-[20px] font-bold text-heading">{d}</th>)}</tr>
+        </thead>
+        <tbody>
+          {weeks.map((w, wi) => (
+            <tr key={wi}>
+              {w.map(d => {
+                const key = iso(d)
+                const other = d.getMonth() !== month.getMonth()
+                const isToday = key === TODAY
+                const holiday = HOLIDAYS[key]
+                const blocked = BLOCKED.includes(key)
+                const dayEvents = events.filter(e => e.date === key)
+                return (
+                  <td key={key} className={cx('h-[100px] border border-[#ddd] align-top', other && 'bg-[#eee]', isToday && 'bg-[#fcfce3]')}>
+                    <div className="flex items-start justify-between px-[4px] pt-[2px]">
+                      {blocked
+                        ? <span className="text-[9px] leading-[14px] text-[#777]"><FontAwesomeIcon icon={faBan} className="mr-[2px]" />Blocked - Seek Approval</span>
+                        : <FontAwesomeIcon icon={faComment} className="mt-[3px] text-[10px] text-primary" />}
+                      <span className="text-[14px] leading-[20px] text-heading">{d.getDate()}</span>
+                    </div>
+                    <div className="space-y-[2px] px-[2px] pt-[3px] pb-[6px]">
+                      {holiday && (
+                        <div className="bg-[#bde8f7] px-[4px] py-[1px] text-[12px] leading-[18px] text-body"><FontAwesomeIcon icon={faCalendarDays} className="mr-[4px] text-[10px]" />{holiday}</div>
+                      )}
+                      {dayEvents.map(e => (
+                        <Link key={e.id} to={`/events/${e.id}`} className="block px-[2px] py-[1px] text-[10.5px] leading-[15px] font-bold text-white hover:no-underline hover:brightness-95" style={{ background: STATUS_COLOR[e.status] }}>
+                          {shortTime(e.start)} {trunc(e.name, 22)} • {trunc(e.room, 18)}{e.guests !== undefined && ` (${e.guests})`}
+                        </Link>
+                      ))}
+                    </div>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="mt-[10px] flex justify-end"><Button variant="white" className="border-line"><FontAwesomeIcon icon={faFileExcel} />Export</Button></div>
+      </>}
+      <span className="hidden"><FontAwesomeIcon icon={faCaretDown} /></span>
+    </div>
+  )
+}

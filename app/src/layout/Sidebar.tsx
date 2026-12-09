@@ -1,0 +1,105 @@
+import { Link, NavLink } from 'react-router-dom'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
+import {
+  faGaugeHigh, faBullhorn, faUserGroup, faBinoculars, faLocationDot, faBoxArchive,
+} from '@fortawesome/free-solid-svg-icons'
+import {
+  faCalendar, faComments, faBookmark, faRectangleList, faSquareCheck, faBuilding, faChartBar,
+  faStar, faLightbulb,
+} from '@fortawesome/free-regular-svg-icons'
+import { BRAND } from '../brand'
+import { RECENTLY_VIEWED } from '../data/seed'
+
+const PRIMARY: { to: string; label: string; icon: IconDefinition }[] = [
+  { to: '/', label: 'Dashboard', icon: faGaugeHigh },
+  { to: '/calendar', label: 'Calendar', icon: faCalendar },
+  { to: '/discussion_center', label: 'Discussions', icon: faComments },
+  { to: '/leads', label: 'Leads', icon: faBullhorn },
+  { to: '/bookings', label: 'Bookings', icon: faBookmark },
+  { to: '/events', label: 'Events', icon: faRectangleList },
+  { to: '/tasks', label: 'Tasks', icon: faSquareCheck },
+  { to: '/contacts', label: 'Contacts', icon: faUserGroup },
+  { to: '/accounts', label: 'Accounts', icon: faBuilding },
+  { to: '/reports', label: 'Reports', icon: faChartBar },
+]
+
+const SECONDARY: { label: string; icon: IconDefinition }[] = [
+  { label: 'Marketplace', icon: faBoxArchive },
+  { label: 'Success Center', icon: faBinoculars },
+  { label: 'Partnerships', icon: faStar },
+  { label: 'Productivity +', icon: faLightbulb },
+]
+
+const row = 'relative box-border flex items-center pr-[10px] pl-[14px] py-[6px] no-underline hover:no-underline'
+
+export function Sidebar({ collapsed }: { collapsed: boolean }) {
+  return (
+    <nav
+      className="fixed inset-y-0 left-0 z-[2001] flex flex-col overflow-y-auto bg-nav font-medium text-nav-text-active [scrollbar-width:none]"
+      style={{ width: collapsed ? 46 : 210 }}
+    >
+      {/* Logo: our own wordmark, 22px tall like the reference */}
+      <div className="flex items-center p-4">
+        <span className="text-[19px] leading-[22px] font-semibold tracking-[-0.2px] text-white">
+          {collapsed ? BRAND.name[0].toLowerCase() : BRAND.name.toLowerCase()}
+          <span className="text-avatar">•</span>
+        </span>
+      </div>
+
+      <a className={`${row} h-[42px] gap-2 text-white hover:bg-nav-active`} href="#">
+        <FontAwesomeIcon icon={faLocationDot} className="w-4 text-[16px]" />
+        {!collapsed && <span className="truncate text-[14px] leading-[19.88px]">{BRAND.location}</span>}
+      </a>
+
+      <ul className="m-0 list-none p-0">
+        {PRIMARY.map(item => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `${row} h-[46px] gap-[14px] ${isActive ? 'nav-swoop bg-nav-active text-nav-text-active' : 'text-nav-text hover:bg-nav-active hover:text-nav-text-active'}`
+              }
+            >
+              <FontAwesomeIcon icon={item.icon} className="w-4 shrink-0 text-[16px]" />
+              {!collapsed && <span className="truncate text-[14px] leading-[19.88px]">{item.label}</span>}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+
+      <hr className="my-2 h-px shrink-0 border-0 bg-[rgba(250,251,247,0.2)]" />
+
+      {!collapsed && (
+        <>
+          <h3 className="m-0 px-[10px] py-1 text-[14px] leading-[1.42] font-bold text-white">Recently Viewed</h3>
+          <ul className="m-0 list-none p-0">
+            {RECENTLY_VIEWED.map(rv => (
+              <li key={rv.name}>
+                <Link to={rv.to} className={`${row} h-[28px] gap-[10px] text-nav-text hover:bg-nav-active hover:no-underline`}>
+                  <span className="box-border inline-flex min-h-4 min-w-4 items-center justify-center rounded-[4px] border border-rv-chip bg-rv-chip p-[2px] text-[10px] leading-[10px] font-bold text-rv-chip-text">
+                    {rv.type}
+                  </span>
+                  <span className="truncate text-[12px] leading-[18px] font-medium text-nav-text">{rv.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <hr className="my-2 h-px shrink-0 border-0 bg-[rgba(250,251,247,0.2)]" />
+        </>
+      )}
+
+      <ul className="m-0 list-none p-0">
+        {SECONDARY.map(item => (
+          <li key={item.label}>
+            <a href="#" className={`${row} h-[42px] gap-[14px] text-nav-text hover:bg-nav-active hover:text-nav-text-active`}>
+              <FontAwesomeIcon icon={item.icon} className="w-4 shrink-0 text-[16px]" />
+              {!collapsed && <span className="truncate text-[14px] leading-[19.88px]">{item.label}</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

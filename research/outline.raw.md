@@ -1,0 +1,991 @@
+## 01-dashboard  (Dashboard - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Dashboard
+- button: Last 7 Days
+- button: Last 30 Days
+- button: Last 6 Months
+- h2: Incoming Leads
+- h3: for the last 7 days
+- h2: 25 Leads
+- h2: 15 Events
+- h2: $135,827.51
+- button: Next 7 Days
+- button: Next 30 Days
+- button: Next 6 Months
+- h2: Upcoming Events
+- h3: for the next 7 days
+- h2: 9 Events
+- h2: $13,697.00
+- h3: Monthly Event Sales Goals (12/1/2026 - 12/31/2026)
+- div: Prev Dec 2026 Next
+- button: Prev
+- button: Next
+- col: Mon
+- col: Tue
+- col: Wed
+- col: Thu
+- col: Fri
+- col: Sat
+- col: Sun
+- label: 1
+- label: 2
+- label: 4
+- label: 3
+- div: New Leads
+- h2: New Leads
+- div: New Direct Book Events
+- h2: New Direct Book Events
+- div: Events in the Next 7 Days owner / manager Please Select Abrar Aly Ahme
+- h2: Events in the Next 7 Days
+- field(select-one): Please Select Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Cate
+- field(select-one): Most Recent First Least Recent First
+- col: Status
+- col: Name
+- col: Who
+- col: When
+- col: Where
+- label: C
+- h4: Muhammad Ismail - Pick-Up
+- h4: Muhammad Ismail
+- h4: Wed, Dec 9, 2026
+- h4: Pick-Up
+- h4: Nikita and Tejen- Wedding Ceremony (Food Tasting)
+- h4: Victoria Schultz
+- h4: Thu, Dec 10, 2026
+- h4: Dining Room (Food Tastings)
+- h4: Juveria- Engagement Ceremony- Food Tasting Meeting
+- h4: Juveria Masood
+- h4: Fri, Dec 11, 2026
+- h4: Katie & Ben - Wedding Reception
+- h4: Katie Elliott
+- h4: Sat, Dec 12, 2026
+- h4: Clubs
+- h4: Najwa Private Event- Pickup
+- h4: Najwa Saeed
+- h4: Aadil Kothawala - Pick up
+- h4: Aadil Kothawala
+- label: D
+- h4: Khalid Ghori - Pick-Up
+- h4: Khalid Ghori
+- h4: Chandler's Chophouse Grille & Banquets - 12/13/26
+- h4: Amy Garstki
+- h4: Sun, Dec 13, 2026
+- h4: Banquets
+- h4: Mohammad Khusro - Drop-Off
+- h4: Mohammad Khusro
+- h4: Drop-Off
+- div: Add Task No Grouping Priority: High–Low Priority: Low–High
+- button: Add Task
+- field(select-one): No Grouping Priority: High–Low Priority: Low–High
+- div: My Tasks due this Week
+- h2: My Tasks due this Week
+- div: My Overdue Tasks
+- h2: My Overdue Tasks
+- button: Break Time?
+
+## 04-calendar  (Calendar - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Filters
+- h4: Favorites
+- button: Save current filters as…
+- h4: Status
+- field(checkbox): pending
+- label: PENDING
+- field(checkbox): prospect
+- label: PROSPECT
+- field(checkbox): tentative
+- label: TENTATIVE
+- field(checkbox): definite
+- label: DEFINITE
+- field(checkbox): closed
+- label: CLOSED
+- field(checkbox): lost
+- label: LOST
+- field(checkbox): waitlist
+- label: WAITLIST
+- h4: Locations & Rooms
+- button: Click to modify
+- h4: Owners
+- h4: Event Style
+- field(checkbox): onpremise
+- label: ON-PREMISE EVENT
+- field(checkbox): largeparty
+- label: LARGE PARTY RESERVATION
+- field(checkbox): catering
+- label: FULL-SERVICE CATERING
+- field(checkbox): pickup
+- label: PICK-UP CATERING
+- field(checkbox): dropoff
+- label: DROP-OFF CATERING
+- h4: Color By
+- field(radio): room
+- label: Room
+- field(radio): location
+- label: Location
+- field(radio): status
+- label: Status
+- field(radio): event_style
+- label: Event Style
+- h4: Advanced Filters
+- button: Show
+- h4: Custom Fields
+- button: Month View
+- menu-item: Month
+- menu-item: Week
+- menu-item: Day
+- menu-item: Timeline
+- button: All Event Styles
+- menu-item: All Event Styles
+- menu-item: On-Site
+- menu-item: Catering
+- field(text): Search by Name...
+- button: Filters
+- button: Previous Month
+- field(select-one): January February March April May June July August September October No
+- field(select-one): 2005 2006 2007 2008 2009 2010 2011 2012 2013 2014 2015 2016 2017 2018 
+- button: Today
+- button: Next Month
+- col: Mon
+- col: Tue
+- col: Wed
+- col: Thu
+- col: Fri
+- col: Sat
+- col: Sun
+- button: Export
+
+## 05-discussions  (Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Discussion Center
+- field(text): Search discussions
+- field(checkbox): on
+
+## 06-leads  (Leads - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Filters
+- h4: Date Range Field
+- field(select-one): Lead Submitted Lead Requested Date Lead Converted Event Date Turned Do
+- h4: Order By
+- field(select-one): Lead Submitted Lead Requested Date
+- field(select-one): Desc Asc
+- h4: Locations
+- button: Click to modify
+- h4: Lead Sources
+- h4: Owners
+- h4: Event Style
+- field(checkbox): onpremise
+- label: ON-PREMISE EVENT
+- field(checkbox): largeparty
+- label: LARGE PARTY RESERVATION
+- field(checkbox): catering
+- label: FULL-SERVICE CATERING
+- field(checkbox): pickup
+- label: PICK-UP CATERING
+- field(checkbox): dropoff
+- label: DROP-OFF CATERING
+- h1: Leads
+- button: Not Converted
+- menu-item: Not Converted
+- menu-item: Converted to Contacts
+- menu-item: Converted to Bookings/Events
+- menu-item: Turned Down
+- menu-item: Deleted
+- field(text): Search by Name...
+- button: Filters
+- button: Export
+- menu-item: Convert
+- menu-item: Comment
+- menu-item: Turn Down
+- menu-item: Edit
+- h4: Amina Hyder
+- button: Action
+- h4: Fatima Nazeer
+- h4: Aisha Khan
+- h4: Fuad Arshad
+- h4: Uzma Imam
+- h4: Asma Chheliya
+- h4: Niamh Haran
+- h4: Zaka Khan
+- h4: Syed Razi
+- h4: Buttar Gohar
+- h4: SUHAIL KHAN
+- h4: Anthony Joseph
+- h4: Adriana Haq
+- h4: Farooq Aliya
+- h4: Mian Riaz
+- h4: Masumi Patel
+- h4: Eram Mashadi
+- h4: Leo Melette
+
+## 07-bookings  (Bookings - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Filters
+- h4: Status
+- field(checkbox): pending
+- label: PENDING
+- field(checkbox): prospect
+- label: PROSPECT
+- field(checkbox): tentative
+- label: TENTATIVE
+- field(checkbox): definite
+- label: DEFINITE
+- field(checkbox): closed
+- label: CLOSED
+- field(checkbox): lost
+- label: LOST
+- field(checkbox): waitlist
+- label: WAITLIST
+- h4: Locations
+- button: Click to modify
+- h4: Owners
+- h4: Order by
+- field(select-one): Latest Bookings First Earliest Bookings First
+- h4: Advanced Filters
+- button: Show
+- h4: Custom Fields
+- h1: Bookings
+- button: Upcoming Bookings
+- menu-item: Upcoming Bookings
+- menu-item: All Bookings
+- menu-item: Bookings by Date Range
+- field(text): Search by Name...
+- button: New Booking
+- button: Filters
+- div: Today's Bookings
+- h3: Today's Bookings
+- div: Bookings in the Next 7 Days
+- h3: Bookings in the Next 7 Days
+- col: Status
+- col: Name
+- col: When
+- col: Where
+- label: C
+- h3: Chandler's Chophouse Grille & Banquets - 12/18/26
+- h4: Sun, Dec 13, 2026
+- h4: Anmol
+- h5: Dec 13 2:30 pm — 10:00 pm
+- h5: Banquets
+- h3: Mohammad Khusro - Drop-Off
+- h5: Dec 13 4:30 pm
+- h5: Drop-Off
+- h3: Katie Elliott - Event
+- h4: Sat, Dec 12, 2026
+- h5: Dec 12 10:30 am — 7:00 pm
+- h5: Clubs
+- h3: Najwa Private Event- Pickup
+- h5: Dec 12 3:00 pm
+- h5: Pick-Up
+- h3: Aadil Kothawala
+- label: D
+- h3: Dinner
+- h5: Dec 12 5:30 pm
+- h3: Juveria- Engagement Ceremony- Food Tasting Meeting
+- h4: Fri, Dec 11, 2026
+- h5: Dec 11 3:00 pm — 4:00 pm
+- h5: Dining Room (Food Tastings)
+- h3: Nikita and Tejen- Wedding Ceremony (Food Tasting)
+- h4: Thu, Dec 10, 2026
+- h5: Dec 10 3:00 pm — 4:00 pm
+- h3: Home food
+- h4: Wed, Dec 9, 2026
+- h5: Dec 09 4:00 pm
+- div: Bookings more than 7 Days out
+- h3: Bookings more than 7 Days out
+- label: P
+- h3: Juveria- Engagement Ceremony
+- h4: Sat, Jun 3, 2028
+- h5: Jun 03 6:00 pm — 10:00 pm
+- h5: Full-Service
+- h3: Ilham & Michael - Wedding
+- h4: Sun, Oct 17, 2027
+- h5: Oct 17 6:00 pm — 10:00 pm
+- h3: Victoria Schultz Client- Event
+- h4: Fri, Oct 15, 2027
+- h5: Oct 15 6:00 pm — 10:00 pm
+- h3: Raghu- Wedding Ceremony
+- h4: Sun, Oct 10, 2027
+- h5: Oct 10 5:00 pm — 7:00 pm
+- h3: Saarah - Wedding
+- h4: Sun, Oct 3, 2027
+- h5: Oct 03 3:00 pm — 7:00 pm
+- h3: Cyma- Dinner Party
+- h5: Oct 03 6:00 pm — 11:00 pm
+- h3: Wedding
+- h4: Sat, Oct 2, 2027
+- h5: Oct 02 6:00 pm — 11:00 pm
+- h3: Nehal & Josh - Wedding
+- h5: Oct 02 6:00 pm — 10:00 pm
+- h5: Hotel
+- label: T
+- h3: Sidra Shakil- Event
+- h3: Afrah & Ian's Wedding Reception
+- h4: Fri, Oct 1, 2027
+- h5: Oct 01 6:00 pm — 10:00 pm
+- h3: Nehal & Josh - Mehndi Reception
+- h5: Oct 01 6:00 pm — 11:00 pm
+- h3: Engagement
+- h4: Sun, Sep 19, 2027
+- h5: Sep 19 5:00 pm — 10:00 pm
+- button: Download Master Documents
+
+## 08-events  (Events - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Filters
+- h4: Status
+- field(checkbox): pending
+- label: PENDING
+- field(checkbox): prospect
+- label: PROSPECT
+- field(checkbox): tentative
+- label: TENTATIVE
+- field(checkbox): definite
+- label: DEFINITE
+- field(checkbox): closed
+- label: CLOSED
+- field(checkbox): lost
+- label: LOST
+- field(checkbox): waitlist
+- label: WAITLIST
+- h4: Locations & Rooms
+- button: Click to modify
+- h4: Owners
+- h4: Event Style
+- field(checkbox): onpremise
+- label: ON-PREMISE EVENT
+- field(checkbox): largeparty
+- label: LARGE PARTY RESERVATION
+- field(checkbox): catering
+- label: FULL-SERVICE CATERING
+- field(checkbox): pickup
+- label: PICK-UP CATERING
+- field(checkbox): dropoff
+- label: DROP-OFF CATERING
+- h4: Order by
+- field(select-one): Most Recent Events First Least Recent Events First
+- h4: Advanced Filters
+- button: Show
+- h4: Custom Fields
+- h1: Events
+- button: Upcoming Events
+- menu-item: Upcoming Events
+- menu-item: All Events
+- menu-item: Events by Date Range
+- field(text): Search by Name...
+- button: New Event
+- button: Filters
+- div: Today's Events
+- h3: Today's Events
+- div: Events in the Next 7 Days
+- h3: Events in the Next 7 Days
+- col: Status
+- col: Name
+- col: Who
+- col: When
+- col: Where
+- label: C
+- h4: Muhammad Ismail - Pick-Up
+- h4: Muhammad Ismail
+- h4: Wed, Dec 9, 2026
+- h4: Pick-Up
+- h4: Nikita and Tejen- Wedding Ceremony (Food Tasting)
+- h4: Victoria Schultz
+- h4: Thu, Dec 10, 2026
+- h4: Dining Room (Food Tastings)
+- h4: Juveria- Engagement Ceremony- Food Tasting Meeting
+- h4: Juveria Masood
+- h4: Fri, Dec 11, 2026
+- h4: Katie & Ben - Wedding Reception
+- h4: Katie Elliott
+- h4: Sat, Dec 12, 2026
+- h4: Clubs
+- h4: Najwa Private Event- Pickup
+- h4: Najwa Saeed
+- h4: Aadil Kothawala - Pick up
+- h4: Aadil Kothawala
+- label: D
+- h4: Khalid Ghori - Pick-Up
+- h4: Khalid Ghori
+- h4: Chandler's Chophouse Grille & Banquets - 12/13/26
+- h4: Amy Garstki
+- h4: Sun, Dec 13, 2026
+- h4: Banquets
+- h4: Mohammad Khusro - Drop-Off
+- h4: Mohammad Khusro
+- h4: Drop-Off
+- div: Events more than 7 Days out
+- h3: Events more than 7 Days out
+- label: P
+- h4: RNA Corporation - Lunch
+- h4: Mohammad Noman
+- h4: Wed, Dec 16, 2026
+- h4: In House
+- h4: Wajeeha & Nathan - Food Tasting
+- h4: Wajeeha Kamal
+- label: T
+- h4: Dr. Mary Tilak & Associates - Corporate Holiday Buffet
+- h4: Bridget St Pitrre
+- h4: Fri, Dec 18, 2026
+- h4: Shoaib Yousuf - Pick-Up
+- h4: Ayesha Asad
+- h4: Sat, Dec 19, 2026
+- h4: Hasan & Laila - Wedding Reception
+- h4: Sherry Bangash
+- h4: Sun, Dec 20, 2026
+- h4: Hotel
+- h4: Humaira Piracha - Pick-Up
+- h4: Humaira Piracha
+- h4: Thu, Dec 24, 2026
+- h4: Dua & Ashir - Wedding Reception
+- h4: Dua Ali
+- h4: Sat, Dec 26, 2026
+- h4: Zaynab & Saad- Engagement Party
+- h4: Jalees Rehman
+- h4: Sun, Dec 27, 2026
+- h4: Full-Service
+- h4: Kamran Mehmood - Wedding Reception
+- h4: Kamran Mahmood
+- h4: Mariyam & Abdul Rehman - Walima Reception
+- h4: Amir Hanif
+- h4: 50th Anniversary - Mr & Mrs.Riaz Niazi
+- h4: Farheen Mirza
+- h4: Saroash Hussain - Drop Off- New Year's dinner
+- h4: Saroash Hussain
+- h4: Thu, Dec 31, 2026
+- button: Export
+- button: Download Documents
+
+## 09-tasks  (Tasks - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Filters
+- h4: Assigned to
+- button: Click to modify
+- h4: Group by
+- field(select-one): No Grouping Priority: High–Low Priority: Low–High
+- h4: Event Type
+- field(checkbox): 75143
+- label: Wedding Reception
+- field(checkbox): 75144
+- label: Fundraising Event
+- field(checkbox): 75145
+- label: Religious Gathering
+- field(checkbox): 75146
+- label: Birthday/Aqeeqa
+- field(checkbox): 75147
+- label: Valima Reception
+- field(checkbox): 75148
+- label: Mehndi/Dholki
+- field(checkbox): 75149
+- label: Private Event
+- field(checkbox): 75150
+- label: Bridal/Baby Shower
+- field(checkbox): 75151
+- label: Social Event
+- field(checkbox): 75152
+- label: Iftar Party
+- h4: Event Style
+- field(checkbox): onpremise
+- label: ON-PREMISE EVENT
+- field(checkbox): largeparty
+- label: LARGE PARTY RESERVATION
+- field(checkbox): catering
+- label: FULL-SERVICE CATERING
+- field(checkbox): pickup
+- label: PICK-UP CATERING
+- field(checkbox): dropoff
+- label: DROP-OFF CATERING
+- h1: Tasks
+- button: Outstanding & Overdue
+- menu-item: Outstanding & Overdue
+- menu-item: Outstanding
+- menu-item: Overdue
+- menu-item: Complete
+- menu-item: Deleted Tasks
+- field(text): Search by Name...
+- button: Filters
+- div: Outstanding Tasks Add Task
+- h3: Outstanding Tasks
+- button: Add Task
+- div: Overdue Tasks
+- h3: Overdue Tasks
+
+## 10-contacts  (Contacts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Directory
+- tab: Accounts
+- tab: Contacts
+- button: Recent Contacts
+- menu-item: Recent Contacts
+- menu-item: My Contacts
+- menu-item: All Contacts
+- field(text): Search Contacts...
+- button: Search
+- button: Filters
+- button: Clear All
+- button: Create New Contact
+- h3: Farhana Tabassum
+- h3: Nayyar Siddiki
+- h3: Tony Joneskerr
+- h3: Zainab Feroze
+- h3: Nasr Khan
+- h3: Abeer Naeem
+- h3: Usman Malik
+- h3: Jawed Faruqi
+- h3: Dr Mary Tilak
+- h3: Bridget St Pitrre
+- h3: Dr Anjum Bashir
+- h3: Sherry Bangash
+- h3: Saroash Hussain
+- h3: Farheen Mirza
+- h3: Riaz Niazi
+- h3: Zubda Malik
+- h3: Tahir Malik
+- h3: Zara Alam
+- h3: Usman Ghani
+- h3: Muhammad Ameen
+
+## 11-accounts  (Accounts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Directory
+- tab: Accounts
+- tab: Contacts
+- button: Recent Accounts
+- menu-item: Recent Accounts
+- menu-item: My Accounts
+- menu-item: All Accounts
+- field(text): Search Accounts...
+- button: Search
+- button: Filters
+- button: Clear All
+- div: Create New Account
+- button: Create New Account
+- col: Name
+- col: Contact
+- col: Website
+
+## 12-reports  (Reports - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Reports
+- button: My Exported Reports
+- h2: Events
+- h3: Event Details Report
+- button: This week
+- button: Next week
+- button: Next 3 months
+- button: MTD
+- button: YTD
+- button: Custom
+- menu-item: This week
+- menu-item: Next week
+- menu-item: Next 3 months
+- menu-item: MTD
+- menu-item: YTD
+- menu-item: Custom
+- h3: Saved Reports
+- h3: Event Picklist & Billing Items Report
+- col: Report Name
+- col: Schedule Status
+- col: Actions
+- h3: Menu Items & Menu Package Report
+- button: Direct Book Events
+- menu-item: Direct Book Events
+- h3: Event Financial Report
+- button: By quarter
+- button: By week
+- button: By month
+- button: By year
+- menu-item: By quarter
+- menu-item: By week
+- menu-item: By month
+- menu-item: By year
+- h3: Event Sales Summary Report
+- h3: Event Payments Report
+- button: Outstanding
+- button: Overdue
+- button: Paid
+- menu-item: Outstanding
+- menu-item: Overdue
+- menu-item: Paid
+- h2: Bookings
+- h3: Booking Details Report
+- h3: Booking Payments Report
+- button: All
+- menu-item: All
+- h2: Transaction Reports
+- h3: Refund Transaction Report
+- button: Last week
+- button: Last month
+- menu-item: Last week
+- menu-item: Last month
+- h3: Credit Card Transaction Report
+- h2: Direct Book
+- h3: Direct Book Details Report
+- h3: Direct Book Submissions Report
+- button: Last 6 months
+- button: Last 2 years
+- menu-item: Last 6 months
+- menu-item: Last 2 years
+- h2: Email Deliverability
+- h3: Bounced Email Report
+- button: Last 30 days
+- button: Last year
+- menu-item: Last 30 days
+- menu-item: Last year
+- h2: Accounts and Contacts
+- h3: Accounts Report
+- button: General Export
+- button: By zipcode
+- menu-item: General Export
+- menu-item: By zipcode
+- h3: Contacts Report
+- button: By account
+- menu-item: By account
+- h3: Most Booked Contacts Report
+- h2: Leads
+- h3: Lead Details Report
+- h3: Lead Conversions Report
+- h2: Additional Reports
+- h3: Activity Report
+- h3: Task Report
+
+## 13-profile  (Anmol - Anmol Catering & Events - Tripleseat)
+- h1: My Profile
+- tab: My Account
+- tab: Digest Emails
+- tab: Email Templates
+- tab: Email Signature
+- tab: Out of Office
+- tab: Notifications
+- div: Personal Information
+- h2: Personal Information
+- label: First name
+- field(text): Talha
+- label: Last name
+- field(text): Khan (Next Time)
+- label: Title
+- field(text): Al Dev.
+- label: Primary Email Address
+- field(text): devs@omnisuiteai.com
+- label: Alternative Emails
+- button: + Add another Email
+- label: Phone Numbers
+- field(text): Ext
+- field(select-one): Main Mobile Fax Work Home Pager Skype
+- button: Remove
+- button: + Add another Phone Number
+- label: Avatar Image
+- div: Password
+- h2: Password
+- label: Current Password
+- label: New Password
+- label: Confirm New Password
+- div: Two-Factor Authentication
+- h2: Two-Factor Authentication
+- button: Reset
+- button: Switch to this
+- div: Access / Preferences
+- h2: Access / Preferences
+- label: Role
+- label: Dark Mode
+- field(radio): off
+- label: Off
+- field(radio): on
+- label: On
+- field(radio): auto
+- label: Auto Detect Operating System Setting
+- h3: Calendar Display Options
+- label: Calendar Month View Event Title
+- field(select-one): Event Name Booking Name Room Name Location Name Event Name and Booking
+- label: Calendar Timeline Views Event Title
+- field(select-one): Event Name Booking Name Event Name and Booking Name Event Name and Roo
+- h3: Discussion Options
+- field(checkbox): 1
+- label: CC me when I create a discussion comment
+- label: Automatically include my email in guest responses
+- div: Event, Booking, & Lead Tab Layouts
+- h2: Event, Booking, & Lead Tab Layouts
+- h4: Event Tabs
+- field(checkbox): documents
+- label: Documents
+- field(checkbox): discussion
+- label: Discussion
+- field(checkbox): payments
+- label: Payments
+- field(checkbox): tasks
+- label: Tasks
+- field(checkbox): notes
+- label: Notes
+- field(checkbox): recent_activity
+- label: Recent Activity
+- field(checkbox): menu_selections
+- label: Menu Selections
+- field(checkbox): ticketing
+- label: Ticketing
+- h4: Booking Tabs
+- field(checkbox): events
+- label: Events
+- field(checkbox): cvent
+- label: Cvent
+- h4: Lead Tabs
+- field(checkbox): booking_events
+- label: Booking Events
+- field(checkbox): contact_events
+- label: Contact Events
+- field(checkbox): true
+- label: Always show event/booking details
+- button: Update
+- button: Cancel
+
+## 14-settings  (Settings - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Settings
+- div: General
+- h2: General
+- h3: Users
+- h3: Locations
+- h3: Custom Fields
+- h3: Automations
+- h3: Sales Performance Goals and Reporting
+- h3: File Library
+- div: Direct Book
+- h2: Direct Book
+- h3: Configuration
+- h3: Location Hours
+- h3: Direct Book Forms
+- h3: Promo Codes
+- div: Discussions
+- h2: Discussions
+- h3: Discussion Email Notifications
+- h3: Discussion Email Templates
+- h3: Discussion Groups
+- div: Documents and Menus
+- h2: Documents and Menus
+- h3: Documents
+- h3: Billing Details
+- h3: Content Templates
+- h3: Menu Item Categories
+- h3: Picklists
+- h3: Menus
+- div: Leads & Venue Marketplace
+- h2: Leads & Venue Marketplace
+- h3: Lead Forms
+- h3: Venue Marketplace
+
+## 16-event-detail-alltabs  (Events - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: CLOSED Mohammad Khusro - Drop-Off
+- label: CLOSED
+- button: Edit
+- button: Actions
+- menu-item: Unshare
+- menu-item: Share
+- menu-item: Hide from public calendar
+- menu-item: Show on public calendar
+- menu-item: Guest Portal
+- menu-item: Guest Portal Links
+- menu-item: Add Task
+- menu-item: Copy
+- menu-item: Booking Actions
+- menu-item: Add new Event to this Booking
+- menu-item: Copy this Event to this Booking
+- menu-item: Delete
+- dt: Event Name
+- dt: Booking
+- dt: Event Id
+- dt: When
+- dt: Status
+- button: show status history
+- dt: Event Style
+- dt: Offsite Address
+- tab: Details
+- tab: Docs 5
+- tab: Discussion 13
+- tab: Payments 1
+- tab: Tasks
+- tab: Notes 7
+- tab: Log
+- tab: Menu Selections
+- menu-item: Catering Contract & Event Order
+- menu-item: TripleseatDirect Template
+- menu-item: Copy From Another Event
+- menu-item: Edit
+- menu-item: Print
+- menu-item: Comment
+- menu-item: Staff Comment
+- menu-item: Share to Guest Portal Only
+- menu-item: Save
+- menu-item: Link
+- menu-item: https://portal.tripleseat.com/doc/0c07ab5ade42d179b6a43d274a0a30a4097f
+- menu-item: Email link to Mohammad Khusro
+- menu-item: Add Credit Card
+- menu-item: Request Authorization
+- menu-item: Add Bank Account
+- menu-item: Full Receipt
+- menu-item: Hide from Guest Portal
+- menu-item: Unpay
+- menu-item: Receipt
+- button: See All Activities
+- h4: Attached files
+- button: Choose a File
+
+## 17-booking-detail  (Bookings - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: CLOSED Chandler's Chophouse Grille & Banquets - 12/18/26
+- label: CLOSED
+- button: Edit
+- button: Actions
+- menu-item: Guest Portal
+- menu-item: Guest Portal Links
+- menu-item: Delete
+- menu-item: Copy
+- tab: Details
+- tab: Events 1
+- tab: Discussion
+- tab: Payments 1
+- tab: Tasks
+- tab: Notes
+- tab: Log
+- tab: Attached Files
+- h2: Contacts
+- dt: Account
+- dt: Contact
+- h2: Additional Details
+- dt: Created On
+- dt: Updated At
+- dt: Status History
+- button: Show Status History
+- h2: Financials
+- dt: Booking Deposit
+- dt: Total Deposit
+- dt: Total Rental Fee
+- dt: Total Forecast
+- dt: Total F&B Minimum
+- dt: Total Actual Amount
+- dt: Booking Grand Total
+
+## 18-lead-detail  (Leads - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Leo Melette
+- button: Convert this Lead
+- button: Edit
+- button: Actions
+- menu-item: Turn Down
+- menu-item: Guest Portal
+- menu-item: Add Task
+- h2: Personal Details
+- dt: Name
+- dt: Company
+- dt: Email
+- dt: Email Opt-in?
+- dt: Phone
+- h2: Event Details
+- dt: Location
+- dt: When
+- dt: Event Style
+- dt: Contact Preference
+- dt: Number of People
+- dt: Nature of Event
+- h2: Lead Details
+- dt: Lead Form
+- dt: Submitted
+- dt: Owner
+- dt: Internal?
+- dt: Source
+- dt: Referred By
+- dt: Additional Information
+- tab: Discussion 7
+- tab: Tasks 1
+- tab: Notes 9
+- tab: Log
+- button: Guest
+- button: Staff
+- button: Pending
+- button: Drafts
+- button: New Guest Message
+- field(text): Search guest discussions
+- col: Priority
+- button: 1
+- menu-item: High
+- menu-item: Medium
+- menu-item: Low
+- menu-item: Clear
+- menu-item: Delete
+- h4: Attached files
+- button: Choose a File
+- h2: Events for 1/9/2027
+
+## 19-contact-detail  (Contacts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Muhammad Ameen
+- button: Edit
+- menu-item: Add Task
+- menu-item: Delete
+- h2: Contact Details
+- dt: Name
+- dt: Account
+- dt: Sources
+- dt: Main
+- dt: Email
+- dt: Email Opt-in?
+- dt: Owner
+- tab: Events 5
+- tab: Bookings 5
+- tab: Discussion
+- tab: Tasks
+- tab: Notes
+- tab: Log
+- button: View Report
+- col: Status
+- col: Name
+- col: Who
+- col: When
+- col: Where
+- label: C
+- h4: Anmol | Top-Notch - Thanksgiving Gathering
+- h4: Muhammad Ameen
+- h4: Thu, Dec 3, 2026
+- h4: Dining Room (Food Tastings)
+- h4: Patel Family - Hajj Dawat
+- h4: Sat, Jun 27, 2026
+- h4: Full-Service
+- h4: Muharram Distribution - Pick-Up
+- h4: Sun, Jun 21, 2026
+- h4: Pick-Up
+- h4: Wed, Jun 17, 2026
+- h4: Ibrahim 1st Birthday Party
+- h4: Tue, Aug 1, 2023
+- h4: Outdoors
+- h4: Attached files
+
+## 20-account-detail  (Accounts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Anmol
+- button: Edit
+- menu-item: Add Task
+- menu-item: Delete
+- h2: Account Details
+- dt: Name
+- dt: Market Segment
+- dt: Sources
+- dt: Website
+- dt: Owner
+- dt: # Primary Events
+- dt: YTD Revenue
+- dt: All Time Revenue
+- dt: Forecasted Revenue
+- tab: Events 8
+- tab: Bookings 8
+- tab: Contacts 3
+- tab: Notes
+- tab: Tasks
+- tab: Log
+- button: View Report
+- col: Status
+- col: Name
+- col: Who
+- col: When
+- col: Where
+- label: D
+- h4: 50th Anniversary - Mr & Mrs.Riaz Niazi
+- h4: Farheen Mirza
+- h4: Sun, Dec 27, 2026
+- h4: Drop-Off
+- label: C
+- h4: Miftah X Khabib Event - Concession Stand
+- h4: Mohammad Patel
+- h4: Sat, Nov 8, 2025
+- h4: Raw Banquets
+- h4: Ramadan Moon Market
+- h4: Sun, Feb 16, 2025
+- h4: Hotel
+- h4: Sat, Feb 15, 2025
+- h4: Riaz Niazi - Pick-Up
+- h4: Sun, Sep 1, 2024
+- h4: Pick-Up
+- h4: SDN Pakistan Day Mela (Concession Stand)
+- h4: Sat, Aug 31, 2024
+- h4: Full-Service
+- h4: Attached files

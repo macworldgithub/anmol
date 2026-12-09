@@ -1,0 +1,463 @@
+## 21-lead-new  (Leads - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: New Lead
+- h2: Personal Details
+- label: First Name
+- label: Last Name
+- label: Company
+- label: Email
+- field(checkbox): 1
+- label: Opt in for Mass Emails (e.g., newsletters)?
+- label: Phone
+- label: Phone Number Extension
+- field(text): Ext
+- h2: Event Details
+- label: Location
+- label: Event style
+- field(select-one): On-Premise Event Full-Service Catering Pick-Up Catering Drop-Off Cater
+- label: Date
+- label: Start Time
+- label: End Time
+- label: Nature of Event
+- label: Guest count
+- h2: Lead Details
+- label: Lead Sources
+- label: Lead source
+- field(select-one): Please Select Direct Book EventUp Floor Plans Showroom Google Integrat
+- button: Remove
+- button: + Add a Lead Source
+- label: Referred By
+- field(select-one): Select an option EventUp Instagram Facebook Venues by Tripleseat Searc
+- label: Owner
+- field(select-one): Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Catering & Events 
+- label: Managers
+- button: + Add a Manager
+- h2: Additional Information
+- label: Additional information
+- h2: No Events Found
+- button: Create
+- button: Cancel
+
+## 22-event-new  (Events - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: New Event
+- h2: Event Details
+- h2: Ticketed Event
+- label: Event Name
+- label: Booking
+- button: Edit or Reassign
+- label: Date
+- label: Event Date
+- label: Start Time
+- label: End Time
+- button: + Add Setup / Teardown Time
+- field(radio): PROSPECT
+- label: PROSPECT
+- field(radio): TENTATIVE
+- label: TENTATIVE
+- field(radio): DEFINITE
+- label: DEFINITE
+- field(radio): CLOSED
+- label: CLOSED
+- field(radio): LOST
+- label: LOST
+- field(radio): WAITLIST
+- label: WAITLIST
+- label: Event style
+- field(select-one): On-Premise Event Full-Service Catering Pick-Up Catering Drop-Off Cater
+- label: Area(s)
+- field(checkbox): 291396
+- label: Hotel
+- field(checkbox): 291397
+- label: Banquets
+- field(checkbox): 291398
+- label: Clubs
+- field(checkbox): 291399
+- label: In House
+- field(checkbox): 291400
+- label: Outdoors
+- field(checkbox): 291401
+- label: Raw Banquets
+- field(checkbox): 292802
+- label: Dining Room (Food Tastings)
+- h2: Contacts
+- button: + Add a Contact
+- label: Expected Guests
+- label: Guaranteed Guests
+- label: Meal Periods
+- label: Type of Event
+- field(select-one): Please select Wedding Reception Fundraising Event Religious Gathering 
+- label: Setup Type
+- field(select-one): Please select Standard Buffet Family Style Platted Drop Off Live Event
+- label: Owner
+- field(select-one): Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Catering & Events 
+- label: Managers
+- button: + Add a Manager
+- label: Lead Sources
+- label: Lead source
+- field(select-one): Please Select Direct Book EventUp Floor Plans Showroom Google Integrat
+- button: Remove
+- button: + Add a Lead Source
+- h2: Event Financials
+- label: F&B Minimum
+- label: Rental Fee
+- label: Deposit amount
+- label: Actual amount
+- label: Grand total
+- label: Amount due
+- label: Price per person
+- label: Deposit Type
+- field(select-one): Please select Check Cash Credit
+- h2: Custom Fields
+- label: Deposit Due Date
+- label: Balance Due Date
+- h2: Offsite/Delivery Info
+- label: Offsite Location Name
+- label: Offsite Location Address
+- label: Offsite Location Contact
+- label: Offsite Location Phone
+- label: Offsite Location Email
+- label: Offsite Location Directions/Notes
+- h2: Event Timing
+- label: Exit Time
+- label: Arrival Time
+- label: Appetizer Time
+- label: Main Course Time
+- label: Dessert Time
+- label: Cold Beverage Time
+- label: Hot Beverage Time
+- label: Shipping Date
+- label: Appetizer End
+- label: Main Course End
+- label: Dessert End
+- label: Post Dinner Time
+- label: Snack Time
+- h2: Style of Service
+- label: Appetizer
+- field(select-multiple): Buffet Displayed Buffet Butler/Passed Family Style Platted Action Stat
+- button: + Add New Value
+- label: Main Course
+- field(select-multiple): Buffet Buffet- Displayed Passed/Butler Family Style Platted Action Sta
+- label: Dessert
+- field(select-multiple): Buffet Buffet-Displayed Family Style Platted Passed/Butler Action Stat
+- label: Cold Beverages
+- field(select-multiple): Buffet Action Station Self Serve Station Table Service Dry Bar Drop Of
+- label: Hot Beverages
+- field(select-multiple): Station Table Service Action Station Self Serve Station Drop Off Chai 
+- label: Snacks
+- field(select-multiple): Buffet Buffet- Displayed Passed/Butler Action Station Self Serve Stati
+- h2: Additional Information
+- label: Additional Information
+- h2: Events for 12/8/2026
+- button: Create
+- button: Cancel
+
+## 23-contact-new  (Contacts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: New Contact
+- h2: Account
+- button: Change Account
+- h2: Contact Details
+- label: First Name
+- label: Last Name
+- label: Title
+- field(checkbox): 1
+- label: Is Primary Contact for Account?
+- label: Contact Type
+- field(select-one): Please select Owner Decision maker
+- label: Phone
+- field(text): Ext
+- field(select-one): Main Mobile Fax Work Home Pager Skype
+- button: Remove
+- button: + Add another Phone Number
+- h3: Social Media
+- label: Twitter
+- label: Facebook
+- label: Instagram
+- label: LinkedIn
+- label: Email
+- button: + Add another Email
+- label: Opt in for Mass Emails (e.g., newsletters)?
+- label: Website
+- button: + Add another Website
+- label: Address 1
+- label: Address 2
+- label: City
+- label: State
+- field(select-one): Alabama Alaska Arizona Arkansas California Colorado Connecticut Delawa
+- label: Zip
+- label: Country
+- field(select-one): Canada United States Afghanistan Albania Algeria Andorra Angola Antiqu
+- label: Type
+- field(select-one): Main Work Home Other
+- button: + Add another Address
+- label: Owner
+- field(select-one): Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Catering & Events 
+- label: Managers
+- button: + Add a Manager
+- h2: Additional Information
+- button: Create
+- button: Cancel
+
+## 24-account-new  (Accounts - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: New Account
+- h2: Account Details
+- label: Name
+- label: Phone
+- field(text): Ext
+- field(select-one): Main Mobile Fax Work Home Pager Skype
+- button: Remove
+- button: + Add another Phone Number
+- label: Website
+- button: + Add another Website
+- label: Address 1
+- label: Address 2
+- label: City
+- label: State
+- field(select-one): Alabama Alaska Arizona Arkansas California Colorado Connecticut Delawa
+- label: Zip
+- label: Country
+- field(select-one): Canada United States Afghanistan Albania Algeria Andorra Angola Antiqu
+- label: Type
+- field(select-one): Main Work Home Other
+- button: + Add another Address
+- label: Owner
+- field(select-one): Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Catering & Events 
+- label: Managers
+- button: + Add a Manager
+- h2: Additional Information
+- button: Create
+- button: Cancel
+
+## 25-event-edit  (Events - Anmol - Anmol Catering & Events - Tripleseat)
+- h1: Editing Mohammad Khusro - Drop-Off
+- h2: Event Details
+- h2: Ticketed Event
+- label: Event Name
+- field(text): Mohammad Khusro - Drop-Off
+- label: Booking
+- button: Edit or Reassign
+- label: Date
+- label: Event Date
+- label: Drop-Off Time
+- label: Start Time
+- field(text): 4:30 PM
+- field(radio): PROSPECT
+- label: PROSPECT
+- field(radio): TENTATIVE
+- label: TENTATIVE
+- field(radio): DEFINITE
+- label: DEFINITE
+- field(radio): CLOSED
+- label: CLOSED
+- field(radio): LOST
+- label: LOST
+- field(radio): WAITLIST
+- label: WAITLIST
+- label: Event style
+- field(select-one): On-Premise Event Full-Service Catering Pick-Up Catering Drop-Off Cater
+- label: Offsite Venue
+- field(select-one): Please select
+- label: Street Address
+- field(text): 1200 Hicks Rd.
+- label: Address Line 2
+- label: City
+- field(text): Rolling Meadows
+- label: State/Province
+- field(text): Illinois
+- label: Postal Code
+- field(text): 60008
+- label: Delivery instructions
+- h2: Contacts
+- button: Mohammad Khusro of Mohammad Khusro
+- button: Remove
+- button: + Add a Contact
+- label: Expected Guests
+- field(text): 200
+- label: Guaranteed Guests
+- label: Meal Periods
+- label: Type of Event
+- field(select-one): Please select Wedding Reception Fundraising Event Religious Gathering 
+- label: Setup Type
+- field(select-one): Please select Standard Buffet Family Style Platted Drop Off Live Event
+- label: Owner
+- field(select-one): Abrar Aly Ahmed Faraz Ameen Patel Ameer Peter Anmol Catering & Events 
+- label: Managers
+- button: + Add a Manager
+- label: Lead Sources
+- label: Lead source
+- field(select-one): Please Select Direct Book EventUp Floor Plans Showroom Google Integrat
+- button: + Add a Lead Source
+- h2: Event Financials
+- label: F&B Minimum
+- label: Rental Fee
+- label: Deposit amount
+- label: Actual amount
+- label: Grand total
+- label: Amount due
+- label: Price per person
+- label: Deposit Type
+- field(select-one): Please select Check Cash Credit
+- h2: Custom Fields
+- label: Deposit Due Date
+- label: Balance Due Date
+- h2: Offsite/Delivery Info
+- label: Offsite Location Name
+- field(text): ISNS
+- label: Offsite Location Address
+- field(text): 1200 Hicks RdRolling Meadows, IL 60008,
+- label: Offsite Location Contact
+- field(text): Muhammad Khusro
+- label: Offsite Location Phone
+- field(text): 312-504-5094
+- label: Offsite Location Email
+- field(text): mkhan173@hotmail.com
+- label: Offsite Location Directions/Notes
+- h2: Event Timing
+- label: Exit Time
+- field(text): 3:30 PM
+- label: Arrival Time
+- label: Appetizer Time
+- label: Main Course Time
+- label: Dessert Time
+- label: Cold Beverage Time
+- label: Hot Beverage Time
+- label: Shipping Date
+- label: Appetizer End
+- label: Main Course End
+- label: Dessert End
+- label: Post Dinner Time
+- label: Snack Time
+- h2: Style of Service
+- label: Appetizer
+- field(select-multiple): Buffet Displayed Buffet Butler/Passed Family Style Platted Action Stat
+- button: + Add New Value
+- label: Main Course
+- field(select-multiple): Buffet Buffet- Displayed Passed/Butler Family Style Platted Action Sta
+- label: Dessert
+- field(select-multiple): Buffet Buffet-Displayed Family Style Platted Passed/Butler Action Stat
+- label: Cold Beverages
+- field(select-multiple): Buffet Action Station Self Serve Station Table Service Dry Bar Drop Of
+- label: Hot Beverages
+- field(select-multiple): Station Table Service Action Station Self Serve Station Drop Off Chai 
+- label: Snacks
+- field(select-multiple): Buffet Buffet- Displayed Passed/Butler Action Station Self Serve Stati
+- h2: Additional Information
+- label: Additional Information
+- h2: Events for 12/13/2026
+- button: Update
+- button: Cancel
+
+## 32-settings-custom-fields  (Settings - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Settings Navigation
+- h4: Settings & Setup
+- h4: Direct Book
+- h4: Discussions
+- h4: Documents and Menus
+- h4: Leads
+- h4: Payments
+- h1: Event Fields
+- tab: Lead Fields
+- tab: Event Fields
+- tab: Booking Fields
+- tab: Account Fields
+- tab: Contact Fields
+- tab: Location Fields
+- div: Show retired/deleted fields New Event Field New Event Category
+- field(checkbox): 1
+- label: Show retired/deleted fields
+- button: New Event Field
+- button: New Event Category
+- col: Custom Fields (No Category)
+- h2: Custom Fields (No Category)
+- col: Type
+- button: Edit
+- col: Event Timing
+- h2: Event Timing
+- col: Add FieldEdit
+- button: Add Field
+- col: Offsite/Delivery Info
+- h2: Offsite/Delivery Info
+- col: Style of Service
+- h2: Style of Service
+
+## 33-settings-directbook-configure  (Settings - Anmol - Anmol Catering & Events - Tripleseat)
+- h3: Settings Navigation
+- h4: Settings & Setup
+- h4: Direct Book
+- h4: Discussions
+- h4: Documents and Menus
+- h4: Leads
+- h4: Payments
+- label: Location
+- button: select
+- field(select-one): [object Object]
+- button: Copy to locations
+- div: General
+- h2: General
+- h3: Event duration limits
+- col: Minimum
+- col: Maximum
+- col: On-Premise Event
+- label: Minimum Event Duration for On-Premise Event
+- field(select-one): 0:00 hrs 0:30 hrs 1:00 hrs 1:30 hrs 2:00 hrs 2:30 hrs 3:00 hrs 3:30 hr
+- label: Maximum Event Duration for On-Premise Event
+- field(checkbox): on
+- label: DO NOT Display End Time
+- col: Large Party Reservation
+- label: Minimum Event Duration for Large Party Reservation
+- label: Maximum Event Duration for Large Party Reservation
+- col: Full-Service Catering
+- label: Minimum Event Duration for Full-Service Catering
+- label: Maximum Event Duration for Full-Service Catering
+- h3: Lead time limits
+- label: Minimum Advance Notice for On-Premise Event
+- field(number): 0
+- label: Maximum Advance Notice for On-Premise Event
+- label: Minimum Advance Notice for Large Party Reservation
+- label: Maximum Advance Notice for Large Party Reservation
+- label: Minimum Advance Notice for Full-Service Catering
+- label: Maximum Advance Notice for Full-Service Catering
+- col: Drop-Off Catering
+- label: Minimum Advance Notice for Drop-Off Catering
+- field(number): 3
+- label: Maximum Advance Notice for Drop-Off Catering
+- field(number): 60
+- col: Pick-Up Catering
+- label: Minimum Advance Notice for Pick-Up Catering
+- label: Maximum Advance Notice for Pick-Up Catering
+- h3: Billing Details
+- h2: Billing Details
+- field(checkbox): 55756
+- label: Credit Card Processing Fee
+- field(checkbox): 50388
+- label: Delivery
+- field(checkbox): 17732
+- label: Family Style
+- field(checkbox): 17307
+- label: Gratuity
+- field(checkbox): 17306
+- label: Sales Tax
+- h2: Room Rental
+- label: Enable Room Rental
+- label: Exclude Room Rental from F&B Minimum
+- h2: F&B Minimum
+- field(checkbox): 42731
+- label: Food
+- field(checkbox): 42732
+- label: Beverage
+- field(checkbox): 42734
+- label: Heading
+- field(checkbox): 42735
+- label: Labor
+- field(checkbox): 42736
+- label: Equiptment
+- field(checkbox): 43931
+- h3: Deposit
+- col: Full Payment Due Upon Booking?
+- col: Percentage
+- label: On-Premise Event full payment toggle
+- field(text): 100
+- label: Large Party Reservation full payment toggle
+- label: Full-Service Catering full payment toggle
+- label: Drop-Off Catering full payment toggle
+- label: Pick-Up Catering full payment toggle
+- h3: Blackout Dates
+- button: Save
