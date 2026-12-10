@@ -4,11 +4,15 @@ import os, re, sys, time, tempfile
 from pymongo import MongoClient
 from playwright.sync_api import sync_playwright, expect
 APP = os.environ.get('APP_URL', 'http://localhost:8080')
+# Raise for a remote deployment, e.g. E2E_TIMEOUT_MS=20000 (each page loads its data over the network).
+TIMEOUT = int(os.environ.get('E2E_TIMEOUT_MS', '5000'))
+expect.set_options(timeout=TIMEOUT)
 db = MongoClient(os.environ.get('MONGODB_URI', 'mongodb://127.0.0.1:27017'))[os.environ.get('MONGODB_DB', 'eventdesk')]
 ok = []
 def check(label, cond, detail=''):
     ok.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + label + (f'  [{detail}]' if detail and not cond else ''))
-def wait_for(fn, timeout=6.0):
+def wait_for(fn, timeout=None):
+    timeout = timeout or max(6.0, TIMEOUT / 1000)
     end = time.time() + timeout
     while time.time() < end:
         v = fn()
@@ -23,7 +27,7 @@ def inline(pg, name): return pg.locator(f'form[aria-label="{name}"]')
 sam = db.users.find_one({'email': 'sam.rivera@eventdesk.example'})['id']
 
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000})
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000}); pg.set_default_timeout(TIMEOUT * 6)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: d.accept())
     login(pg, 'sam.rivera@eventdesk.example')
@@ -39,7 +43,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Cancel').click()
     check('cancel drops the draft', wait_for(lambda: db.drafts.count_documents({'user_id': sam, 'key': '/leads/new'}) == 0))
     # saving drops the draft too
-    pg.goto(APP + '/contacts/new'); pg.locator('[name=first_name]').fill('Nova'); pg.locator('[name=last_name]').fill('Testwell')
+    pg.wait_for_load_state('networkidle'); pg.goto(APP + '/contacts/new'); pg.locator('[name=first_name]').fill('Nova'); pg.locator('[name=last_name]').fill('Testwell')
     wait_for(lambda: db.drafts.find_one({'user_id': sam, 'key': '/contacts/new'}))
     pg.locator('button[type=submit]').click(); pg.wait_for_url(re.compile(r'/contacts/\d+$'))
     cid = int(pg.url.rsplit('/', 1)[1])

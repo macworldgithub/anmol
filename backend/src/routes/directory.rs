@@ -69,18 +69,43 @@ async fn contact_views(st: &AppState, cs: Vec<Contact>) -> AppResult<Vec<Contact
         true,
     )
     .await?;
+    // One query per collection for the whole page (a query per contact is slow against a remote database).
+    let cids: Vec<i64> = cs.iter().map(|c| c.id).collect();
+    let mut ev_n: std::collections::HashMap<i64, u64> = Default::default();
+    let mut bk_n: std::collections::HashMap<i64, u64> = Default::default();
+    if !cids.is_empty() {
+        let evs: Vec<Event> = find_all(
+            &st.db,
+            "events",
+            doc! { "contact_ids": { "$in": cids.clone() }, "deleted_at": null },
+            doc! {},
+        )
+        .await?;
+        for e in &evs {
+            let mut seen = std::collections::HashSet::new();
+            for id in &e.fields.contact_ids {
+                if seen.insert(*id) {
+                    *ev_n.entry(*id).or_default() += 1;
+                }
+            }
+        }
+        let bks: Vec<Booking> = find_all(
+            &st.db,
+            "bookings",
+            doc! { "contact_id": { "$in": cids }, "deleted_at": null },
+            doc! {},
+        )
+        .await?;
+        for b in &bks {
+            if let Some(id) = b.fields.contact_id {
+                *bk_n.entry(id).or_default() += 1;
+            }
+        }
+    }
     let mut out = Vec::with_capacity(cs.len());
     for c in cs {
-        let events_count = st
-            .db
-            .collection::<Document>("events")
-            .count_documents(doc! { "contact_ids": c.id, "deleted_at": null })
-            .await?;
-        let bookings_count = st
-            .db
-            .collection::<Document>("bookings")
-            .count_documents(doc! { "contact_id": c.id, "deleted_at": null })
-            .await?;
+        let events_count = ev_n.get(&c.id).copied().unwrap_or(0);
+        let bookings_count = bk_n.get(&c.id).copied().unwrap_or(0);
         out.push(ContactView {
             account: reference(&accounts, c.fields.account_id),
             owner: reference(&users, c.fields.owned_by),
@@ -348,26 +373,13 @@ pub struct AccountView {
 
 /// Revenue from the events of the account's contacts: closed/definite events in the past count as revenue,
 /// future events that aren't lost count as forecast.
-async fn revenue(st: &AppState, contact_ids: &[i64]) -> AppResult<Revenue> {
-    if contact_ids.is_empty() {
-        return Ok(Revenue::default());
-    }
-    let today = st.today();
+fn revenue_of<'a>(today: &str, evs: impl Iterator<Item = &'a Event>) -> Revenue {
     let year = &today[..4];
-    let evs: Vec<Event> = find_all(
-        &st.db,
-        "events",
-        doc! { "contact_ids": { "$in": contact_ids.to_vec() }, "deleted_at": null },
-        doc! {},
-    )
-    .await?;
-    let mut r = Revenue {
-        primary_events: evs.len() as u64,
-        ..Default::default()
-    };
+    let mut r = Revenue::default();
     for e in evs {
+        r.primary_events += 1;
         let won = matches!(e.fields.status, Status::Closed | Status::Definite);
-        if e.fields.event_date.as_str() < today.as_str() || e.fields.status == Status::Closed {
+        if e.fields.event_date.as_str() < today || e.fields.status == Status::Closed {
             if won {
                 r.all_time_revenue += e.fields.actual_amount;
                 if e.fields.event_date.starts_with(year) {
@@ -378,7 +390,7 @@ async fn revenue(st: &AppState, contact_ids: &[i64]) -> AppResult<Revenue> {
             r.forecasted_revenue += e.fields.grand_total.max(e.fields.actual_amount);
         }
     }
-    Ok(r)
+    r
 }
 
 async fn account_views(
@@ -405,6 +417,20 @@ async fn account_views(
         )
         .await?
     };
+    // Events of all these contacts in one query; each account's revenue is computed from them.
+    let all_cids: Vec<i64> = contacts.iter().map(|c| c.id).collect();
+    let events: Vec<Event> = if with_revenue && !all_cids.is_empty() {
+        find_all(
+            &st.db,
+            "events",
+            doc! { "contact_ids": { "$in": all_cids }, "deleted_at": null },
+            doc! {},
+        )
+        .await?
+    } else {
+        vec![]
+    };
+    let today = st.today();
     let mut out = Vec::with_capacity(accs.len());
     for a in accs {
         let mine: Vec<&Contact> = contacts
@@ -431,7 +457,12 @@ async fn account_views(
                 .collect(),
             primary_contact: primary,
             revenue: if with_revenue {
-                revenue(st, &cids).await?
+                revenue_of(
+                    &today,
+                    events
+                        .iter()
+                        .filter(|e| e.fields.contact_ids.iter().any(|id| cids.contains(id))),
+                )
             } else {
                 Revenue::default()
             },

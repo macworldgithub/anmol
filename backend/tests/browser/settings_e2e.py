@@ -9,12 +9,16 @@ import os, sys, tempfile, time
 from pymongo import MongoClient
 from playwright.sync_api import sync_playwright, expect
 APP = os.environ.get('APP_URL', 'http://localhost:8080')
+# Raise for a remote deployment, e.g. E2E_TIMEOUT_MS=20000 (each page loads its data over the network).
+TIMEOUT = int(os.environ.get('E2E_TIMEOUT_MS', '5000'))
+expect.set_options(timeout=TIMEOUT)
 db = MongoClient(os.environ.get('MONGODB_URI', 'mongodb://127.0.0.1:27017'))[os.environ.get('MONGODB_DB', 'eventdesk')]
 ok = []
 def check(label, cond, detail=''):
     ok.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + label + (f'  [{detail}]' if detail and not cond else ''))
 
-def wait_for(f, timeout=8):
+def wait_for(f, timeout=None):
+    timeout = timeout or max(8.0, TIMEOUT / 1000)
     """Poll MongoDB until f() is truthy (the UI saves asynchronously)."""
     end = time.time() + timeout
     while True:
@@ -43,13 +47,16 @@ def fill_save(pg, label, **values):
         elif el.get_attribute('type') == 'checkbox': el.set_checked(bool(v))
         else: el.fill(v)
     f.locator('button[type=submit]').click()
+    # Wait for the save response to close the editor (on a remote server it can land after the DB already shows the change).
+    try: expect(f).to_be_hidden()
+    except AssertionError: pass
     return f
 def click_text(pg, text, exact=True): pg.get_by_role('button', name=text, exact=exact).first.click()
 def gear(pg, row_name, item):
     pg.get_by_role('button', name=f'{row_name} options').click(); pg.get_by_role('button', name=item, exact=True).last.click()
 
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000})
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000}); pg.set_default_timeout(TIMEOUT * 6)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: d.accept())
     login(pg, 'ali.raza@eventdesk.example')
@@ -119,6 +126,7 @@ with sync_playwright() as p:
     fill_save(pg, 'New Promo Code', name='TESTWELL10', discount='10%', start_date='2027-01-01', end_date='2027-03-31')
     pc = wait_for(lambda: live('promo_code', 'TESTWELL10'))
     check('promo codes: created', pc and pc['data']['discount'] == '10%' and pc['data']['start_date'] == '2027-01-01', pc)
+    expect(pg.get_by_text('TESTWELL10', exact=True)).to_be_visible()
     pg.get_by_role('button', name='Active', exact=True).last.click()
     check('promo codes: deactivated', wait_for(lambda: rec('promo_code', 'TESTWELL10', active=False)))
     click_text(pg, 'Inactive'); pg.get_by_role('button', name='Delete TESTWELL10').click()

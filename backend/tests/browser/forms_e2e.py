@@ -10,6 +10,9 @@ from pymongo import MongoClient
 from playwright.sync_api import sync_playwright, expect
 import os
 APP = os.environ.get('APP_URL', 'http://localhost:8080')
+# Raise for a remote deployment, e.g. E2E_TIMEOUT_MS=20000 (each page loads its data over the network).
+TIMEOUT = int(os.environ.get('E2E_TIMEOUT_MS', '5000'))
+expect.set_options(timeout=TIMEOUT)
 db = MongoClient(os.environ.get('MONGODB_URI', 'mongodb://127.0.0.1:27017'))[os.environ.get('MONGODB_DB', 'eventdesk')]
 ok = []
 def check(label, cond, detail=''):
@@ -22,10 +25,10 @@ def login(pg, email):
 def field(pg, name, value): pg.locator(f'[name="{name}"]').first.fill(value)
 def submit(pg): pg.locator('button[type=submit]').click()
 def saved_id(pg, kind):
-    pg.wait_for_url(re.compile(rf'/{kind}/\d+$'), timeout=10000); return int(pg.url.rsplit('/', 1)[1])
+    pg.wait_for_url(re.compile(rf'/{kind}/\d+$'), timeout=TIMEOUT * 2); return int(pg.url.rsplit('/', 1)[1])
 
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000})
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000}); pg.set_default_timeout(TIMEOUT * 6)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     login(pg, 'sam.rivera@eventdesk.example')
 
@@ -121,8 +124,10 @@ with sync_playwright() as p:
     check('account stored', a and a['name'] == 'Testwell Holdings' and a['websites'][0]['url'] == 'testwell.example.com', a)
 
     # 9. Sales Team cannot edit contacts; Admin can
-    pg.goto(f'{APP}/contacts/{cid}/edit'); pg.wait_for_timeout(500)
-    check('Sales Team redirected from contact edit', "You don't have permission" in pg.locator('main').inner_text())
+    pg.goto(f'{APP}/contacts/{cid}/edit')
+    try: expect(pg.locator('main')).to_contain_text("You don't have permission"); denied = True
+    except AssertionError: denied = False
+    check('Sales Team redirected from contact edit', denied, pg.locator('main').inner_text()[:200])
     pg.locator('button[aria-label="My Profile"]').click(); pg.get_by_text('Log Out').click(); pg.wait_for_selector('input[type=email]')
     login(pg, 'ali.raza@eventdesk.example')
     pg.goto(f'{APP}/contacts/{cid}/edit'); pg.wait_for_selector('[name=title]')
