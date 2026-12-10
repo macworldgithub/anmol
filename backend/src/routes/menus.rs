@@ -1,0 +1,338 @@
+//! Menu selections per event (the event's "Menu Selections" tab). Items come from Settings > Menus > Items.
+//! `GET /events/{id}/serviceware` fills the serviceware templates for those items (see `crate::serviceware`).
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{get, put},
+};
+use axum_extra::extract::Query;
+use bson::{Bson, Document, doc};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+use super::related::money;
+use super::settings::SettingsRecord;
+use crate::{
+    activity,
+    auth::CurrentUser,
+    db::{find_all, next_id},
+    error::{AppError, AppResult, Errors},
+    models::*,
+    serviceware as ware,
+    state::AppState,
+};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MenuSelection {
+    pub id: i64,
+    pub event_id: i64,
+    /// Settings record (section `menu_item`) the selection was made from.
+    pub item_id: i64,
+    pub name: String,
+    pub quantity: i32,
+    /// Cents per unit.
+    pub unit_price: i64,
+    pub notes: String,
+    /// Service style: a food picklist such as "Appetizer - Butler Style - (X - Servers)". It decides which
+    /// serviceware templates apply. Empty: no serviceware.
+    #[serde(default)]
+    pub style: String,
+    /// Guests this item is for when it is not the whole event (e.g. a dessert plated for 150 of 380).
+    #[serde(default)]
+    pub guest_count: Option<i32>,
+    #[serde(with = "ts")]
+    pub created_at: DateTime<Utc>,
+    #[serde(with = "ts")]
+    pub updated_at: DateTime<Utc>,
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/events/{id}/menu_selections", get(list).post(create))
+        .route("/events/{id}/serviceware", get(serviceware))
+        .route("/serviceware/preview", get(preview))
+        .route("/menu_selections/{id}", put(update).delete(remove))
+}
+
+/// The event, if it exists and the user may change it (closed events are admin-only, as elsewhere).
+async fn editable_event(st: &AppState, u: &CurrentUser, id: i64) -> AppResult<Document> {
+    let e = st
+        .db
+        .collection::<Document>("events")
+        .find_one(doc! { "id": id, "deleted_at": null })
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if e.get_str("status") == Ok("closed") && !u.user.role.is_admin() {
+        return Err(AppError::Forbidden(
+            "This event is closed and is only editable by administrators.".into(),
+        ));
+    }
+    Ok(e)
+}
+
+async fn list(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<Json<Vec<MenuSelection>>> {
+    Ok(Json(
+        find_all(
+            &st.db,
+            "menu_selections",
+            doc! { "event_id": id },
+            doc! { "id": 1 },
+        )
+        .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct SelectionInput {
+    #[serde(default)]
+    item_id: Option<i64>,
+    #[serde(default = "one")]
+    quantity: i32,
+    #[serde(default)]
+    unit_price: i64,
+    #[serde(default)]
+    notes: String,
+    #[serde(default)]
+    style: String,
+    #[serde(default)]
+    guest_count: Option<i32>,
+}
+fn one() -> i32 {
+    1
+}
+
+fn validate(s: &SelectionInput) -> AppResult<()> {
+    let mut e = Errors::default();
+    if !(1..=100_000).contains(&s.quantity) {
+        e.add("quantity", "must be between 1 and 100000");
+    }
+    if s.unit_price < 0 {
+        e.add("unit_price", "can't be negative");
+    }
+    e.max_len("notes", &s.notes, 2000);
+    e.max_len("style", &s.style, 200);
+    if s.guest_count.is_some_and(|g| !(1..=100_000).contains(&g)) {
+        e.add("guest_count", "must be between 1 and 100000");
+    }
+    e.finish()
+}
+
+async fn create(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+    Json(s): Json<SelectionInput>,
+) -> AppResult<(StatusCode, Json<MenuSelection>)> {
+    editable_event(&st, &u, id).await?;
+    validate(&s)?;
+    let item_id = s
+        .item_id
+        .ok_or_else(|| AppError::field("item_id", "can't be blank"))?;
+    let item = st
+        .db
+        .collection::<Document>("settings_records")
+        .find_one(doc! { "id": item_id, "section": "menu_item", "deleted_at": null })
+        .await?
+        .ok_or_else(|| AppError::field("item_id", "refers to a menu item that does not exist"))?;
+    let now = Utc::now();
+    let m = MenuSelection {
+        id: next_id(&st.db, "menu_selections").await?,
+        event_id: id,
+        item_id,
+        name: item.get_str("name").unwrap_or_default().to_string(),
+        quantity: s.quantity,
+        unit_price: s.unit_price,
+        notes: s.notes.trim().to_string(),
+        style: s.style.trim().to_string(),
+        guest_count: s.guest_count,
+        created_at: now,
+        updated_at: now,
+    };
+    st.db
+        .collection::<MenuSelection>("menu_selections")
+        .insert_one(&m)
+        .await?;
+    activity::log(
+        &st,
+        Some(&u),
+        Kind::Event,
+        id,
+        "updated",
+        format!("added {} x {} to the menu", m.quantity, m.name),
+        vec![],
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(m)))
+}
+
+async fn find(st: &AppState, id: i64) -> AppResult<MenuSelection> {
+    st.db
+        .collection::<MenuSelection>("menu_selections")
+        .find_one(doc! { "id": id })
+        .await?
+        .ok_or(AppError::NotFound)
+}
+
+async fn update(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+    Json(s): Json<SelectionInput>,
+) -> AppResult<Json<MenuSelection>> {
+    let mut m = find(&st, id).await?;
+    editable_event(&st, &u, m.event_id).await?;
+    validate(&s)?;
+    m.quantity = s.quantity;
+    m.unit_price = s.unit_price;
+    m.notes = s.notes.trim().to_string();
+    m.style = s.style.trim().to_string();
+    m.guest_count = s.guest_count;
+    m.updated_at = Utc::now();
+    st.db
+        .collection::<MenuSelection>("menu_selections")
+        .replace_one(doc! { "id": id }, &m)
+        .await?;
+    activity::log(
+        &st,
+        Some(&u),
+        Kind::Event,
+        m.event_id,
+        "updated",
+        format!(
+            "changed {} to {} at {} each",
+            m.name,
+            m.quantity,
+            money(m.unit_price)
+        ),
+        vec![],
+    )
+    .await?;
+    Ok(Json(m))
+}
+
+async fn remove(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<StatusCode> {
+    let m = find(&st, id).await?;
+    editable_event(&st, &u, m.event_id).await?;
+    st.db
+        .collection::<MenuSelection>("menu_selections")
+        .delete_one(doc! { "id": id })
+        .await?;
+    activity::log(
+        &st,
+        Some(&u),
+        Kind::Event,
+        m.event_id,
+        "updated",
+        format!("removed {} from the menu", m.name),
+        vec![],
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The event's serviceware: each template that fits its menu items (by style and item name), with every `(X)`
+/// filled from the guest count and the count rules. Lines no rule covers keep `(X)` and say why.
+async fn serviceware(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<Json<ware::Report>> {
+    let e = st
+        .db
+        .collection::<Document>("events")
+        .find_one(doc! { "id": id, "deleted_at": null })
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let guests = match e.get("guest_count") {
+        Some(Bson::Int32(n)) => i64::from(*n),
+        Some(Bson::Int64(n)) => *n,
+        Some(Bson::Double(n)) => *n as i64,
+        _ => 0,
+    };
+    let picks: Vec<ware::Pick> = find_all::<MenuSelection>(
+        &st.db,
+        "menu_selections",
+        doc! { "event_id": id },
+        doc! { "id": 1 },
+    )
+    .await?
+    .into_iter()
+    .map(|m| ware::Pick {
+        id: m.id,
+        item: m.name,
+        style: m.style,
+        guests: m.guest_count.map(i64::from),
+    })
+    .collect();
+    let (templates, rules) = ware_setup(&st).await?;
+    Ok(Json(ware::report(guests, &picks, &templates, &rules)))
+}
+
+/// The templates and count rules in use (Settings > Serviceware), in their settings order.
+async fn ware_setup(st: &AppState) -> AppResult<(Vec<ware::Template>, Vec<ware::Rule>)> {
+    let recs: Vec<SettingsRecord> = find_all(
+        &st.db,
+        "settings_records",
+        doc! { "section": { "$in": ["ware_template", "ware_rule"] }, "active": true, "deleted_at": null },
+        doc! { "position": 1, "id": 1 },
+    )
+    .await?;
+    let (mut templates, mut rules) = (Vec::new(), Vec::new());
+    for r in recs {
+        // Saving checks the data (settings::check_ware); a record that still can't be read is skipped, not fatal.
+        if r.section == "ware_template" {
+            if let Ok(mut t) = serde_json::from_value::<ware::Template>(r.data) {
+                t.id = r.id;
+                templates.push(t);
+            }
+        } else if let Ok(mut x) = serde_json::from_value::<ware::Rule>(r.data) {
+            x.id = r.id;
+            rules.push(x);
+        }
+    }
+    Ok((templates, rules))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PreviewQuery {
+    guests: i64,
+    style: String,
+    item: String,
+}
+
+/// Tries the rules without an event: the serviceware for one food item in one style at a guest count.
+async fn preview(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Query(q): Query<PreviewQuery>,
+) -> AppResult<Json<ware::Report>> {
+    let mut e = Errors::default();
+    if !(0..=100_000).contains(&q.guests) {
+        e.add("guests", "must be between 0 and 100000");
+    }
+    if q.style.trim().is_empty() {
+        e.add("style", "can't be blank");
+    }
+    e.max_len("style", &q.style, 200);
+    e.max_len("item", &q.item, 200);
+    e.finish()?;
+    let pick = ware::Pick {
+        id: 0,
+        item: q.item.trim().to_string(),
+        style: q.style.trim().to_string(),
+        guests: None,
+    };
+    let (templates, rules) = ware_setup(&st).await?;
+    Ok(Json(ware::report(q.guests, &[pick], &templates, &rules)))
+}

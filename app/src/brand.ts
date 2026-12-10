@@ -3,5 +3,5 @@ export const BRAND = {
   name: 'EventDesk',
   location: 'Anmol',
   company: 'Anmol Catering & Events',
-  user: { first: 'Talha', last: 'Khan', initials: 'TK' },
+  user: { first: 'Sam', last: 'Rivera', initials: 'SR' },
 }

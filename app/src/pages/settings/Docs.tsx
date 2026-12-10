@@ -1,44 +1,69 @@
-import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { post } from '../../api/client'
+import { fmtStamp, useApi } from '../../api/related'
+import { Fragment, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faPlus, faCircleQuestion, faArrowsUpDownLeftRight, faGear, faUsers, faChevronLeft, faChevronRight, faSliders, faArrowTrendDown,
-  faBackwardStep, faForwardStep, faCaretLeft, faCaretRight, faUtensils,
+  faBackwardStep, faForwardStep, faCaretLeft, faCaretRight,
 } from '@fortawesome/free-solid-svg-icons'
 import { faFileLines } from '@fortawesome/free-regular-svg-icons'
 import { BRAND } from '../../brand'
-import { OWNERS, money } from '../../data/seed'
+import { money } from '../../data/seed'
 import { cx } from '../../components/kit'
-import { Box, Checkbox, Crumb, Notice, PBtn, SettingsGear, SettingsPage, TrashSq, WBtn } from './common'
+import { useConfig, useList, useRecords, type SRecord } from '../../api/settings'
+import { Box, Checkbox, Crumb, ErrLine, InlineEdit, Notice, PBtn, SettingsGear, SettingsPage, TrashSq, WBtn, confirmRun, useAct, useOpen } from './common'
+import { MONTHS } from '../../data/settingsData'
 
 /* ---------------- Documents (template_documents) ---------------- */
-const LAYOUTS: [string, boolean][] = [['Banquet Event Order', false], ['Contract', false], ['Invoice', false], ['Kitchen Sheet', true], ['Menu', false], ['Pack List', true], ['Proposal', false]]
+/* Layouts are `template_document` records: data { internal, template }. A record with data.kind = 'template' is an extra template.
+   Layouts without a template belong to the first one. */
+const BASE_TEMPLATES = ['Catering Contract & Event Order', 'Proposal']
+type TDoc = { internal?: boolean; template?: string; kind?: string }
 export function TemplateDocuments() {
-  const caps = 'h-[34px] cursor-pointer rounded-[3px] border border-line bg-white px-[12px] text-[13px] tracking-[0.3px] text-heading uppercase hover:bg-[#f4f4f4]'
-  const Template = ({ name, layouts }: { name: string; layouts: [string, boolean][] }) => (
+  const recs = useRecords<TDoc>('template_document')
+  const ed = useOpen<string>()
+  const act = useAct()
+  const rows = recs.rows ?? []
+  const templates = [...BASE_TEMPLATES, ...rows.filter(r => r.data.kind === 'template').map(r => r.name)]
+  const layouts = rows.filter(r => r.data.kind !== 'template')
+  const caps = 'h-[34px] cursor-pointer rounded-[3px] border border-line bg-white px-[12px] text-[13px] tracking-[0.1px] text-[#222] uppercase hover:bg-[#f4f4f4]'
+  const layoutForm = (r: SRecord<TDoc> | null, template: string) => (
+    <InlineEdit label={r ? `Edit ${r.name}` : `Add Layout to ${template}`} onClose={ed.close}
+      fields={[{ name: 'name', label: 'Layout Name', value: r?.name }, { name: 'internal', label: 'Internal', type: 'checkbox', value: !!r?.data.internal }]}
+      extra={r && <button type="button" className="ml-auto h-[30px] cursor-pointer rounded-[3px] border border-line bg-white px-[10px] text-[13px] text-[#b34949]" onClick={() => confirmRun(act, `"${r.name}"`, () => recs.remove(r).then(ed.close), template)}>Delete Layout</button>}
+      onSave={v => r ? recs.update(r, { name: v.name, data: { internal: !!v.internal } }) : recs.create(v.name, { internal: !!v.internal, template })} />
+  )
+  const template = (name: string, first: boolean) => (
     <>
       <div className="flex h-[52px] items-center border-t border-line px-[15px]">
-        <b className="text-[17px] font-semibold text-heading">{name}</b>
-        <Checkbox label="Enable QR Code" className="ml-[20px]" /><FontAwesomeIcon icon={faCircleQuestion} className="ml-[6px] text-[16px] text-heading" />
+        <b className="text-[17px] font-semibold text-[#555]">{name}</b>
+        <Checkbox label="Enable QR Code" className="ml-[20px] text-[15px]" /><FontAwesomeIcon icon={faCircleQuestion} className="ml-[6px] text-[16px] text-heading" />
         <button className={cx(caps, 'ml-auto')}>Edit Template Content</button>
       </div>
-      {layouts.map(([l, internal]) => (
-        <div key={l} className="flex h-[51px] items-center border-t border-line pr-[15px] pl-[38px] text-[18px] text-heading">
-          <FontAwesomeIcon icon={faFileLines} className="mr-[12px] text-[15px]" />{l}
-          {internal && <span className="ml-[14px] rounded-full bg-rv-chip px-[10px] py-[1px] text-[10px] font-semibold text-rv-chip-text">Internal</span>}
-          <button className={cx(caps, 'ml-auto')}>Edit Layout</button>
-        </div>
+      {layouts.filter(l => (l.data.template ?? (first ? name : '')) === name).map(l => (
+        <Fragment key={l.id}>
+          <div className="flex h-[51px] items-center border-t border-line pr-[15px] pl-[24px] text-[18px] text-[#555]">
+            <FontAwesomeIcon icon={faFileLines} className="mr-[12px] text-[16px]" />{l.name}
+            {l.data.internal && <span className="ml-[14px] rounded-full bg-rv-chip px-[10px] py-[1px] text-[10px] font-semibold text-rv-chip-text">Internal</span>}
+            <button className={cx(caps, 'ml-auto')} onClick={() => ed.toggle(`l${l.id}`)}>Edit Layout</button>
+          </div>
+          {ed.open === `l${l.id}` && layoutForm(l, name)}
+        </Fragment>
       ))}
-      <div className="flex h-[49px] items-center border-t border-line pl-[38px] text-[18px] text-heading"><FontAwesomeIcon icon={faPlus} className="mr-[12px] text-[16px]" />Add Layout</div>
+      <div role="button" onClick={() => ed.toggle(`add:${name}`)} className="flex h-[49px] cursor-pointer items-center border-t border-line pl-[38px] text-[18px] text-heading"><FontAwesomeIcon icon={faPlus} className="mr-[12px] text-[16px]" />Add Layout</div>
+      <ErrLine err={act.errFor(name)} />
+      {ed.open === `add:${name}` && layoutForm(null, name)}
     </>
   )
   return (
     <SettingsPage title="Documents">
       <div className="mb-[25px] bg-white px-[15px] py-[12px]"><Checkbox label="Show deleted fields" /></div>
       <Box className="px-[10px] pt-[10px] pb-[20px]">
-        <div className="flex items-center border-b border-line px-[5px] pb-[10px]"><h2 className="text-[20px] font-bold">Events</h2><PBtn className="ml-auto"><FontAwesomeIcon icon={faPlus} />New Template</PBtn></div>
+        <div className="flex items-center border-b border-line px-[5px] pb-[10px]"><h2 className="text-[20px] font-bold">Events</h2><PBtn className="ml-auto" onClick={() => ed.toggle('newTemplate')}><FontAwesomeIcon icon={faPlus} />New Template</PBtn></div>
+        {ed.open === 'newTemplate' && <InlineEdit label="New Template" fields={[{ name: 'name', label: 'Template Name' }]} onClose={ed.close} onSave={v => recs.create(v.name, { kind: 'template' })} />}
         <div className="mt-[14px]">
-          <Template name="Catering Contract & Event Order" layouts={LAYOUTS} />
-          <Template name="Proposal" layouts={[]} />
+          {recs.rows && templates.map((t, i) => <Fragment key={t}>{template(t, i === 0)}</Fragment>)}
         </div>
       </Box>
     </SettingsPage>
@@ -47,19 +72,26 @@ export function TemplateDocuments() {
 
 /* ---------------- Content Template Folders ---------------- */
 export function TemplateCategories() {
-  const rows = ['Terms & Conditions', 'Dietary Restriction', 'Standard Buffet', 'Banquet halls rental', 'Kitchen Notes', 'Banquet Event Orders (BEOs)']
+  const recs = useRecords('template_category')
+  const ed = useOpen<number>()
+  const act = useAct()
   return (
     <SettingsPage title="Content Template Folders">
       <Box className="pb-[30px]">
         <div className="-mx-[10px] -mt-[10px] mb-[10px] flex min-h-[46px] items-center justify-between border-b-2 border-[#f3f3f4] px-[15px] py-[6px]">
-          <Checkbox label="Show deleted template folders" /><PBtn><FontAwesomeIcon icon={faPlus} />New Template Folder</PBtn>
+          <Checkbox label="Show deleted template folders" /><PBtn onClick={() => ed.toggle(0)}><FontAwesomeIcon icon={faPlus} />New Template Folder</PBtn>
         </div>
+        {ed.open === 0 && <InlineEdit label="New Template Folder" fields={[{ name: 'name', label: 'Name' }]} onClose={ed.close} onSave={v => recs.create(v.name)} />}
         <div className="mx-[10px] grid grid-cols-[185px_1fr] border-b border-line px-[10px] py-[8px] text-[14px] font-bold text-heading"><span /><span>Template Folder</span></div>
-        {rows.map((r, i) => (
-          <div key={r} className={cx('mx-[10px] grid grid-cols-[185px_1fr_auto] items-start border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
-            <FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="mt-[3px] cursor-move text-heading" /><span>{r}</span>
-            <div className="flex gap-[6px]"><PBtn className="h-[30px] px-[10px] text-[12px]">Edit</PBtn><TrashSq /></div>
-          </div>
+        {(recs.rows ?? []).map((r, i) => (
+          <Fragment key={r.id}>
+            <div className={cx('mx-[10px] grid grid-cols-[185px_1fr_auto] items-start border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
+              <FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="mt-[3px] cursor-move text-heading" /><span>{r.name}</span>
+              <div className="flex gap-[6px]"><PBtn className="h-[30px] px-[10px] text-[12px]" onClick={() => ed.toggle(r.id)}>Edit</PBtn><TrashSq label={`Delete ${r.name}`} onClick={() => confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></div>
+            </div>
+            <ErrLine err={act.errFor(`r${r.id}`)} className="mx-[10px]" />
+            {ed.open === r.id && <InlineEdit className="mx-[10px]" label={`Edit ${r.name}`} fields={[{ name: 'name', label: 'Name', value: r.name }]} onClose={ed.close} onSave={v => recs.update(r, { name: v.name })} />}
+          </Fragment>
         ))}
       </Box>
     </SettingsPage>
@@ -67,15 +99,6 @@ export function TemplateCategories() {
 }
 
 /* ---------------- Sales Goals and Performance ---------------- */
-const MONTHS = [['Jul', 'Jul 1 - Jul 31'], ['Aug', 'Aug 1 - Aug 31'], ['Sep', 'Sep 1 - Sep 30'], ['Oct', 'Oct 1 - Oct 31'], ['Nov', 'Nov 1 - Nov 30'], ['Dec', 'Dec 1 - Dec 31']]
-const GOAL_ROWS: [string, [number, number][]][] = [
-  [OWNERS[0], [[58176, 0], [76086, 40000], [38346.8, 0], [22703, 0], [24024, 0], [0, 0]]],
-  [OWNERS[1], [[136280.3, 192556.84], [200348.95, 192578.28], [322037.8, 230201.68], [140842.38, 119453.6], [72110, 107439.64], [9857, 89789.56]]],
-  [OWNERS[2], [[0, 0], [0, 0], [0, 0], [0, 0], [4395, 0], [11233.9, 0]]],
-  [OWNERS[3], [[0, 0], [0, 0], [0, 0], [0, 0], [2105, 0], [0, 0]]],
-  [OWNERS[4], [[36881, 116909.51], [76261.3, 134779.67], [42621.5, 79051.02], [201778.88, 179181], [118344.3, 65231.21], [3438, 54514.09]]],
-  [OWNERS[5], [[230986.8, 206310.9], [480741.9, 184905.3], [173231.3, 139501.8], [117768.95, 127986], [54820.44, 211042.15], [64381, 176373.35]]],
-]
 function GoalBar({ actual, goal }: { actual: number; goal: number }) {
   const pct = goal === 0 ? (actual > 0 ? 1 : 0) : Math.min(actual / goal, 1)
   const color = goal === 0 ? (actual > 0 ? '#2f5f58' : 'var(--color-teal)') : pct >= 1 ? '#2f5f58' : pct < 0.15 ? '#c0392b' : '#f5a54a'
@@ -85,15 +108,38 @@ function GoalBar({ actual, goal }: { actual: number; goal: number }) {
     </div>
   )
 }
+/* The `sales_goals` config: { company: [...], users: [{ user_id, months: [{ month, actual, goal }] }] } (amounts in cents). */
+type GoalMonth = { month: string; actual: number; goal: number }
+type Goals = { company?: unknown; users?: { user_id: number; months: GoalMonth[] }[] }
+const sumAt = (us: { months: GoalMonth[] }[], i: number, k: 'actual' | 'goal') => us.reduce((s, u) => s + (u.months[i]?.[k] ?? 0), 0) / 100
 export function SalesGoals() {
   const [tab, setTab] = useState('Goals')
+  const cfg = useConfig<Goals>('sales_goals')
+  const [names] = useList<{ id: number; name: string }>('/settings/users?include_inactive=true')
+  const [draft, setDraft] = useState<Goals['users'] | null>(null)
+  const [editing, setEditing] = useState('')
+  const act = useAct()
+  const users = draft ?? cfg.data?.users ?? []
+  const nameOf = (id: number) => names?.find(u => u.id === id)?.name ?? ''
+  const last = MONTHS.length - 1
+  const pctAt = (i: number) => { const g = sumAt(users, i, 'goal'); return g ? sumAt(users, i, 'actual') / g : 0 }
+  const overall = Math.round(pctAt(last) * 100)
+  const vsLast = pctAt(last - 1) ? Math.round((pctAt(last) / pctAt(last - 1) - 1) * 100) : 0
+  const withGoal = users.filter(u => (u.months[last]?.goal ?? 0) > 0)
+  const hit = withGoal.length ? Math.round(withGoal.filter(u => u.months[last].actual >= u.months[last].goal).length / withGoal.length * 100) : 0
+  const top = [...withGoal].sort((a, b) => b.months[last].actual / b.months[last].goal - a.months[last].actual / a.months[last].goal)[0]
+  const setGoal = (ui: number, mi: number, dollars: string) => {
+    const n = Math.round(Number(dollars.replace(/[$,\s]/g, '')) * 100)
+    if (!Number.isFinite(n)) return
+    setDraft(users.map((u, j) => j !== ui ? u : { ...u, months: u.months.map((m, k) => k !== mi ? m : { ...m, goal: n }) }))
+  }
   return (
     <div className="px-[15px] pb-[40px]">
       <SettingsGear />
       <Crumb>Sales Goals and Performance</Crumb>
       <div className="flex items-center pb-[18px]">
         <h1 className="text-[30px] leading-[33px]">Sales Goals and Performance</h1>
-        <div className="mr-[20px] ml-auto flex gap-[4px]"><WBtn className="text-heading"><FontAwesomeIcon icon={faGear} />Configure</WBtn><WBtn className="text-heading"><FontAwesomeIcon icon={faUsers} />Users</WBtn></div>
+        <div className="-mr-[7px] ml-auto flex gap-[4px]"><WBtn className="text-heading"><FontAwesomeIcon icon={faGear} />Configure</WBtn><WBtn className="text-heading"><FontAwesomeIcon icon={faUsers} />Users</WBtn></div>
       </div>
       <div className="flex">
         {['Goals', 'Progress Report'].map(t => <button key={t} onClick={() => setTab(t)} className={cx('-mb-px cursor-pointer border px-[8px] py-[6px] text-[14px] text-heading', t === tab ? 'rounded-t-[3px] border-line border-b-white bg-white' : 'border-transparent')}>{t}</button>)}
@@ -110,35 +156,39 @@ export function SalesGoals() {
         <div className="mt-[10px] grid grid-cols-3 gap-[20px]">
           <div className="h-[110px] border border-line p-[10px]">
             <div className="text-[16px] text-heading">Overall</div>
-            <div className="mt-[14px] flex items-end gap-[16px]"><span className="text-[26px] leading-[30px] text-heading">28%</span>
-              <div className="pb-[4px]"><div className="flex gap-[6px] text-[9px]"><span className="text-heading">$88,909.90</span><span className="text-muted">$320,677.00</span></div><div className="mt-[1px] flex h-[6px] w-[125px] rounded-full bg-teal"><div className="w-[28%] rounded-l-full bg-[#f5a54a]" /></div></div>
+            <div className="mt-[14px] flex items-end gap-[48px]"><span className="text-[24px] leading-[30px] text-heading">{overall}%</span>
+              <div className="pb-[4px]"><div className="flex gap-[6px] text-[9px]"><span className="text-heading">{money(sumAt(users, last, 'actual'))}</span><span className="text-muted">{money(sumAt(users, last, 'goal'))}</span></div><div className="mt-[1px] flex h-[6px] w-[125px] rounded-full bg-teal"><div className="rounded-l-full bg-[#f5a54a]" style={{ width: `${Math.min(overall, 100)}%` }} /></div></div>
             </div>
-            <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />-61% vs last month</div>
+            <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />{vsLast}% vs last month</div>
           </div>
           <div className="h-[110px] border border-line p-[10px]">
             <div className="text-[16px] text-heading">Users Hit Target</div>
-            <div className="mt-[14px] text-[26px] leading-[30px] text-heading">0%</div>
+            <div className="mt-[14px] text-[26px] leading-[30px] text-heading">{hit}%</div>
             <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />-∞% vs last month</div>
           </div>
           <div className="h-[110px] border border-line p-[10px]">
             <div className="text-[16px] text-heading">Top User</div>
-            <div className="mt-[14px] text-[26px] leading-[30px] text-heading">{OWNERS[5]}</div>
-            <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />37% of target</div>
+            <div className="mt-[14px] text-[26px] leading-[30px] text-heading">{top ? nameOf(top.user_id) : ''}</div>
+            <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />{top ? Math.round(top.months[last].actual / top.months[last].goal * 100) : 0}% of target</div>
           </div>
         </div>
         <table className="mt-[10px] w-full border-collapse text-[14px]">
           <thead><tr className="border-b border-line">
             <th className="w-[235px] border-r border-line px-[8px] py-[8px] text-left font-bold text-heading">User</th>
             <th className="w-[160px] border-r-2 border-line px-[8px] text-left font-bold text-heading">Locations</th>
-            {MONTHS.map(([m, r]) => <th key={m} className="border-r border-line px-[8px] py-[8px] text-left text-heading"><div className="font-bold">{m}</div><div className="text-[10px] font-semibold">{r}</div></th>)}
+            {MONTHS.map(([m, r]) => <th key={m} className="border-r border-line px-[8px] py-[8px] text-left text-heading"><div className="text-[13px] font-semibold">{m}</div><div className="text-[10px] font-semibold">{r}</div></th>)}
           </tr></thead>
-          <tbody>{GOAL_ROWS.map(([u, ms], i) => (
-            <tr key={u} className={cx('border-b border-line', i % 2 === 1 && 'bg-[#f9f9f9]', i === GOAL_ROWS.length - 1 && 'border-b-2 border-heading')}>
-              <td className="border-r border-line px-[8px] py-[10px] text-heading">{u}</td>
+          <tbody>{users.map((u, i) => (
+            <tr key={u.user_id} className={cx('border-b border-line', i % 2 === 1 && 'bg-[#f9f9f9]', i === users.length - 1 && 'border-b-2 border-heading')}>
+              <td className="border-r border-line px-[8px] py-[10px] text-heading">{nameOf(u.user_id)}</td>
               <td className="border-r-2 border-line px-[8px] text-heading">1</td>
-              {ms.map(([a, g], j) => (
+              {u.months.map((m, j) => (
                 <td key={j} className="border-r border-line px-[6px] py-[4px] text-right">
-                  <div className="text-heading">{money(a)}</div><div className="text-[10px] leading-[12px] text-muted">Goal: {money(g)}</div><GoalBar actual={a} goal={g} />
+                  <div className="text-heading">{money(m.actual / 100)}</div>
+                  {editing === `${i}-${j}`
+                    ? <input autoFocus aria-label={`${nameOf(u.user_id)} ${m.month} goal`} defaultValue={(m.goal / 100).toFixed(2)} onBlur={e => { setGoal(i, j, e.target.value); setEditing('') }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} className="h-[20px] w-full border border-line px-[4px] text-right text-[11px]" />
+                    : <div role="button" title="Click to change the goal" onClick={() => setEditing(`${i}-${j}`)} className="cursor-pointer text-[10px] leading-[12px] text-[#c8c8c8]">Goal: {money(m.goal / 100)}</div>}
+                  <GoalBar actual={m.actual} goal={m.goal} />
                 </td>
               ))}
             </tr>
@@ -148,33 +198,60 @@ export function SalesGoals() {
           <FontAwesomeIcon icon={faBackwardStep} className="text-[11px]" /><FontAwesomeIcon icon={faCaretLeft} />
           <span className="rounded-[3px] bg-[#dfe3e2] px-[8px] py-[3px] text-heading">1</span>
           <FontAwesomeIcon icon={faCaretRight} /><FontAwesomeIcon icon={faForwardStep} className="text-[11px]" />
-          <span className="ml-auto text-heading">1 - 6 of 6 items</span>
+          <span className="ml-auto text-heading">{users.length ? 1 : 0} - {users.length} of {users.length} items</span>
         </div>
-        <div className="mt-[10px] flex justify-end"><button disabled className="h-[34px] rounded-[3px] bg-[#7ea39d] px-[12px] text-[14px] text-white">Save Changes</button></div>
+        <ErrLine err={act.errFor()} className="text-right" />
+        <div className="mt-[10px] flex justify-end"><button disabled={!draft} onClick={() => void act.run(() => cfg.save({ ...cfg.data, users: draft! }).then(() => setDraft(null)))} className={cx('h-[34px] rounded-[3px] px-[12px] text-[14px] text-white', draft ? 'cursor-pointer bg-primary hover:bg-primary-hover' : 'bg-[#7ea39d]')}>Save Changes</button></div>
       </div>
     </div>
   )
 }
 
 /* ---------------- Venue Marketplace ---------------- */
+/* The `public_listing` config: { listings: { [location id]: { enabled, headline, description } } }. */
+type Listing = { enabled?: boolean; headline?: string; description?: string }
 export function PublicListings() {
-  const [on, setOn] = useState(false)
+  const [locs] = useList<{ id: number; name: string }>('/settings/locations')
+  const cfg = useConfig<{ listings?: Record<string, Listing> }>('public_listing')
+  const ed = useOpen<number>()
+  const act = useAct()
+  const get = (id: number) => cfg.data?.listings?.[String(id)] ?? {}
+  const save = (id: number, l: Listing) => cfg.save({ ...cfg.data, listings: { ...cfg.data?.listings, [String(id)]: { ...get(id), ...l } } })
   return (
     <SettingsPage title="Venue Marketplace">
       <Box className="pt-[16px] pb-[35px]">
-        <Notice className="py-[12px]">Manage all of your location's public listings below. If this is your first time updating your listing(s), be sure to have some photos ready to upload.</Notice>
-        <div className="mt-[20px] flex border border-line px-[15px] py-[20px]">
-          <div className="flex h-[56px] w-[90px] items-center justify-center bg-gradient-to-br from-[#8a5a3c] to-[#d9a066] text-white"><FontAwesomeIcon icon={faUtensils} className="text-[22px]" /></div>
-          <div className="ml-[20px]">
-            <div className="text-[16px] text-heading">{BRAND.location}</div>
-            <div className="mt-[6px] inline-block rounded-[2px] bg-[#f2dede] px-[10px] py-[5px] text-[14px] text-[#a94442]">This listing not yet created or viewable.</div>
-            <div className="mt-[14px] flex gap-[4px]"><PBtn>View Venue Marketplace</PBtn><PBtn>Edit</PBtn></div>
-          </div>
-          <button onClick={() => setOn(o => !o)} className="mt-[26px] mr-[30px] ml-auto flex h-[20px] w-[54px] cursor-pointer items-center border border-heading bg-white text-[9px] text-heading">
-            <span className={cx('h-full w-[18px] border-heading', on ? 'order-2 border-l bg-primary' : 'border-r')} /><span className="flex-1 text-center">{on ? 'ON' : 'OFF'}</span>
-          </button>
-        </div>
-        <Notice className="mt-[20px] w-[810px] py-[12px]">Need to add a location? Please <a href="#">submit a ticket.</a></Notice>
+        <Notice className="py-[15px]">Manage all of your location's public listings below. If this is your first time updating your listing(s), be sure to have some photos ready to upload.</Notice>
+        {(locs ?? [{ id: 1, name: BRAND.location }]).map(l => {
+          const li = get(l.id)
+          const on = !!li.enabled
+          return (
+            <Fragment key={l.id}>
+              <div className="mt-[20px] flex border border-line px-[15px] py-[24px]">
+                <svg viewBox="0 0 90 58" className="block h-[58px] w-[90px] shrink-0">
+                  <rect width="90" height="58" fill="#6b4a32" /><rect y="30" width="90" height="28" fill="#8a6446" />
+                  <circle cx="30" cy="30" r="22" fill="#f2ede4" /><circle cx="30" cy="30" r="16" fill="#d8742f" />
+                  <circle cx="24" cy="26" r="4" fill="#f0c36a" /><circle cx="36" cy="33" r="5" fill="#7d9b45" /><circle cx="29" cy="37" r="3" fill="#f0c36a" />
+                  <circle cx="68" cy="22" r="14" fill="#efe8dc" /><circle cx="68" cy="22" r="9" fill="#c9893f" /><circle cx="66" cy="20" r="3" fill="#7d9b45" />
+                </svg>
+                <div className="ml-[20px]">
+                  <div className="text-[16px] text-heading">{l.name}</div>
+                  {li.headline
+                    ? <div className="mt-[6px] text-[14px] text-heading">{li.headline}{li.description && <span className="block text-[13px] text-muted">{li.description}</span>}</div>
+                    : <div className="mt-[6px] inline-block rounded-[2px] bg-[#f2dede] px-[10px] py-[5px] text-[14px] text-[#a94442]">This listing not yet created or viewable.</div>}
+                  <div className="mt-[14px] flex gap-[4px]"><PBtn>View Venue Marketplace</PBtn><PBtn onClick={() => ed.toggle(l.id)}>Edit</PBtn></div>
+                </div>
+                <button aria-label={`Listing for ${l.name} ${on ? 'on' : 'off'}`} onClick={() => void act.run(() => save(l.id, { enabled: !on }), `l${l.id}`)} className="mt-[26px] mr-[30px] ml-auto flex h-[20px] w-[54px] cursor-pointer items-center border border-heading bg-white text-[9px] text-heading">
+                  <span className={cx('h-full w-[18px] border-heading', on ? 'order-2 border-l bg-primary' : 'border-r')} /><span className="flex-1 text-center">{on ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
+              <ErrLine err={act.errFor(`l${l.id}`)} />
+              {ed.open === l.id && <InlineEdit label={`Edit listing for ${l.name}`} onClose={ed.close}
+                fields={[{ name: 'headline', label: 'Headline', value: li.headline }, { name: 'description', label: 'Description', type: 'textarea', value: li.description }]}
+                onSave={v => save(l.id, { headline: v.headline, description: v.description })} />}
+            </Fragment>
+          )
+        })}
+        <Notice className="mt-[20px] w-[810px] py-[15px]">Need to add a location? Please <a href="#">submit a ticket.</a></Notice>
       </Box>
     </SettingsPage>
   )
@@ -182,12 +259,20 @@ export function PublicListings() {
 
 /* ---------------- Notification Center ---------------- */
 export function NotificationCenter() {
+  const [data, reload] = useApi<{ unread: number; notifications: { id: number; text: string; link: string; read: boolean; created_at: string }[] }>('/notifications')
+  const list = data?.notifications ?? []
+  const markAll = () => void post('/notifications/mark_all_read').then(reload)
   return (
-    <div className="px-[15px] pb-[40px]">
+    <div className="pr-[6px] pl-[15px] pb-[40px]">
       <h1 className="pt-[13px] text-[30px] leading-[33px]">Notification Center</h1>
-      <div className="mt-[22px] flex justify-end gap-[4px]"><PBtn sm className="h-[30px] px-[12px]">Mark this Page as Read</PBtn><PBtn sm className="h-[30px] px-[12px]">Mark All as Read</PBtn></div>
+      <div className="mt-[49px] flex justify-end gap-[4px]"><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark this Page as Read</PBtn><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark All as Read</PBtn></div>
       <div className="mt-[2px] border-b-2 border-line"><span className="inline-block rounded-t-[3px] bg-primary px-[10px] py-[6px] text-[14px] font-semibold text-white">Notifications</span></div>
-      <div className="bg-white px-[10px] py-[16px] text-[14px]">There are no notices in this folder.</div>
+      {list.length === 0
+        ? <div className="bg-white px-[10px] py-[16px] text-[14px]">There are no notices in this folder.</div>
+        : <div className="bg-white text-[14px]">{list.map(n => (
+          <Link key={n.id} to={n.link} className={`flex justify-between border-b border-line px-[10px] py-[10px] text-body hover:no-underline ${n.read ? '' : 'font-semibold'}`}>
+            <span>{n.text}</span><small className="text-muted">{fmtStamp(n.created_at)}</small>
+          </Link>))}</div>}
     </div>
   )
 }

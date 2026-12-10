@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { DayView, TimelineView, WeekView, us, weekStart } from './CalendarViews'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCalendarDays, faCaretDown, faChevronLeft, faChevronRight, faFileExcel, faPalette, faBan } from '@fortawesome/free-solid-svg-icons'
-import { faComment } from '@fortawesome/free-regular-svg-icons'
+import { faCalendarDays, faCaretDown, faChevronLeft, faChevronRight, faFileExcel, faPencil, faBan, faComment, faEye, faFileLines } from '@fortawesome/free-solid-svg-icons'
 import { Button, STATUS_COLOR } from '../components/ui'
-import { CheckList, FiltersButton, SearchBox, STYLE_FILTERS, StatusPill, ViewDropdown, cx } from '../components/kit'
-import { BLOCKED, EVENTS, HOLIDAYS, OWNERS, STATUSES, TODAY } from '../data/seed'
+import { CheckList, FiltersButton, passes, type FilterValues, SearchBox, STYLE_FILTERS, StatusPill, ViewDropdown, cx } from '../components/kit'
+import { BLOCKED, EVENTS, HOLIDAYS, OWNERS, STATUSES, TODAY, EVENT_STYLE_LABEL } from '../data/seed'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 type Mode = 'month' | 'week' | 'day' | 'timeline'
@@ -40,19 +39,21 @@ export default function Calendar() {
   const unit = mode === 'month' ? 'Month' : mode === 'week' ? 'Week' : 'Day'
   const today = () => { setMonth(new Date(2026, 11, 1)); setCursor(new Date(TODAY + 'T12:00:00')) }
   const ws = weekStart(cursor); const we = new Date(ws); we.setDate(ws.getDate() + 6)
+  const [f, setF] = useState<FilterValues>({})
   const events = EVENTS.filter(e => e.name.toLowerCase().includes(q.toLowerCase()))
+    .filter(e => passes(f, 'Status', e.status) && passes(f, 'Event Style', EVENT_STYLE_LABEL[e.style]) && passes(f, 'Owners', e.owner) && passes(f, 'Locations & Rooms', e.room) && (styles === 'all' || (styles === 'catering') === (e.style !== 'onpremise' && e.style !== 'largeparty')))
 
   return (
     <div className="min-h-[calc(100vh-54px)] bg-white px-[10px] pt-[5px] pb-[20px]">
-      <div className="flex items-center justify-between px-[10px] pt-[5px]">
+      <div className="flex items-center justify-between px-[10px]">
         <div className="flex gap-[10px]">
-          <ViewDropdown icon={faCalendarDays} value={mode} onChange={setMode} options={[{ value: 'month', label: 'Month View' }, { value: 'week', label: 'Week View' }, { value: 'day', label: 'Day View' }, { value: 'timeline', label: 'Timeline View' }]} />
-          <ViewDropdown icon={faCalendarDays} value={styles} onChange={setStyles} options={[{ value: 'all', label: 'All Event Styles' }, { value: 'onsite', label: 'On-Site Events' }, { value: 'catering', label: 'Catering Events' }]} />
+          <ViewDropdown icon={faEye} value={mode} onChange={setMode} options={[{ value: 'month', label: 'Month View' }, { value: 'week', label: 'Week View' }, { value: 'day', label: 'Day View' }, { value: 'timeline', label: 'Timeline View' }]} />
+          <ViewDropdown icon={faFileLines} value={styles} onChange={setStyles} options={[{ value: 'all', label: 'All Event Styles' }, { value: 'onsite', label: 'On-Site Events' }, { value: 'catering', label: 'Catering Events' }]} />
         </div>
         <div className="flex items-center gap-[10px]">
           <SearchBox value={q} onChange={setQ} width={196} />
-          <button className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full bg-primary text-[12px] text-white" title="Color key"><FontAwesomeIcon icon={faPalette} /></button>
-          <FiltersButton sections={[
+          <button className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full bg-primary text-[12px] text-white" title="Color key"><FontAwesomeIcon icon={faPencil} /></button>
+          <FiltersButton page="calendar" onApply={setF} sections={[
             { title: 'Favorites', body: <a href="#" className="text-[13px]">Save current filters as…</a> },
             { title: 'Status', body: <CheckList items={STATUSES.map(s => ({ key: s, label: <StatusPill status={s} /> }))} /> },
             { title: 'Locations & Rooms', body: <CheckList items={['Anmol', 'Banquets', 'Clubs', 'Dining Room (Food Tastings)', 'Drop-Off', 'Hotel', 'In House', 'Pick-Up']} /> },
@@ -68,10 +69,10 @@ export default function Calendar() {
         <Button variant="white" size="sm" className="text-heading" onClick={() => shift(-1)}><FontAwesomeIcon icon={faChevronLeft} className="text-[9px]" />Previous {unit}</Button>
         {mode !== 'month' ? (
           <div className="flex items-center gap-[5px]">
-            <div className="flex h-[34px] items-center border border-[#e5e6e7] text-[14px] text-[#888]">
+            <div className="flex h-[34px] items-center border border-[#e5e6e7] text-[14px] text-body">
               <span className="flex h-full w-[36px] items-center justify-center border-r border-[#e5e6e7] text-heading"><FontAwesomeIcon icon={faCalendarDays} className="text-[12px]" /></span>
               {mode === 'week'
-                ? <span className="bg-[#eee] px-[6px] leading-[32px]">{us(ws)} - {us(we)}</span>
+                ? <span className="bg-white px-[6px] leading-[32px]">{us(ws)} - {us(we)}</span>
                 : <><span className="border-r border-[#e5e6e7] px-[6px] leading-[32px]">{cursor.toLocaleDateString('en-US', { weekday: 'short' })}</span><span className="w-[88px] px-[6px]">{us(cursor)}</span></>}
             </div>
             <Button size="sm" className="py-[6px]" onClick={today}>Today</Button>
@@ -98,7 +99,8 @@ export default function Calendar() {
         </div>
       )}
       {mode === 'month' && <>
-      <table className="mt-[10px] w-full table-fixed border-collapse">
+      <div className="mt-[5px] h-[8px] bg-[#f4f4f0]" />
+      <table className="mt-[8px] w-full table-fixed border-collapse font-[Arial,Helvetica,sans-serif]">
         <thead>
           <tr>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <th key={d} className="border border-[#ddd] text-[14px] leading-[20px] font-bold text-heading">{d}</th>)}</tr>
         </thead>
@@ -106,6 +108,7 @@ export default function Calendar() {
           {weeks.map((w, wi) => (
             <tr key={wi}>
               {w.map(d => {
+                const weekHoliday = w.some(x => HOLIDAYS[iso(x)])
                 const key = iso(d)
                 const other = d.getMonth() !== month.getMonth()
                 const isToday = key === TODAY
@@ -117,16 +120,17 @@ export default function Calendar() {
                     <div className="flex items-start justify-between px-[4px] pt-[2px]">
                       {blocked
                         ? <span className="text-[9px] leading-[14px] text-[#777]"><FontAwesomeIcon icon={faBan} className="mr-[2px]" />Blocked - Seek Approval</span>
-                        : <FontAwesomeIcon icon={faComment} className="mt-[3px] text-[10px] text-primary" />}
+                        : <FontAwesomeIcon icon={faComment} className="mt-[5px] text-[9px] text-primary" />}
                       <span className="text-[14px] leading-[20px] text-heading">{d.getDate()}</span>
                     </div>
-                    <div className="space-y-[2px] px-[2px] pt-[3px] pb-[6px]">
+                    <div className="space-y-[1px] px-[2px] pt-[3px] pb-[6px]">
+                      {weekHoliday && !holiday && <div className="h-[20px]" />}
                       {holiday && (
                         <div className="bg-[#bde8f7] px-[4px] py-[1px] text-[12px] leading-[18px] text-body"><FontAwesomeIcon icon={faCalendarDays} className="mr-[4px] text-[10px]" />{holiday}</div>
                       )}
                       {dayEvents.map(e => (
-                        <Link key={e.id} to={`/events/${e.id}`} className="block px-[2px] py-[1px] text-[10.5px] leading-[15px] font-bold text-white hover:no-underline hover:brightness-95" style={{ background: STATUS_COLOR[e.status] }}>
-                          {shortTime(e.start)} {trunc(e.name, 22)} • {trunc(e.room, 18)}{e.guests !== undefined && ` (${e.guests})`}
+                        <Link key={e.id} to={`/events/${e.id}`} className="block px-[3px] py-[4px] text-[11px] leading-[16px] font-bold text-white hover:no-underline hover:brightness-95" style={{ background: STATUS_COLOR[e.status] }}>
+                          {shortTime(e.start)} {trunc(e.name, 22)} •{!['Pick-Up', 'Drop-Off', 'Full-Service'].includes(e.room) && ` ${trunc(e.room, 21)}`}{e.guests !== undefined && ` (${e.guests})`}
                         </Link>
                       ))}
                     </div>

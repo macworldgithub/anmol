@@ -1,0 +1,641 @@
+[
+ {
+  "id": 1,
+  "first_name": "Ali",
+  "last_name": "Raza",
+  "title": "Event Coordinator",
+  "email": "ali.raza@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Admin",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Ali Raza\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2026-03-02T17:37:00.000Z",
+  "updated_at": "2026-03-02T17:37:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 2,
+  "first_name": "Ayesha",
+  "last_name": "Noor",
+  "title": "General Manager",
+  "email": "ayesha.noor@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Sales Team",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Ayesha Noor\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2025-08-29T21:29:00.000Z",
+  "updated_at": "2025-08-29T21:29:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 3,
+  "first_name": "Bilal",
+  "last_name": "Ahmed",
+  "title": "Sales Associate",
+  "email": "bilal.ahmed@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Junior Admin",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Bilal Ahmed\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2021-05-13T06:10:00.000Z",
+  "updated_at": "2021-05-13T06:10:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 4,
+  "first_name": "EventDesk",
+  "last_name": "Sales",
+  "title": "Accounting Supervisor",
+  "email": "eventdesk.sales@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Event Leads",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "EventDesk Sales\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2019-10-31T20:11:00.000Z",
+  "updated_at": "2019-10-31T20:11:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 5,
+  "first_name": "Hassan",
+  "last_name": "Ali",
+  "title": "Email Marketing",
+  "email": "hassan.ali@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Marketing",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Hassan Ali\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2025-12-16T19:33:00.000Z",
+  "updated_at": "2025-12-16T19:33:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 6,
+  "first_name": "Maria",
+  "last_name": "Khan",
+  "title": "Sales Team",
+  "email": "maria.khan@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Admin",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Maria Khan\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2026-06-20T02:34:00.000Z",
+  "updated_at": "2026-06-20T02:34:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 7,
+  "first_name": "Sam",
+  "last_name": "Rivera",
+  "title": "President",
+  "email": "sam.rivera@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Sales Team",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Sam Rivera\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#f4a3c0",
+  "active": true,
+  "created_at": "2022-08-11T01:11:00.000Z",
+  "updated_at": "2022-08-11T01:11:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 8,
+  "first_name": "Sana",
+  "last_name": "Iqbal",
+  "title": "Event Coordinator - In Training",
+  "email": "sana.iqbal@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Junior Admin",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Sana Iqbal\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2024-01-29T17:55:00.000Z",
+  "updated_at": "2024-01-29T17:55:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ },
+ {
+  "id": 9,
+  "first_name": "Usman",
+  "last_name": "Tariq",
+  "title": "Event Coordinator",
+  "email": "usman.tariq@eventdesk.example",
+  "alternate_emails": [],
+  "phone_numbers": [],
+  "role": "Event Leads",
+  "location_ids": [
+   1
+  ],
+  "preferences": {
+   "dark_mode_setting": "light",
+   "calendar_month_view_event_title": "Event Name and Room Name",
+   "calendar_timeline_views_event_title": "Event Name, Location Name, and Room Name",
+   "cc_self_for_discussions": false,
+   "include_email_body_in_response": false,
+   "event_parts": [
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Menu Selections",
+    "Ticketing"
+   ],
+   "booking_parts": [
+    "Events",
+    "Documents",
+    "Discussion",
+    "Payments",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Cvent"
+   ],
+   "lead_parts": [
+    "Booking Events",
+    "Discussion",
+    "Tasks",
+    "Notes",
+    "Recent Activity",
+    "Contact Events",
+    "Cvent"
+   ],
+   "email_signature": "Usman Tariq\nAnmol Catering & Events",
+   "out_of_office": false,
+   "out_of_office_message": "",
+   "digest_emails": [
+    "daily_events"
+   ],
+   "notify": [
+    "new_lead",
+    "guest_reply",
+    "payment",
+    "document_signed",
+    "task_due"
+   ]
+  },
+  "avatar_file_id": null,
+  "avatar_color": "#c8c7c3",
+  "active": true,
+  "created_at": "2019-10-31T20:17:00.000Z",
+  "updated_at": "2019-10-31T20:17:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null,
+  "password": "eventdesk-demo-2026"
+ }
+]

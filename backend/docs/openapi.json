@@ -1,0 +1,6702 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "EventDesk API",
+  "version": "0.1.0",
+  "description": "Back end of the EventDesk catering/events CRM. JSON over HTTPS; money in integer cents, dates YYYY-MM-DD, times HH:MM (24h), timestamps RFC 3339. Sign in with POST /api/v1/session; send the returned csrf_token as X-CSRF-Token on every non-GET request. Errors: {\"error\":{\"code\",\"message\",\"fields\"}}."
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "security": [
+  {
+   "session": [],
+   "csrf": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "ed_session"
+   },
+   "csrf": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-CSRF-Token"
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "fields": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "responses": {
+   "Unauthorized": {
+    "description": "Not signed in",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Forbidden": {
+    "description": "Not allowed for this role, or CSRF token missing",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "NotFound": {
+    "description": "No such record",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   },
+   "Invalid": {
+    "description": "Validation failed; `fields` names each bad field",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/accounts": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List accounts",
+    "operationId": "get_accounts",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "Create account",
+    "operationId": "post_accounts",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/accounts/{id}": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "Get account",
+    "operationId": "get_accounts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "Replace account",
+    "operationId": "put_accounts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "Update account",
+    "operationId": "patch_accounts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "Delete account",
+    "operationId": "delete_accounts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/accounts/{id}/activities": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List activities",
+    "operationId": "get_accounts_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/accounts/{id}/discussions": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_accounts_id_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/accounts/{id}/files": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List files",
+    "operationId": "get_accounts_id_files",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/accounts/{id}/notes": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List notes",
+    "operationId": "get_accounts_id_notes",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/accounts/{id}/tasks": {
+   "get": {
+    "tags": [
+     "accounts"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_accounts_id_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List bookings",
+    "operationId": "get_bookings",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Create booking",
+    "operationId": "post_bookings",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/{id}": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Get booking",
+    "operationId": "get_bookings_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Replace booking",
+    "operationId": "put_bookings_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Update booking",
+    "operationId": "patch_bookings_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Delete booking",
+    "operationId": "delete_bookings_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/activities": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List activities",
+    "operationId": "get_bookings_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/copy": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Copy a booking",
+    "operationId": "post_bookings_id_copy",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/{id}/discussions": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_bookings_id_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/files": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List files",
+    "operationId": "get_bookings_id_files",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/notes": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List notes",
+    "operationId": "get_bookings_id_notes",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/payments": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List payments",
+    "operationId": "get_bookings_id_payments",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/{id}/tasks": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_bookings_id_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/calendar": {
+   "get": {
+    "tags": [
+     "calendar"
+    ],
+    "summary": "Calendar events for a date range",
+    "operationId": "get_calendar",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/contacts": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List contacts",
+    "operationId": "get_contacts",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Create contact",
+    "operationId": "post_contacts",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/contacts/{id}": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Get contact",
+    "operationId": "get_contacts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Replace contact",
+    "operationId": "put_contacts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Update contact",
+    "operationId": "patch_contacts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Delete contact",
+    "operationId": "delete_contacts_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contacts/{id}/activities": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List activities",
+    "operationId": "get_contacts_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contacts/{id}/discussions": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_contacts_id_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contacts/{id}/files": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List files",
+    "operationId": "get_contacts_id_files",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contacts/{id}/notes": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List notes",
+    "operationId": "get_contacts_id_notes",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contacts/{id}/star": {
+   "post": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "Star or unstar a contact",
+    "operationId": "post_contacts_id_star",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/contacts/{id}/tasks": {
+   "get": {
+    "tags": [
+     "contacts"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_contacts_id_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/dashboard": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Dashboard aggregates",
+    "operationId": "get_dashboard",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/data_popups/{kind}/{id}": {
+   "get": {
+    "tags": [
+     "data_popups"
+    ],
+    "summary": "Hover card for a record",
+    "operationId": "get_data_popups_kind_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/discussions": {
+   "get": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "Create discussion",
+    "operationId": "post_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/discussions/{id}": {
+   "get": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "Get discussion",
+    "operationId": "get_discussions_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/discussions/{id}/archive": {
+   "post": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "Archive a discussion",
+    "operationId": "post_discussions_id_archive",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/discussions/{id}/messages": {
+   "post": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "Reply to a discussion",
+    "operationId": "post_discussions_id_messages",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/discussions/{id}/star": {
+   "post": {
+    "tags": [
+     "discussions"
+    ],
+    "summary": "Star or unstar a discussion",
+    "operationId": "post_discussions_id_star",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/docs": {
+   "get": {
+    "tags": [
+     "docs"
+    ],
+    "summary": "API reference page (HTML)",
+    "operationId": "get_docs",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/documents/{id}": {
+   "delete": {
+    "tags": [
+     "documents"
+    ],
+    "summary": "Delete document",
+    "operationId": "delete_documents_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/documents/{id}/share": {
+   "post": {
+    "tags": [
+     "documents"
+    ],
+    "summary": "Share or unshare a document",
+    "operationId": "post_documents_id_share",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/draft_recovery": {
+   "get": {
+    "tags": [
+     "draft_recovery"
+    ],
+    "summary": "Saved draft of a form (by key = page path)",
+    "operationId": "get_draft_recovery",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "draft_recovery"
+    ],
+    "summary": "Save what the user has typed into a form",
+    "operationId": "put_draft_recovery",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "draft_recovery"
+    ],
+    "summary": "Discard a form draft",
+    "operationId": "delete_draft_recovery",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/events": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List events",
+    "operationId": "get_events",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Create event",
+    "operationId": "post_events",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Get event",
+    "operationId": "get_events_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Replace event",
+    "operationId": "put_events_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Update event",
+    "operationId": "patch_events_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Delete event",
+    "operationId": "delete_events_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/activities": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List activities",
+    "operationId": "get_events_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/conflicts": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Room conflicts for an event",
+    "operationId": "get_events_id_conflicts",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/copy": {
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Copy a event",
+    "operationId": "post_events_id_copy",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}/discussions": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_events_id_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/documents": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List documents",
+    "operationId": "get_events_id_documents",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Create document",
+    "operationId": "post_events_id_documents",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}/files": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List files",
+    "operationId": "get_events_id_files",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/menu_selections": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Menu items selected for an event",
+    "operationId": "get_events_id_menu_selections",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Add a menu item to an event",
+    "operationId": "post_events_id_menu_selections",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}/notes": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List notes",
+    "operationId": "get_events_id_notes",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/payments": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List payments",
+    "operationId": "get_events_id_payments",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/serviceware": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Serviceware for the event menu, with each (X) counted from the guest count and the count rules",
+    "operationId": "get_events_id_serviceware",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/status": {
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Change an event status",
+    "operationId": "post_events_id_status",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}/tasks": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_events_id_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/exports/{what}": {
+   "get": {
+    "tags": [
+     "exports"
+    ],
+    "summary": "CSV export (leads, events, calendar)",
+    "operationId": "get_exports_what",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "what",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/files/{id}": {
+   "get": {
+    "tags": [
+     "files"
+    ],
+    "summary": "Get file",
+    "operationId": "get_files_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "files"
+    ],
+    "summary": "Delete file",
+    "operationId": "delete_files_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Liveness and database check",
+    "operationId": "get_health",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/lead_forms/{key}/submit": {
+   "post": {
+    "tags": [
+     "lead_forms"
+    ],
+    "summary": "Public lead form submission (no sign-in)",
+    "operationId": "post_lead_forms_key_submit",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/leads": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List leads",
+    "operationId": "get_leads",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Create lead",
+    "operationId": "post_leads",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/leads/{id}": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Get lead",
+    "operationId": "get_leads_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Replace lead",
+    "operationId": "put_leads_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Update lead",
+    "operationId": "patch_leads_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Delete lead",
+    "operationId": "delete_leads_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/activities": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List activities",
+    "operationId": "get_leads_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/convert": {
+   "post": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Convert a lead to a contact, booking and event",
+    "operationId": "post_leads_id_convert",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/leads/{id}/discussions": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List discussions",
+    "operationId": "get_leads_id_discussions",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/files": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List files",
+    "operationId": "get_leads_id_files",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/notes": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List notes",
+    "operationId": "get_leads_id_notes",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/restore": {
+   "post": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Restore a turned-down or deleted lead",
+    "operationId": "post_leads_id_restore",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/leads/{id}/tasks": {
+   "get": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_leads_id_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/leads/{id}/turn_down": {
+   "post": {
+    "tags": [
+     "leads"
+    ],
+    "summary": "Turn a lead down",
+    "operationId": "post_leads_id_turn_down",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/lookups": {
+   "get": {
+    "tags": [
+     "lookups"
+    ],
+    "summary": "Reference data for forms: users, rooms, picklists, custom fields, holidays",
+    "operationId": "get_lookups",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/menu_selections/{id}": {
+   "put": {
+    "tags": [
+     "menu_selections"
+    ],
+    "summary": "Change quantity, price, notes, style or item guest count of a menu selection",
+    "operationId": "put_menu_selections_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "menu_selections"
+    ],
+    "summary": "Remove a menu selection",
+    "operationId": "delete_menu_selections_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/notes/{id}": {
+   "delete": {
+    "tags": [
+     "notes"
+    ],
+    "summary": "Delete note",
+    "operationId": "delete_notes_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/notifications": {
+   "get": {
+    "tags": [
+     "notifications"
+    ],
+    "summary": "My notifications",
+    "operationId": "get_notifications",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/notifications/mark_all_read": {
+   "post": {
+    "tags": [
+     "notifications"
+    ],
+    "summary": "Mark all notifications read",
+    "operationId": "post_notifications_mark_all_read",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/openapi.json": {
+   "get": {
+    "tags": [
+     "openapi.json"
+    ],
+    "summary": "This OpenAPI document",
+    "operationId": "get_openapi_json",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/payments/{id}": {
+   "delete": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Delete payment",
+    "operationId": "delete_payments_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/profile": {
+   "get": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "My profile and preferences",
+    "operationId": "get_profile",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Update my profile and preferences",
+    "operationId": "put_profile",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/profile/password": {
+   "put": {
+    "tags": [
+     "profile"
+    ],
+    "summary": "Change my password",
+    "operationId": "put_profile_password",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/recent_views": {
+   "get": {
+    "tags": [
+     "recent_views"
+    ],
+    "summary": "Recently viewed records",
+    "operationId": "get_recent_views",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/reports/run/{report}": {
+   "get": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Run a report",
+    "operationId": "get_reports_run_report",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/reports/saved": {
+   "get": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "List saved",
+    "operationId": "get_reports_saved",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Create saved",
+    "operationId": "post_reports_saved",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/saved/{id}": {
+   "delete": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Delete saved",
+    "operationId": "delete_reports_saved_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/search": {
+   "get": {
+    "tags": [
+     "search"
+    ],
+    "summary": "Global search across records",
+    "operationId": "get_search",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/serviceware/preview": {
+   "get": {
+    "tags": [
+     "serviceware"
+    ],
+    "summary": "Try the count rules: serviceware for one food item in one style at a guest count",
+    "operationId": "get_serviceware_preview",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/session": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Sign in (sets the ed_session cookie, returns the user and CSRF token)",
+    "operationId": "post_session",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "security": []
+   },
+   "get": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Current user and CSRF token",
+    "operationId": "get_session",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Sign out",
+    "operationId": "delete_session",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/settings/config/{key}": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Get config",
+    "operationId": "get_settings_config_key",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace config",
+    "operationId": "put_settings_config_key",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_field_categories": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "List custom field categories",
+    "operationId": "get_settings_custom_field_categories",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Create custom field categorie",
+    "operationId": "post_settings_custom_field_categories",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_field_categories/order": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Reorder custom field categories",
+    "operationId": "post_settings_custom_field_categories_order",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_field_categories/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace custom field categorie",
+    "operationId": "put_settings_custom_field_categories_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Delete custom field categorie",
+    "operationId": "delete_settings_custom_field_categories_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/custom_fields": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "List custom fields",
+    "operationId": "get_settings_custom_fields",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Create custom field",
+    "operationId": "post_settings_custom_fields",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_fields/order": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Reorder custom fields",
+    "operationId": "post_settings_custom_fields_order",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_fields/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace custom field",
+    "operationId": "put_settings_custom_fields_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/custom_fields/{id}/retire": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Retire a custom field",
+    "operationId": "post_settings_custom_fields_id_retire",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/locations": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "List locations",
+    "operationId": "get_settings_locations",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/api/v1/settings/locations/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace location",
+    "operationId": "put_settings_locations_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/picklists/{kind}": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Get picklist",
+    "operationId": "get_settings_picklists_kind",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Run picklist",
+    "operationId": "post_settings_picklists_kind",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/picklists/{kind}/order": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Reorder {kind}",
+    "operationId": "post_settings_picklists_kind_order",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/picklists/{kind}/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace {kind}",
+    "operationId": "put_settings_picklists_kind_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Delete {kind}",
+    "operationId": "delete_settings_picklists_kind_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/records/{section}": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Get record",
+    "operationId": "get_settings_records_section",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Run record",
+    "operationId": "post_settings_records_section",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/records/{section}/order": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Reorder {section}",
+    "operationId": "post_settings_records_section_order",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/records/{section}/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace {section}",
+    "operationId": "put_settings_records_section_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Delete {section}",
+    "operationId": "delete_settings_records_section_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "section",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/rooms": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "List rooms",
+    "operationId": "get_settings_rooms",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Create room",
+    "operationId": "post_settings_rooms",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/rooms/order": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Reorder rooms",
+    "operationId": "post_settings_rooms_order",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/rooms/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace room",
+    "operationId": "put_settings_rooms_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Delete room",
+    "operationId": "delete_settings_rooms_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/users": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "List users",
+    "operationId": "get_settings_users",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Create user",
+    "operationId": "post_settings_users",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/users/{id}": {
+   "put": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Replace user",
+    "operationId": "put_settings_users_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/users/{id}/deactivate": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Deactivate a user",
+    "operationId": "post_settings_users_id_deactivate",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sidebar_filters": {
+   "get": {
+    "tags": [
+     "sidebar_filters"
+    ],
+    "summary": "Saved filter favourites for a page",
+    "operationId": "get_sidebar_filters",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "sidebar_filters"
+    ],
+    "summary": "Save the current filters as a favourite",
+    "operationId": "post_sidebar_filters",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sidebar_filters/{id}": {
+   "delete": {
+    "tags": [
+     "sidebar_filters"
+    ],
+    "summary": "Delete a saved filter favourite",
+    "operationId": "delete_sidebar_filters_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/tasks": {
+   "get": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "List tasks",
+    "operationId": "get_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Create task",
+    "operationId": "post_tasks",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tasks/{id}": {
+   "get": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Get task",
+    "operationId": "get_tasks_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Replace task",
+    "operationId": "put_tasks_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Update task",
+    "operationId": "patch_tasks_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Delete task",
+    "operationId": "delete_tasks_id",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/tasks/{id}/complete": {
+   "post": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Complete a task",
+    "operationId": "post_tasks_id_complete",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tasks/{id}/reopen": {
+   "post": {
+    "tags": [
+     "tasks"
+    ],
+    "summary": "Reopen a task",
+    "operationId": "post_tasks_id_reopen",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

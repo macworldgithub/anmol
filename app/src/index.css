@@ -71,5 +71,5 @@
   content: "";
   position: absolute; top: 0; right: 0; bottom: 0; width: 23px;
   background: no-repeat center / 100% 100%
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 23 46' preserveAspectRatio='none'%3E%3Cpath d='M8 2 H23 V16 Z' fill='%233c746b'/%3E%3Cpath d='M0 22 H23 V40 Z' fill='%233c746b'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 23 46' preserveAspectRatio='none'%3E%3Cpath d='M2 0 H23 V22 C21 10 14 2 2 0 Z' fill='%233c746b'/%3E%3Cpath d='M0 23 H23 V46 C21 33 13 25 0 23 Z' fill='%233c746b'/%3E%3C/svg%3E");
 }

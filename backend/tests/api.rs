@@ -1,0 +1,1109 @@
+//! End-to-end API tests against a throwaway MongoDB database (needs mongod on MONGODB_URI, default localhost).
+//! Each test seeds its own database from `seed/*.json` and drops it at the end.
+
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    body::Body,
+    http::{Method, Request, StatusCode, header},
+};
+use eventdesk_api::{config::Config, db, routes, seed, state::AppState};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+struct T {
+    app: Router,
+    st: AppState,
+    cookie: String,
+    csrf: String,
+}
+
+const PW: &str = "eventdesk-demo-2026";
+const SAM: &str = "sam.rivera@eventdesk.example"; // Sales Team (the reference user)
+const ALI: &str = "ali.raza@eventdesk.example"; // Admin
+
+/// Test databases are named `eventdesk_test_<pid>_<random>`. A failed test can't drop its database
+/// (the panic skips `done`), so the first test of each run drops leftovers from earlier processes.
+async fn cleanup_stale(any: &mongodb::Database) {
+    static ONCE: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+    ONCE.get_or_init(|| async {
+        let mine = format!("eventdesk_test_{}_", std::process::id());
+        let client = any.client();
+        for name in client.list_database_names().await.unwrap_or_default() {
+            if name.starts_with("eventdesk_test_") && !name.starts_with(&mine) {
+                let _ = client.database(&name).drop().await;
+            }
+        }
+    })
+    .await;
+}
+
+impl T {
+    async fn new(email: &str) -> T {
+        unsafe { std::env::set_var("TODAY", "2026-12-08") };
+        let mut cfg = Config::from_env();
+        cfg.db_name = format!(
+            "eventdesk_test_{}_{}",
+            std::process::id(),
+            &eventdesk_api::auth::random_token()[..12]
+        );
+        let database = db::connect(&cfg.mongodb_uri, &cfg.db_name)
+            .await
+            .expect("mongod running");
+        cleanup_stale(&database).await;
+        db::ensure_indexes(&database).await.unwrap();
+        let st = AppState {
+            db: database,
+            cfg: Arc::new(cfg),
+        };
+        seed::run(
+            &st,
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/seed")),
+            false,
+        )
+        .await
+        .unwrap();
+        let app = routes::app(st.clone());
+        let mut t = T {
+            app,
+            st,
+            cookie: String::new(),
+            csrf: String::new(),
+        };
+        t.login(email).await;
+        t
+    }
+    async fn login(&mut self, email: &str) {
+        let req = Request::post("/api/v1/session")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                json!({ "email": email, "password": PW }).to_string(),
+            ))
+            .unwrap();
+        let res = self.app.clone().oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let c = res
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_string();
+        let body: Value =
+            serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        self.cookie = c;
+        self.csrf = body["csrf_token"].as_str().unwrap().to_string();
+    }
+    async fn call(&self, m: Method, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let mut b = Request::builder()
+            .method(m)
+            .uri(format!("/api/v1{path}"))
+            .header(header::COOKIE, &self.cookie)
+            .header("x-csrf-token", &self.csrf);
+        if body.is_some() {
+            b = b.header(header::CONTENT_TYPE, "application/json");
+        }
+        let req = b
+            .body(
+                body.map(|v| Body::from(v.to_string()))
+                    .unwrap_or_else(Body::empty),
+            )
+            .unwrap();
+        let res = self.app.clone().oneshot(req).await.unwrap();
+        let s = res.status();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (
+            s,
+            if bytes.is_empty() {
+                Value::Null
+            } else {
+                serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+            },
+        )
+    }
+    /// Multipart upload of one file; returns the status.
+    async fn upload(&self, path: &str, filename: &str, ct: &str, bytes: &[u8]) -> StatusCode {
+        let boundary = "XBOUNDARYX";
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {ct}\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let req = Request::post(format!("/api/v1{path}"))
+            .header(header::COOKIE, &self.cookie)
+            .header("x-csrf-token", &self.csrf)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(Body::from(body))
+            .unwrap();
+        self.app.clone().oneshot(req).await.unwrap().status()
+    }
+
+    async fn get(&self, p: &str) -> Value {
+        let (s, v) = self.call(Method::GET, p, None).await;
+        assert_eq!(s, StatusCode::OK, "GET {p}: {v}");
+        v
+    }
+    /// Another signed-in user on the same app and database.
+    async fn other(&self, email: &str) -> T {
+        let mut o = T {
+            app: self.app.clone(),
+            st: self.st.clone(),
+            cookie: String::new(),
+            csrf: String::new(),
+        };
+        o.login(email).await;
+        o
+    }
+
+    async fn done(self) {
+        self.st.db.drop().await.unwrap();
+    }
+}
+
+fn lead_body() -> Value {
+    json!({
+        "first_name": "Test", "last_name": "Person", "email_address": "test.person@example.com", "phone_number": "(312) 555-0000",
+        "event_style": "onpremise", "event_date": "2027-05-01", "start_time": "18:00", "end_time": "23:00",
+        "event_description": "Wedding", "guest_count": 150, "additional_information": "Typed by a customer"
+    })
+}
+
+#[tokio::test]
+async fn auth_and_csrf() {
+    let t = T::new(SAM).await;
+    let (s, _) = t.call(Method::GET, "/session", None).await;
+    assert_eq!(s, StatusCode::OK);
+    // Missing CSRF header is rejected.
+    let req = Request::post("/api/v1/leads")
+        .header(header::COOKIE, &t.cookie)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(lead_body().to_string()))
+        .unwrap();
+    assert_eq!(
+        t.app.clone().oneshot(req).await.unwrap().status(),
+        StatusCode::FORBIDDEN
+    );
+    // No cookie -> 401
+    let req = Request::get("/api/v1/leads").body(Body::empty()).unwrap();
+    assert_eq!(
+        t.app.clone().oneshot(req).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    // Logout ends the session.
+    let (s, _) = t.call(Method::DELETE, "/session", None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _) = t.call(Method::GET, "/session", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    t.done().await;
+}
+
+#[tokio::test]
+async fn lists_match_seed() {
+    let t = T::new(SAM).await;
+    assert_eq!(t.get("/leads").await["total"], 100);
+    assert_eq!(
+        t.get("/leads").await["results"].as_array().unwrap().len(),
+        20
+    );
+    assert_eq!(t.get("/events?view=all").await["total"], 174);
+    assert_eq!(t.get("/bookings?view=all").await["total"], 154);
+    assert_eq!(t.get("/contacts").await["total"], 72);
+    assert_eq!(t.get("/accounts").await["total"], 69);
+    let e = t.get("/events?date=2026-12-12").await;
+    assert_eq!(e["total"], 4);
+    assert_eq!(
+        t.get("/events?status=closed&date_from=2026-12-01&date_to=2026-12-13&view=range")
+            .await["results"][0]["status"],
+        "closed"
+    );
+    t.done().await;
+}
+
+#[tokio::test]
+async fn lead_lifecycle_is_stored() {
+    let t = T::new(SAM).await;
+    let (s, bad) = t
+        .call(Method::POST, "/leads", Some(json!({ "first_name": "" })))
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(bad["error"]["fields"]["first_name"], "can't be blank");
+
+    let (s, l) = t.call(Method::POST, "/leads", Some(lead_body())).await;
+    assert_eq!(s, StatusCode::CREATED, "{l}");
+    let id = l["id"].as_i64().unwrap();
+    assert_eq!(l["owner"]["name"], "Sam Rivera");
+    // Stored in MongoDB
+    let d =
+        t.st.db
+            .collection::<bson::Document>("leads")
+            .find_one(bson::doc! { "id": id })
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(
+        d.get_str("additional_information").unwrap(),
+        "Typed by a customer"
+    );
+
+    let mut upd = lead_body();
+    upd["guest_count"] = json!(175);
+    let (s, l2) = t
+        .call(Method::PUT, &format!("/leads/{id}"), Some(upd))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(l2["guest_count"], 175);
+    let log = t.get(&format!("/leads/{id}/activities")).await;
+    assert!(
+        log.as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["summary"].as_str().unwrap().contains("Guest count")),
+        "{log}"
+    );
+
+    let (s, n) = t
+        .call(
+            Method::POST,
+            &format!("/leads/{id}/notes"),
+            Some(json!({ "body": "Called back" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{n}");
+    assert_eq!(t.get(&format!("/leads/{id}")).await["notes_count"], 1);
+
+    let (s, c) = t
+        .call(
+            Method::POST,
+            &format!("/leads/{id}/convert"),
+            Some(json!({ "to": "booking" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{c}");
+    let ev = t.get(&format!("/events/{}", c["event_id"])).await;
+    assert_eq!(ev["guest_count"], 175);
+    assert_eq!(ev["contact"]["name"], "Test Person");
+    assert_eq!(ev["booking"]["id"], c["booking_id"]);
+    assert_eq!(
+        t.get(&format!("/leads/{id}")).await["status"],
+        "converted_booking"
+    );
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/leads/{id}/convert"),
+            Some(json!({ "to": "contact" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    // 15 seeded converted leads + this one
+    assert_eq!(t.get("/leads?view=converted_bookings").await["total"], 16);
+    t.done().await;
+}
+
+#[tokio::test]
+async fn event_rules() {
+    let t = T::new(SAM).await;
+    // New event without a booking creates one.
+    let (s, e) = t
+        .call(Method::POST, "/events", Some(json!({ "name": "Test Dinner", "event_date": "2027-02-14", "start_time": "18:00", "end_time": "22:00", "status": "prospect", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2], "guest_count": 80, "actual_amount": 450000, "grand_total": 480000 })))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{e}");
+    let bid = e["booking"]["id"].as_i64().unwrap();
+    let b = t.get(&format!("/bookings/{bid}")).await;
+    assert_eq!(b["totals"]["total_actual_amount"], 450000);
+    assert_eq!(b["start_date"], "2027-02-14");
+    assert_eq!(b["account"]["name"], "Sara Malik");
+    // Status change goes to the status history.
+    let id = e["id"].as_i64().unwrap();
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/events/{id}/status"),
+            Some(json!({ "status": "definite" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let h = t
+        .get(&format!("/events/{id}/activities?status_only=true"))
+        .await;
+    assert!(
+        h.as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["summary"] == "changed status from Prospect to Definite"),
+        "{h}"
+    );
+    // Bad references are rejected.
+    let (s, v) = t
+        .call(
+            Method::POST,
+            "/events",
+            Some(json!({ "name": "X", "event_date": "2027-02-14", "contact_ids": [999999] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    // Closed events are locked for non-admins (event 1009 is closed).
+    let ev = t.get("/events/1009").await;
+    let (s, _) = t.call(Method::PUT, "/events/1009", Some(ev.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    // Payments
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/events/{id}/payments"),
+            Some(json!({ "amount": 100000, "payment_method": "Cash" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let p = t.get(&format!("/events/{id}/payments")).await;
+    assert_eq!(p["total_outstanding"], 380000);
+    // Room conflict: same room, overlapping time.
+    let (_, e2) = t.call(Method::POST, "/events", Some(json!({ "name": "Clash", "event_date": "2027-02-14", "start_time": "20:00", "end_time": "23:00", "event_style": "onpremise", "room_ids": [2] }))).await;
+    let c = t.get(&format!("/events/{}/conflicts", e2["id"])).await;
+    assert_eq!(c[0]["id"], id);
+    t.done().await;
+}
+
+#[tokio::test]
+async fn admin_can_edit_closed_and_directory() {
+    let t = T::new(ALI).await;
+    let mut ev = t.get("/events/1009").await;
+    ev["guest_count"] = json!(210);
+    let (s, v) = t.call(Method::PUT, "/events/1009", Some(ev)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let mut c = t.get("/contacts/602").await;
+    c["title"] = json!("Manager");
+    let (s, v) = t.call(Method::PUT, "/contacts/602", Some(c)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    t.done().await;
+}
+
+#[tokio::test]
+async fn directory_permissions_and_create() {
+    let t = T::new(SAM).await;
+    let c = t.get("/contacts/602").await;
+    let (s, v) = t.call(Method::PUT, "/contacts/602", Some(c)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert_eq!(
+        v["error"]["message"],
+        "You don't have permission to complete that action."
+    );
+    let (s, c) = t
+        .call(Method::POST, "/contacts", Some(json!({ "first_name": "Nia", "last_name": "Cole", "email_addresses": [{ "address": "nia@example.com" }], "account": { "name": "Cole Family" } })))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{c}");
+    assert_eq!(c["account"]["name"], "Cole Family");
+    let (s, a) = t
+        .call(
+            Method::POST,
+            "/accounts",
+            Some(json!({ "name": "Acme Events", "websites": [{ "url": "acme.example" }] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{a}");
+    t.done().await;
+}
+
+#[tokio::test]
+async fn tasks_drafts_search_recent_public_form() {
+    let t = T::new(SAM).await;
+    let (s, task) = t.call(Method::POST, "/tasks", Some(json!({ "body": "Call caterer", "due_date": "2026-12-10", "subject_type": "event", "subject_id": 1009 }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{task}");
+    assert_eq!(t.get("/tasks").await["total"], 1);
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/tasks/{}/complete", task["id"]),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(t.get("/tasks?view=complete").await["total"], 1);
+    assert_eq!(
+        t.get("/events/1009/tasks").await.as_array().unwrap().len(),
+        1
+    );
+
+    // Autosave: whatever is typed is kept per user and form.
+    let (s, _) = t
+        .call(
+            Method::PUT,
+            "/draft_recovery",
+            Some(json!({ "key": "/leads/new", "data": { "first_name": "Half typed" } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        t.get("/draft_recovery?key=/leads/new").await["data"]["first_name"],
+        "Half typed"
+    );
+
+    assert!(
+        !t.get("/search?q=oakwood")
+            .await
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    t.get("/accounts/506").await;
+    assert_eq!(t.get("/recent_views").await[0]["to"], "/accounts/506");
+
+    // Public lead form: no session, round-robin owner, owner notified.
+    let req = Request::post("/api/v1/lead_forms/demo-lead-form/submit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(lead_body().to_string()))
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let v: Value =
+        serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let l = t.get(&format!("/leads/{}", v["id"])).await;
+    assert_eq!(l["owner"]["name"], "Hassan Ali");
+    assert_eq!(l["lead_form"]["id"], 1);
+    t.done().await;
+}
+
+#[tokio::test]
+async fn dashboard_matches_replica() {
+    let t = T::new(SAM).await;
+    let d = t.get("/dashboard").await;
+    assert_eq!(
+        d["incoming_leads"]["series"]["counts"],
+        json!([4, 7, 7, 1, 3, 0, 3])
+    );
+    assert_eq!(d["incoming_leads"]["total"], 25);
+    assert_eq!(d["incoming_leads"]["events_from_leads"], 15);
+    assert_eq!(d["incoming_leads"]["forecasted_revenue"], 13582751);
+    assert_eq!(
+        d["upcoming_events"]["series"]["counts"],
+        json!([1, 1, 1, 4, 2, 0, 0])
+    );
+    assert_eq!(d["upcoming_events"]["total"], 9);
+    assert_eq!(d["upcoming_events"]["expected_revenue"], 1369700);
+    assert_eq!(d["sales_goal"]["goal"], 32067700);
+    assert_eq!(
+        d["mini_calendar"]["2026-12-12"],
+        json!({ "closed": 3, "definite": 1 })
+    );
+    let c = t.get("/calendar?from=2026-12-01&to=2026-12-31").await;
+    assert_eq!(c["holidays"].as_array().unwrap().len(), 2);
+    assert_eq!(c["blocked_dates"], json!(["2026-12-25"]));
+    t.done().await;
+}
+
+#[tokio::test]
+async fn documents_discussions_files() {
+    let t = T::new(SAM).await;
+    let docs = t.get("/events/1009/documents").await;
+    assert_eq!(docs.as_array().unwrap().len(), 5);
+    let (s, d) = t
+        .call(
+            Method::POST,
+            "/events/1009/documents",
+            Some(json!({ "name": "Floor Plan" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, d2) = t
+        .call(Method::POST, &format!("/documents/{}/share", d["id"]), None)
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(d2["shared"], true);
+
+    assert_eq!(
+        t.get("/events/1009/discussions?audience=guest")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let (s, disc) = t.call(Method::POST, "/discussions", Some(json!({ "subject": "Menu question", "body": "Can we add dessert?", "subject_type": "event", "subject_id": 1009 }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{disc}");
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/discussions/{}/messages", disc["id"]),
+            Some(json!({ "body": "Yes" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let full = t.get(&format!("/discussions/{}", disc["id"])).await;
+    assert_eq!(full["messages"].as_array().unwrap().len(), 2);
+    assert_eq!(full["message_count"], 2);
+    assert_eq!(t.get("/discussions?folder=sent").await["total"], 1);
+
+    // Multipart upload into GridFS, then download the same bytes.
+    let boundary = "XBOUNDARYX";
+    let body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"menu.txt\"\r\nContent-Type: text/plain\r\n\r\nhello menu\r\n--{boundary}--\r\n"
+    );
+    let req = Request::post("/api/v1/events/1009/files")
+        .header(header::COOKIE, &t.cookie)
+        .header("x-csrf-token", &t.csrf)
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(body))
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let files = t.get("/events/1009/files").await;
+    let fid = files[0]["id"].as_i64().unwrap();
+    let req = Request::get(format!("/api/v1/files/{fid}"))
+        .header(header::COOKIE, &t.cookie)
+        .body(Body::empty())
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        &res.into_body().collect().await.unwrap().to_bytes()[..],
+        b"hello menu"
+    );
+    // Disallowed type
+    let bad = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"x.exe\"\r\nContent-Type: application/x-msdownload\r\n\r\nMZ\r\n--{boundary}--\r\n"
+    );
+    let req = Request::post("/api/v1/events/1009/files")
+        .header(header::COOKIE, &t.cookie)
+        .header("x-csrf-token", &t.csrf)
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(Body::from(bad))
+        .unwrap();
+    assert_eq!(
+        t.app.clone().oneshot(req).await.unwrap().status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    t.done().await;
+}
+
+#[tokio::test]
+async fn settings_read_for_all_write_for_admins() {
+    let sam = T::new(SAM).await;
+    assert_eq!(
+        sam.get("/settings/records/menu")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        10
+    );
+    assert_eq!(
+        sam.get("/settings/records/library_file?folder=General")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        8
+    );
+    assert_eq!(
+        sam.get("/settings/custom_fields?record_type=event")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        27
+    );
+    assert_eq!(
+        sam.get("/settings/users?role=Admin")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(
+        sam.get("/settings/config/blackout_dates").await["dates"]
+            .as_array()
+            .unwrap()
+            .len()
+            > 10
+    );
+    let (s, _) = sam
+        .call(
+            Method::POST,
+            "/settings/records/menu",
+            Some(json!({ "name": "Soups" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    sam.done().await;
+
+    let ali = T::new(ALI).await;
+    let (s, m) = ali
+        .call(
+            Method::POST,
+            "/settings/records/menu",
+            Some(json!({ "name": "Soups" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{m}");
+    assert_eq!(m["position"], 11);
+    let (s, _) = ali
+        .call(
+            Method::POST,
+            "/settings/picklists/event_type",
+            Some(json!({ "name": "Graduation" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, dup) = ali
+        .call(
+            Method::POST,
+            "/settings/picklists/event_type",
+            Some(json!({ "name": "Graduation" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{dup}");
+    let (s, _) = ali
+        .call(
+            Method::POST,
+            "/settings/rooms",
+            Some(json!({ "name": "Garden" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, _) = ali.call(Method::DELETE, "/settings/rooms/2", None).await; // Banquets has upcoming events
+    assert_eq!(s, StatusCode::CONFLICT);
+    let (s, v) = ali
+        .call(
+            Method::PUT,
+            "/settings/config/direct_book",
+            Some(json!({ "deposit_percentage": 50 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        ali.get("/settings/config/direct_book").await["deposit_percentage"],
+        50
+    );
+    let (s, _) = ali
+        .call(
+            Method::PUT,
+            "/settings/config/direct_book",
+            Some(json!({ "$where": 1 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, nu) = ali
+        .call(Method::POST, "/settings/users", Some(json!({ "first_name": "New", "last_name": "Hire", "email": "new.hire@eventdesk.example", "role": "Sales Team", "password": "long-enough-pw" })))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{nu}");
+    let (s, _) = ali
+        .call(
+            Method::POST,
+            "/settings/custom_fields",
+            Some(json!({ "record_type": "lead", "name": "Budget", "field_type": "currency" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    ali.done().await;
+}
+
+#[tokio::test]
+async fn reports_and_csv() {
+    let t = T::new(SAM).await;
+    let r = t
+        .get("/reports/run/events?date_from=2026-12-12&date_to=2026-12-12")
+        .await;
+    assert_eq!(r["rows"].as_array().unwrap().len(), 4);
+    let s = t
+        .get("/reports/run/leads_by_source?date_from=2026-12-01&date_to=2026-12-07")
+        .await;
+    assert_eq!(s["totals"]["count"], 25);
+    let req = Request::get("/api/v1/exports/events.csv?date_from=2026-12-12&date_to=2026-12-12")
+        .header(header::COOKIE, &t.cookie)
+        .body(Body::empty())
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(
+        res.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/csv")
+    );
+    let body =
+        String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    assert_eq!(body.lines().count(), 5);
+    let (s, sr) = t.call(Method::POST, "/reports/saved", Some(json!({ "report": "events", "name": "This week", "params": { "range": "this_week" } }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{sr}");
+    assert_eq!(t.get("/reports/saved").await.as_array().unwrap().len(), 1);
+    t.done().await;
+}
+
+#[tokio::test]
+async fn hardening_saved_filters_menu_selections() {
+    let t = T::new("sam.rivera@eventdesk.example").await;
+
+    // Security headers on every response, CSP included.
+    let res = t
+        .app
+        .clone()
+        .oneshot(Request::get("/api/v1/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let csp = res.headers()[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap();
+    assert!(csp.contains("default-src 'self'") && csp.contains("frame-ancestors 'self'"));
+    assert_eq!(res.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+
+    // JSON bodies over 1 MiB are refused before reaching a handler.
+    let big = "x".repeat(1024 * 1024 + 10);
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1011/notes",
+            Some(json!({ "body": big })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::PAYLOAD_TOO_LARGE);
+
+    // Uploads must really be what they claim; a real PNG header passes.
+    assert_eq!(
+        t.upload(
+            "/events/1011/files",
+            "fake.png",
+            "image/png",
+            b"<html><script>alert(1)</script>"
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        t.upload(
+            "/events/1011/files",
+            "dot.png",
+            "image/png",
+            b"\x89PNG\r\n\x1a\nrest-of-file"
+        )
+        .await,
+        StatusCode::CREATED
+    );
+    // Files larger than the JSON limit still upload (their own limit applies).
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    pdf.resize(1024 * 1024 + 4096, b' ');
+    assert_eq!(
+        t.upload("/events/1011/files", "big.pdf", "application/pdf", &pdf)
+            .await,
+        StatusCode::CREATED
+    );
+
+    // Saved filter favourites: per user and page, unique names, owner-only delete.
+    let (s, f) = t
+        .call(
+            Method::POST,
+            "/sidebar_filters",
+            Some(json!({ "page": "calendar", "name": "No prospects", "filters": { "Status": ["prospect"] } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    assert_eq!(f["filters"]["Status"][0], "prospect");
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/sidebar_filters",
+            Some(json!({ "page": "calendar", "name": "No prospects" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(e["error"]["fields"]["name"], "has already been taken");
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/sidebar_filters",
+            Some(json!({ "page": "nowhere", "name": "x" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        t.get("/sidebar_filters?page=calendar")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let ali = t.other("ali.raza@eventdesk.example").await;
+    assert_eq!(
+        ali.get("/sidebar_filters?page=calendar")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    let (s, _) = ali
+        .call(
+            Method::DELETE,
+            &format!("/sidebar_filters/{}", f["id"]),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = t
+        .call(
+            Method::DELETE,
+            &format!("/sidebar_filters/{}", f["id"]),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+
+    // Menu selections: item must exist, quantity validated, closed events locked for Sales Team.
+    let item = t.get("/settings/records/menu_item").await[0].clone();
+    let (s, m) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "item_id": item["id"], "quantity": 40, "unit_price": 325 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    assert_eq!(m["name"], item["name"]);
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "item_id": 999_999, "quantity": 0 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["quantity"].is_string());
+    let (s, m2) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", m["id"]),
+            Some(json!({ "quantity": 50, "unit_price": 300 })),
+        )
+        .await;
+    assert_eq!((s, m2["quantity"].as_i64()), (StatusCode::OK, Some(50)));
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": item["id"] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert!(
+        t.get("/events/1011/activities")
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["summary"].as_str().unwrap().contains("to the menu"))
+    );
+    let (s, _) = t
+        .call(
+            Method::DELETE,
+            &format!("/menu_selections/{}", m["id"]),
+            None,
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        t.get("/events/1011/menu_selections")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+
+    // API reference is public and lists the newest routes.
+    for p in ["/api/v1/docs", "/api/v1/openapi.json"] {
+        let res = t
+            .app
+            .clone()
+            .oneshot(Request::get(p).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{p}");
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        assert!(
+            String::from_utf8_lossy(&body).contains("/api/v1/menu_selections/{id}"),
+            "{p}"
+        );
+    }
+
+    // Lookups carry the custom fields the event form names its inputs after.
+    let lk = t.get("/lookups").await;
+    assert!(
+        lk["custom_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["name"] == "Exit Time")
+    );
+    t.done().await;
+}
+
+#[tokio::test]
+async fn serviceware_counts_from_rules() {
+    let t = T::new(ALI).await;
+    let items = t.get("/settings/records/menu_item").await;
+    let id_of = |name: &str| {
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["name"] == name)
+            .map(|i| i["id"].clone())
+            .unwrap()
+    };
+    let style = "Appetizer - Butler Style - (X - Servers)";
+
+    // The seed has the butler templates and the three default rules (tong and ramekin per plate, teaspoon per
+    // ramekin). Templates and rules are checked so the calculator can read them; only admins may change them.
+    assert!(t.get("/settings/records/ware_template").await.as_array().unwrap().len() >= 4);
+    assert_eq!(t.get("/settings/records/ware_rule").await.as_array().unwrap().len(), 3);
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/settings/records/ware_rule",
+            Some(json!({ "name": "bad", "data": { "piece": "", "every": 0 } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["piece"].is_string() && e["error"]["fields"]["every"].is_string());
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/settings/records/ware_template",
+            Some(json!({ "name": "no lines", "data": { "style": style, "ware": "Serviceware" } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let sam = t.other(SAM).await;
+    let (s, _) = sam
+        .call(
+            Method::POST,
+            "/settings/records/ware_rule",
+            Some(json!({ "name": "x", "data": { "piece": "Tong", "per": "main" } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, v) = t
+        .call(
+            Method::POST,
+            "/settings/records/ware_template",
+            Some(json!({ "name": "Garden Salad - Disposable", "data": {
+                "style": style, "ware": "Disposable Guestware", "item": "Garden Salad",
+                "lines": "(X) 3X3 Disposable Clear Wavy Edge Plate" } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    // No rule yet for the napkins, tray and label holder: those lines must stay "(X)".
+    for (name, data) in [
+        ("Butler servers: 1 per 25 guests", json!({ "kind": "unit", "style": "Butler", "every": 25, "min": 1 })),
+        ("Slate plate: 1 per server", json!({ "piece": "Slate Plate", "per": "unit" })),
+        ("Gloves: 2 per server", json!({ "piece": "Gloves", "per": "unit", "times": 2 })),
+        ("Disposable plate: 1 per guest", json!({ "piece": "Disposable", "per": "guest" })),
+    ] {
+        let (s, v) = t
+            .call(
+                Method::POST,
+                "/settings/records/ware_rule",
+                Some(json!({ "name": name, "data": data })),
+            )
+            .await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+
+    // Event 1009 has 200 guests (closed, so this needs the admin).
+    let (s, m) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Chicken Pakora"), "quantity": 200, "unit_price": 300, "style": style })),
+        )
+        .await;
+    assert_eq!((s, m["style"].as_str()), (StatusCode::CREATED, Some(style)));
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Garden Salad"), "style": style, "guest_count": 0 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["guest_count"].is_string());
+    let (s, salad) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Garden Salad"), "style": style, "guest_count": 50 })),
+        )
+        .await;
+    assert_eq!((s, salad["guest_count"].as_i64()), (StatusCode::CREATED, Some(50)));
+    let (s, aloo) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Aloo Pakora"), "style": style })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    let r = t.get("/events/1009/serviceware").await;
+    assert_eq!(r["guests"], 200);
+    let blocks = r["blocks"].as_array().unwrap();
+    assert_eq!(blocks.len(), 3, "{r}");
+    // Heading row: 200 / 25 = 8 servers, 2 gloves each; the rest wait for a rule.
+    assert_eq!(blocks[0]["selection_id"], Value::Null);
+    assert!(blocks.iter().all(|b| b["group"] == "appetizer / butler"));
+    assert_eq!(blocks[0]["unit"]["count"], 8);
+    assert_eq!(
+        blocks[0]["text"],
+        "(16) White Cotton Gloves\n(X) 5\" Black Cocktail Napkins\n(X) 10\" Round Chrome Tray\n(X) Mini Label Holder"
+    );
+    assert_eq!(blocks[0]["complete"], false);
+    assert_eq!(blocks[0]["lines"][1]["note"], "No count rule for this piece yet");
+    // The item: 8 plates, and (from the seeded rules) a tong and a ramekin per plate, a teaspoon per ramekin.
+    assert_eq!(blocks[1]["selection_id"], m["id"]);
+    assert_eq!(
+        blocks[1]["text"],
+        "(8) 21\" Black Slate Plate\n(8) 4\" Chrome Pastry Tong\n(8) 5oz White Porcelain Ramekin\n(8) 4\" Stainless Steel Teaspoon"
+    );
+    assert_eq!(blocks[1]["complete"], true);
+    // Serviceware comes before disposables; the salad is for its own 50 guests.
+    assert_eq!(blocks[2]["selection_id"], salad["id"]);
+    assert_eq!((blocks[2]["ware"].as_str(), blocks[2]["guests"].as_i64()), (Some("Disposable Guestware"), Some(50)));
+    assert_eq!(blocks[2]["text"], "(50) 3X3 Disposable Clear Wavy Edge Plate");
+    // A styled item with no template is listed, not silently dropped.
+    assert_eq!(r["missing"].as_array().unwrap().len(), 1);
+    assert_eq!(r["missing"][0]["selection_id"], aloo["id"]);
+
+    // Trying the rules without an event: 300 guests is 12 servers. Everyone may try; the input is checked.
+    let p = sam
+        .get("/serviceware/preview?guests=300&style=Appetizer%20-%20Butler%20Style%20-%20(X%20-%20Servers)&item=chicken%20pakora")
+        .await;
+    assert_eq!(p["blocks"].as_array().unwrap().len(), 2, "{p}");
+    assert_eq!(p["blocks"][0]["lines"][0]["count"], 24);
+    assert_eq!(
+        p["blocks"][1]["text"],
+        "(12) 21\" Black Slate Plate\n(12) 4\" Chrome Pastry Tong\n(12) 5oz White Porcelain Ramekin\n(12) 4\" Stainless Steel Teaspoon"
+    );
+    let (s, e) = sam
+        .call(Method::GET, "/serviceware/preview?guests=-5", None)
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["style"].is_string());
+    t.done().await;
+}

@@ -22,7 +22,7 @@ export default function Tasks() {
   const [q, setQ] = useState('')
   return (
     <div className="pb-[30px]">
-      <PageHeader title="Tasks" />
+      <PageHeader tall title="Tasks" />
       <Toolbar
         left={<>
           <ViewDropdown value={view} onChange={setView} options={[

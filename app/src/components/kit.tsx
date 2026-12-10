@@ -1,5 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { ApiError, api, del, post } from '../api/client'
+import { useApi } from '../api/related'
 import { Link, useNavigate } from 'react-router-dom'
+import { twMerge } from 'tailwind-merge'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
@@ -7,9 +10,10 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { faClock } from '@fortawesome/free-regular-svg-icons'
 import { Avatar, Button, Dropdown, MenuItem, StatusLetter, type Status } from './ui'
-import { EVENTS, LOCATION, contactName, accountOfContact, initials, longDate, money, type EventRow } from '../data/seed'
+import { ACCOUNTS, CONTACTS, EVENTS, LOCATION, contactName, accountOfContact, initials, longDate, money, type EventRow } from '../data/seed'
 
-export const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
+/** Joins class names; later Tailwind classes override earlier conflicting ones (tailwind-merge). */
+export const cx = (...c: (string | false | undefined | null)[]) => twMerge(c.filter(Boolean).join(' '))
 
 /* ---------- toolbar (white band under the page title) ---------- */
 export function Toolbar({ left, right }: { left: ReactNode; right?: ReactNode }) {
@@ -51,12 +55,46 @@ export function SearchBox({ value, onChange, placeholder = 'Search by Name...', 
 
 /* ---------- filters drawer ---------- */
 export interface FilterSection { title: string; body: ReactNode }
+/** Section title -> keys the user unchecked. An empty object shows everything. */
+export type FilterValues = Record<string, string[]>
+type SavedFilter = { id: number; name: string; filters: FilterValues }
 
-export function FiltersButton({ sections }: { sections: FilterSection[] }) {
+const FilterCtx = createContext<{ values: FilterValues; set: (title: string, off: string[]) => void } | null>(null)
+const SectionCtx = createContext('')
+
+/** True when `key` passes the `title` section of applied filters. */
+export const passes = (f: FilterValues, title: string, key?: string | null) => !(f[title]?.length) || !f[title].includes(key ?? '')
+
+/** Filters drawer. Check lists inside it are tracked; Apply hands the result to `onApply`. With `page`, the
+ *  "Favorites" section lists the user's saved filter sets and saves the current one (stored per user). */
+export function FiltersButton({ sections, page, onApply }: { sections: FilterSection[]; page?: string; onApply?: (f: FilterValues) => void }) {
   const [open, setOpen] = useState(false)
+  const [applied, setApplied] = useState<FilterValues>({})
+  const [draft, setDraft] = useState<FilterValues>({})
+  const [saved, reloadSaved] = useApi<SavedFilter[]>(page && open ? `/sidebar_filters?page=${page}` : null)
+  const [err, setErr] = useState('')
+  const apply = (f: FilterValues) => { setApplied(f); setDraft(f); onApply?.(f); setOpen(false) }
+  const saveAs = async () => {
+    const name = window.prompt('Save current filters as:')?.trim()
+    if (!name) return
+    setErr('')
+    try { await post('/sidebar_filters', { page, name, filters: draft }); reloadSaved() } catch (e) { setErr(e instanceof ApiError && e.fields.name ? `Name ${e.fields.name}` : e instanceof Error ? e.message : String(e)) }
+  }
+  const favorites = (
+    <div className="space-y-[4px] text-[13px]">
+      {saved?.map(f => (
+        <div key={f.id} className="group flex items-center justify-between">
+          <a href="#" onClick={e => { e.preventDefault(); apply(f.filters) }}>{f.name}</a>
+          <button aria-label={`Delete ${f.name}`} className="invisible cursor-pointer text-muted group-hover:visible" onClick={() => void del(`/sidebar_filters/${f.id}`).then(reloadSaved)}><FontAwesomeIcon icon={faXmark} /></button>
+        </div>
+      ))}
+      <a href="#" className="text-[13px]" onClick={e => { e.preventDefault(); void saveAs() }}>Save current filters as…</a>
+      {err && <p role="alert" className="text-[#a94442]">{err}</p>}
+    </div>
+  )
   return (
     <>
-      <Button onClick={() => setOpen(true)}><FontAwesomeIcon icon={faSliders} className="text-[13px]" />Filters</Button>
+      <Button onClick={() => { setDraft(applied); setOpen(true) }}><FontAwesomeIcon icon={faSliders} className="text-[13px]" />Filters</Button>
       {open && (
         <div className="fixed inset-0 z-[1100]" onClick={() => setOpen(false)}>
           <aside onClick={e => e.stopPropagation()} className="absolute top-0 right-0 bottom-0 flex w-[340px] flex-col bg-white shadow-[-4px_0_16px_rgba(0,0,0,0.15)]">
@@ -64,17 +102,19 @@ export function FiltersButton({ sections }: { sections: FilterSection[] }) {
               <h2 className="text-[20px] leading-[22px]">Filters</h2>
               <button onClick={() => setOpen(false)} className="cursor-pointer text-[18px] text-icon" aria-label="Close"><FontAwesomeIcon icon={faXmark} /></button>
             </header>
-            <div className="flex-1 space-y-[18px] overflow-y-auto p-[15px]">
-              {sections.map(s => (
-                <div key={s.title}>
-                  <h4 className="mb-[8px] text-[14px] font-bold">{s.title}</h4>
-                  {s.body}
-                </div>
-              ))}
-            </div>
+            <FilterCtx.Provider value={{ values: draft, set: (t, off) => setDraft(d => ({ ...d, [t]: off })) }}>
+              <div className="flex-1 space-y-[18px] overflow-y-auto p-[15px]">
+                {sections.map(s => (
+                  <div key={s.title}>
+                    <h4 className="mb-[8px] text-[14px] font-bold">{s.title}</h4>
+                    <SectionCtx.Provider value={s.title}>{page && s.title === 'Favorites' ? favorites : s.body}</SectionCtx.Provider>
+                  </div>
+                ))}
+              </div>
+            </FilterCtx.Provider>
             <footer className="flex justify-end gap-[8px] border-t border-line p-[12px]">
-              <Button variant="white" onClick={() => setOpen(false)}>Clear</Button>
-              <Button onClick={() => setOpen(false)}>Apply Filters</Button>
+              <Button variant="white" onClick={() => apply({})}>Clear</Button>
+              <Button onClick={() => apply(draft)}>Apply Filters</Button>
             </footer>
           </aside>
         </div>
@@ -84,13 +124,17 @@ export function FiltersButton({ sections }: { sections: FilterSection[] }) {
 }
 
 export function CheckList({ items }: { items: (string | { label: ReactNode; key: string })[] }) {
+  const ctx = useContext(FilterCtx), title = useContext(SectionCtx)
+  const off = ctx?.values[title] ?? []
   return (
     <div className="space-y-[4px]">
       {items.map(i => {
         const key = typeof i === 'string' ? i : i.key
         return (
           <label key={key} className="flex cursor-pointer items-center gap-[8px] text-[13px]">
-            <input type="checkbox" className="accent-primary" defaultChecked /> {typeof i === 'string' ? i : i.label}
+            {ctx
+              ? <input type="checkbox" className="accent-primary" checked={!off.includes(key)} onChange={e => ctx.set(title, e.target.checked ? off.filter(k => k !== key) : [...off, key])} />
+              : <input type="checkbox" className="accent-primary" defaultChecked />} {typeof i === 'string' ? i : i.label}
           </label>
         )
       })}
@@ -115,34 +159,34 @@ export function ListPanel({ title, children, className }: { title: ReactNode; ch
 }
 
 export function EmptyGrid({ children }: { children: ReactNode }) {
-  return <p className="mb-[10px] px-[5px] py-[6px] text-[14px]">{children}</p>
+  return <p className="mb-[10px] px-[5px] py-[5px] text-[14px]">{children}</p>
 }
 
 export const thCls = 'border-b border-[#ddd] p-2 text-left text-[14px] font-bold'
 
 /** Status | Name | Who | When | Where table used on Dashboard, Events and contact/account pages. */
-export function EventsTable({ rows, className }: { rows: EventRow[]; className?: string }) {
+export function EventsTable({ rows, className, widths }: { rows: EventRow[]; className?: string; widths?: [number, number, number, number] }) {
   return (
-    <table className={cx('w-full border-collapse', className)}>
+    <table className={cx('w-full border-collapse', widths && 'table-fixed', className)}>
       <thead>
         <tr>
-          <th className={cx(thCls, 'w-[66px]')}><span className="sr-only">Status</span></th>
-          <th className={cx(thCls, 'w-[39%]')}>Name</th>
-          <th className={cx(thCls, 'w-[20%]')}>Who</th>
-          <th className={cx(thCls, 'w-[15%]')}>When</th>
+          <th className={cx(thCls, 'w-[66px]')} style={widths ? { width: widths[0] } : undefined}><span className="sr-only">Status</span></th>
+          <th className={cx(thCls, 'w-[39%]')} style={widths ? { width: widths[1] } : undefined}>Name</th>
+          <th className={cx(thCls, 'w-[20%]')} style={widths ? { width: widths[2] } : undefined}>Who</th>
+          <th className={cx(thCls, 'w-[15%]')} style={widths ? { width: widths[3] } : undefined}>When</th>
           <th className={thCls}>Where</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(e => {
+        {rows.map((e, i) => {
           const who = contactName(e.contactId)
           return (
-            <tr key={e.id} className="border-t border-line bg-[#f9f9f9] align-top">
+            <tr key={e.id} className={cx('border-t border-line align-top', i % 2 === 0 ? 'bg-[#f9f9f9]' : 'bg-white')}>
               <td className="py-[10px] pl-[8px]"><StatusLetter status={e.status} /></td>
               <td className="p-2">
                 <Link to={`/events/${e.id}`} className="block text-[14px] leading-[15.4px] font-medium text-heading">{e.name}</Link>
                 <small className="mt-[5px] block text-muted">
-                  {e.guests !== undefined && <><FontAwesomeIcon icon={faUser} className="mr-1 text-[11px] text-primary" />{e.guests} exp. guests&nbsp;&nbsp;&nbsp;</>}
+                  {e.guests !== undefined && <><FontAwesomeIcon icon={faUser} className="mr-1 text-[11px] text-[#888]" />{e.guests} exp. guests&nbsp;&nbsp;&nbsp;</>}
                   {money(e.actual)} Actual
                 </small>
               </td>
@@ -171,6 +215,72 @@ export function EventsTable({ rows, className }: { rows: EventRow[]; className?:
   )
 }
 
+/* ---------- pager ---------- */
+/** Slices rows into pages; use with <Pager>. Resets to a valid page when the row count shrinks. */
+export function usePaged<T>(rows: T[], size: number) {
+  const [page, setPage] = useState(1)
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const cur = Math.min(page, pages)
+  return { rows: rows.slice((cur - 1) * size, cur * size), page: cur, pages, setPage }
+}
+
+/** Small pager "‹ 1 2 3 4 5 … N ›" with the current page in a grey box. Hidden when there is one page. */
+export function Pager({ page, pages, onChange, className }: { page: number; pages: number; onChange: (p: number) => void; className?: string }) {
+  if (pages <= 1) return null
+  const shown: (number | '…')[] = []
+  const head = Math.min(pages, Math.max(5, page + 1))
+  for (let i = 1; i <= head; i++) shown.push(i)
+  if (head < pages - 1) shown.push('…')
+  if (head < pages) shown.push(pages)
+  // Measured from the live pager: 16px per digit, a 27x28 box for the current page, "…" 32px wide, thin ‹ › arrows.
+  const item = 'flex h-[28px] cursor-pointer items-center justify-center text-[13px] leading-none text-[#5c5f70]'
+  return (
+    <nav aria-label="Pagination" className={cx('flex items-center pt-[20px] pb-[11px] pl-[17px] font-[Arial,Helvetica,sans-serif]', className)}>
+      <button aria-label="Previous page" disabled={page === 1} onClick={() => onChange(page - 1)} className={cx(item, 'mr-[8px] w-[10px] text-[16px] disabled:cursor-default disabled:text-[#b9bcc7]')}>‹</button>
+      {shown.map((n, i) => n === '…'
+        ? <span key={`e${i}`} className="w-[32px] text-center text-[13px] text-[#5c5f70]">…</span>
+        : <button key={n} onClick={() => onChange(n)} aria-current={n === page ? 'page' : undefined}
+            className={cx(item, n === page ? 'w-[27px] rounded-[4px] bg-[#cbd8d6]' : String(n).length > 1 ? 'w-[26px]' : 'w-[16px]')}>{n}</button>)}
+      <button aria-label="Next page" disabled={page === pages} onClick={() => onChange(page + 1)} className={cx(item, 'w-[10px] text-[16px] disabled:cursor-default disabled:text-[#b9bcc7]')}>›</button>
+    </nav>
+  )
+}
+
+/** Name link that shows a profile card on hover (account or contact). */
+export function NameHover({ kind, id, children, className }: { kind: 'account' | 'contact'; id: number; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const acc = kind === 'account' ? ACCOUNTS.find(a => a.id === id) : ACCOUNTS.find(a => a.id === CONTACTS.find(c => c.id === id)?.accountId)
+  const con = kind === 'contact' ? CONTACTS.find(c => c.id === id) : undefined
+  const name = kind === 'account' ? acc?.name : `${con?.first} ${con?.last}`
+  const phone = con?.phone ?? CONTACTS.find(c => c.id === acc?.contactIds[0])?.phone
+  const owner = (con ?? acc)?.owner
+  const to = `/${kind === 'account' ? 'accounts' : 'contacts'}/${id}`
+  const row = (label: string, value: ReactNode, cls?: string) => (
+    <div className={cx('flex gap-[10px] text-[14px] leading-[26px]', cls)}><span className="w-[60px] shrink-0 font-bold text-[#555]">{label}</span><span className="min-w-0">{value}</span></div>
+  )
+  return (
+    <span className="relative inline-block" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <Link to={to} className={className}>{children}</Link>
+      {open && (
+        <div className="absolute top-full left-0 z-30 w-[432px] pt-[6px]">
+          <div className="relative rounded-[2px] border border-[#ddd] bg-white p-[20px] pb-[18px] text-left font-normal shadow-[0_3px_10px_rgba(0,0,0,0.18)]">
+            <button aria-label="Close" onClick={() => setOpen(false)} className="absolute top-[20px] right-[20px] h-[30px] w-[29px] cursor-pointer rounded-[3px] bg-primary text-[16px] leading-none font-bold text-white">×</button>
+            <h3 className="text-[24px] leading-[30px] font-normal text-[#555]">{name}</h3>
+            <Link to={to} className="mt-[2px] inline-block rounded-[3px] bg-primary px-[12px] py-[4px] text-[14px] leading-[20px] font-semibold text-white hover:no-underline">View</Link>
+            <hr className="mt-[16px] mb-[12px] border-[#ddd]" />
+            {row('Phone', phone && <><a href="#">{phone}</a> <span className="ml-[3px] rounded-[3px] bg-rv-chip px-[8px] py-[3px] text-[12px] leading-none font-bold text-[#555]">Main</span></>)}
+            <div className="grid grid-cols-2">
+              {row('Address', '')}
+              {row('Website', acc?.website && <a href="#">{acc.website}</a>)}
+            </div>
+            {row('Owner', owner)}
+          </div>
+        </div>
+      )}
+    </span>
+  )
+}
+
 export const eventsForContact = (id: number) => EVENTS.filter(e => e.contactId === id)
 
 /* ---------- tabs ---------- */
@@ -193,7 +303,7 @@ export function PillTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: str
           >
             {t.label}
             {t.count !== undefined && (
-              <span className={cx('inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[5px] text-[10px] font-bold', active ? 'bg-white text-primary' : 'bg-primary text-white')}>{t.count}</span>
+              <span className={cx('inline-flex h-[21px] min-w-[21px] items-center justify-center rounded-full px-[6px] text-[11px] font-semibold', active ? 'bg-white text-primary' : 'bg-primary text-white')}>{t.count}</span>
             )}
           </button>
         )
@@ -203,7 +313,7 @@ export function PillTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: str
 }
 
 /** Bootstrap nav-tabs (Directory, Profile, Payments sub-tabs). */
-export function NavTabs({ tabs, value, onChange, className }: { tabs: TabDef[]; value: string; onChange: (k: string) => void; className?: string }) {
+export function NavTabs({ tabs, value, onChange, className, tabCls }: { tabs: TabDef[]; value: string; onChange: (k: string) => void; className?: string; tabCls?: string }) {
   return (
     <div className={cx('flex border-b border-line', className)}>
       {tabs.map(t => {
@@ -214,11 +324,12 @@ export function NavTabs({ tabs, value, onChange, className }: { tabs: TabDef[]; 
             onClick={() => onChange(t.key)}
             className={cx(
               'mr-[2px] mb-[-1px] flex cursor-pointer items-center gap-[5px] rounded-t-[4px] border px-[25px] py-[10px] text-[14px] leading-[20px] font-semibold',
+              tabCls,
               active ? 'border-line border-b-white bg-white text-heading' : 'border-transparent text-body hover:bg-[#eee]',
             )}
           >
             {t.label}
-            {t.count !== undefined && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-[5px] text-[10px] font-bold text-white">{t.count}</span>}
+            {t.count !== undefined && <span className="inline-flex h-[21px] min-w-[21px] items-center justify-center rounded-full bg-primary px-[6px] text-[11px] font-semibold text-white">{t.count}</span>}
           </button>
         )
       })}
@@ -242,7 +353,7 @@ export function Fields({ rows, labelWidth = 160 }: { rows: [ReactNode, ReactNode
     <dl className="m-0">
       {rows.map(([k, v], i) => (
         <div key={i} className="flex min-h-[28px] gap-[20px]">
-          <dt className="shrink-0 text-right text-[14px] leading-[20px] font-bold text-heading" style={{ width: labelWidth }}>{k}</dt>
+          <dt className="shrink-0 truncate text-right text-[14px] leading-[20px] font-bold text-[#555]" style={{ width: labelWidth }}>{k}</dt>
           <dd className="m-0 min-w-0 flex-1 text-[14px] leading-[20px] whitespace-pre-line">{v}</dd>
         </div>
       ))}
@@ -251,7 +362,7 @@ export function Fields({ rows, labelWidth = 160 }: { rows: [ReactNode, ReactNode
 }
 
 export function TwoCol({ left, right, className }: { left: ReactNode; right: ReactNode; className?: string }) {
-  return <div className={cx('grid grid-cols-2 gap-[20px] px-[15px] pt-[18px] pb-[12px]', className)}>{left}<div>{right}</div></div>
+  return <div className={cx('grid grid-cols-[521px_1fr] pt-[14px] pr-0 pb-[4px] pl-[10px]', className)}>{left}<div>{right}</div></div>
 }
 
 export function EditActions({ actions, editTo }: { actions: string[]; editTo?: string }) {
@@ -266,20 +377,46 @@ export function EditActions({ actions, editTo }: { actions: string[]; editTo?: s
   )
 }
 
-export function InfoAlert({ children, className }: { children: ReactNode; className?: string }) {
+export function InfoAlert({ children, className, noIcon }: { children: ReactNode; className?: string; noIcon?: boolean }) {
   return (
     <div className={cx('rounded-[4px] border border-info-line bg-info-bg p-[15px] text-[14px] text-info-text', className)}>
-      <FontAwesomeIcon icon={faCircleInfo} className="mr-[5px]" />{children}
+      {!noIcon && <FontAwesomeIcon icon={faCircleInfo} className="mr-[5px]" />}{children}
     </div>
   )
 }
 
-export function AttachedFiles({ upload = true }: { upload?: boolean }) {
+/** "Attached files" box. With `on`, lists the record's stored files and uploads new ones (GridFS). */
+export function AttachedFiles({ upload = true, on }: { upload?: boolean; on?: { kind: string; id: number } }) {
+  const path = on ? `/${on.kind}/${on.id}/files` : null
+  const [files, reload] = useApi<{ id: number; filename: string; size: number }[]>(path)
+  const [err, setErr] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const send = async (list: FileList | null) => {
+    if (!path || !list?.length) return
+    const fd = new FormData()
+    Array.from(list).forEach(f => fd.append('file', f))
+    setErr('')
+    try { await api(path, { form: fd }); reload() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+    if (input.current) input.current.value = ''
+  }
   return (
     <div className="pt-[20px]">
-      <h4 className="text-[14px] leading-[20px] font-semibold">Attached files</h4>
-      <p className="mt-[6px] text-[14px]">No Files</p>
-      {upload && <Button variant="white" size="sm" className="mt-[10px]"><FontAwesomeIcon icon={faFile} />Choose a File</Button>}
+      <h4 className="text-[14px] leading-[20px] font-medium">Attached files</h4>
+      {files?.length ? (
+        <ul className="mt-[6px] space-y-[3px] text-[14px]">
+          {files.map(f => (
+            <li key={f.id} className="group flex items-center gap-[6px]">
+              <a href={`/api/v1/files/${f.id}`} className="truncate">{f.filename}</a><small className="text-muted">{Math.max(1, Math.round(f.size / 1024))} KB</small>
+              <button aria-label={`Remove ${f.filename}`} className="invisible cursor-pointer text-[12px] text-muted group-hover:visible" onClick={() => { if (confirm(`Remove ${f.filename}?`)) void del(`/files/${f.id}`).then(reload) }}>✕</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-[6px] text-[14px]">No Files</p>}
+      {err && <p role="alert" className="mt-[6px] text-[13px] text-[#a94442]">{err}</p>}
+      {upload && <>
+        <input ref={input} type="file" multiple hidden aria-label="Choose a file" onChange={e => void send(e.target.files)} />
+        <Button variant="white" size="sm" className="mt-[10px]" onClick={() => input.current?.click()}><FontAwesomeIcon icon={faFile} />Choose a File</Button>
+      </>}
     </div>
   )
 }

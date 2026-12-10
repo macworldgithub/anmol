@@ -13,6 +13,7 @@ import {
 } from '../data/seed'
 import { EventsTable } from '../components/kit'
 import { money, daysFromToday } from '../data/seed'
+import { DASH } from '../api/store'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 ChartJS.defaults.font.family = '"Inter", "Helvetica Neue", Helvetica, Arial, sans-serif'
@@ -36,7 +37,7 @@ function AreaChart({ labels, data, line, fill }: { labels: string[]; data: numbe
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <li className="mb-[18px]">
+    <li className="mb-[15px]">
       <h2 className="text-[20px] leading-[22px]">{value}</h2>
       <small className="text-body">{label}</small>
     </li>
@@ -57,8 +58,8 @@ function ChartPanel({ title, sub, ranges, chart, stats }: {
         <Segmented options={ranges.map(r => ({ value: r, label: r }))} value={range} onChange={setRange} />
       </div>
       <div className="mt-2 flex">
-        <div className="h-[200px] w-[62%]">{chart}</div>
-        <ul className="m-0 ml-[40px] list-none p-0 pt-[10px]">{stats}</ul>
+        <div className="h-[200px] w-[522px] shrink-0">{chart}</div>
+        <ul className="m-0 ml-[30px] list-none p-0 pt-[10px]">{stats}</ul>
       </div>
     </section>
   )
@@ -71,7 +72,7 @@ function SalesGoal() {
       <h3 className="text-[16px] leading-[17.6px]">Monthly Event Sales Goals ({SALES_GOAL.start} - {SALES_GOAL.end})</h3>
       <div className="mt-[10px] flex items-end justify-between text-[12px]">
         <span>Company Goal</span>
-        <span className="text-[14px]"><a href="#">{money(SALES_GOAL.actual)}</a><span className="mx-[5px] text-body">of</span><a href="#">{money(SALES_GOAL.goal)}</a></span>
+        <span className="text-[14px]"><a href="#">{money(SALES_GOAL.actual)}</a><span className="mx-[9px] text-body">of</span><a href="#">{money(SALES_GOAL.goal)}</a></span>
       </div>
       <div className="relative mt-[2px] h-5 bg-track">
         <div className="h-full bg-goal" style={{ width: `${pct * 100}%` }} />
@@ -94,13 +95,13 @@ function MiniCalendar() {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const order: Status[] = ['closed', 'definite', 'prospect', 'tentative']
   return (
-    <section className="mt-[25px] border-t border-line bg-white p-[10px]">
-      <div className="mb-[15px] flex items-center justify-between px-[5px] pt-[5px]">
-        <Button variant="white" size="sm" className="text-primary" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+    <section className="mt-[17px] border-t border-line bg-white p-[10px]">
+      <div className="-mx-[10px] mb-[15px] flex items-center justify-between border-b border-line px-[15px] pt-[5px] pb-[10px]">
+        <Button variant="white" size="sm" className="h-[28px] px-[8px] text-[13px] text-primary" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
           <FontAwesomeIcon icon={faChevronLeft} className="text-[10px]" /> Prev
         </Button>
         <span className="text-[14px]">{month.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
-        <Button variant="white" size="sm" className="text-primary" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+        <Button variant="white" size="sm" className="h-[28px] px-[8px] text-[13px] text-primary" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
           Next <FontAwesomeIcon icon={faChevronRight} className="text-[10px]" />
         </Button>
       </div>
@@ -115,8 +116,8 @@ function MiniCalendar() {
                 const other = d.getMonth() !== month.getMonth()
                 const counts = MINI_CAL[iso(d)] ?? {}
                 return (
-                  <td key={iso(d)} className="h-[53px] border border-[#ccc] align-top" style={{ background: other ? '#f3f3f4' : undefined }}>
-                    <div className="pr-[2px] text-right">{d.getDate()}</div>
+                  <td key={iso(d)} className="h-[53px] border border-[#ccc] align-top" style={{ background: other && d < first ? '#f3f3f4' : undefined }}>
+                    <div className="pr-[2px] text-right text-[#777]">{d.getDate()}</div>
                     {order.filter(s => counts[s]).map(s => (
                       <div key={s} className="mx-auto mb-[2px] w-[48px] rounded-[2px] text-center text-[9px] leading-[15px] font-bold text-white" style={{ background: STATUS_COLOR[s] }}>
                         {counts[s]}
@@ -154,7 +155,7 @@ function EventsNext7() {
       right={
         <div className="flex items-center gap-2 text-[12px]">
           <span>owner / manager</span>
-          <select className={`${selectCls} w-[148px]`}>{OWNERS.map(o => <option key={o}>{o}</option>)}</select>
+          <select className={`${selectCls} w-[148px]`}><option>Please Select</option>{OWNERS.map(o => <option key={o}>{o}</option>)}</select>
           <span className="ml-3">order</span>
           <select className={`${selectCls} w-[148px]`}><option>Most Recent First</option><option>Least Recent First</option></select>
         </div>
@@ -166,7 +167,6 @@ function EventsNext7() {
 }
 
 export default function Dashboard() {
-  const resultingEvents = 15
   return (
     <div className="pb-[40px]">
       <PageHeader title="Dashboard" />
@@ -176,8 +176,8 @@ export default function Dashboard() {
           chart={<AreaChart labels={INCOMING_LEADS_LABELS} data={INCOMING_LEADS_7D} line="#d08b5b" fill="rgba(208,139,91,0.55)" />}
           stats={<>
             <Stat value={`${INCOMING_LEADS_7D.reduce((a, b) => a + b, 0)} Leads`} label="Created in this period" />
-            <Stat value={`${resultingEvents} Events`} label="Resulting from Leads" />
-            <Stat value={money(135827.51)} label="Forecasted Revenue from Leads" />
+            <Stat value={`${DASH.eventsFromLeads} Events`} label="Resulting from Leads" />
+            <Stat value={money(DASH.leadForecast)} label="Forecasted Revenue from Leads" />
           </>}
         />
         <ChartPanel
@@ -185,12 +185,12 @@ export default function Dashboard() {
           chart={<AreaChart labels={UPCOMING_EVENTS_LABELS} data={UPCOMING_EVENTS_7D} line="#98ac63" fill="rgba(152,172,99,0.6)" />}
           stats={<>
             <Stat value={`${UPCOMING_EVENTS_7D.reduce((a, b) => a + b, 0)} Events`} label="Definite/Closed Status" />
-            <Stat value={money(13697)} label="Expected Revenue from Events" />
+            <Stat value={money(DASH.eventsRevenue)} label="Expected Revenue from Events" />
           </>}
         />
       </div>
 
-      <div className="mt-[27px] mb-[14px] px-[15px] text-right">
+      <div className="mt-[27px] mb-[10px] pr-[9px] pl-[15px] text-right">
         <a href="#" className="text-[14px]">Show Customizable Panel <FontAwesomeIcon icon={faCaretRight} /></a>
       </div>
 

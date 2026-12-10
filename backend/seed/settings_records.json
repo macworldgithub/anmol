@@ -1,0 +1,2047 @@
+[
+ {
+  "id": 1,
+  "section": "automation",
+  "name": "BEO Review",
+  "position": 1,
+  "active": true,
+  "data": {
+   "kind": "Task",
+   "trigger": "Event status changed to definite",
+   "timing": "1 days after Trigger action",
+   "locations": "All",
+   "event_styles": "On-Premise Event and Full-Service Catering"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 2,
+  "section": "automation",
+  "name": "Customer Feedback Email sent 1 day after event date",
+  "position": 2,
+  "active": true,
+  "data": {
+   "kind": "Discussion",
+   "trigger": "Event status changed to closed",
+   "timing": "1 days after Event date",
+   "locations": "All",
+   "event_styles": "All"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 3,
+  "section": "automation",
+  "name": "Event Created",
+  "position": 3,
+  "active": true,
+  "data": {
+   "kind": "Task",
+   "trigger": "Event created",
+   "timing": "0 days after Trigger action",
+   "locations": "All",
+   "event_styles": "On-Premise Event, Large Party Reservation, and Full-Service Catering"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 4,
+  "section": "automation",
+  "name": "Lead Follow Up",
+  "position": 4,
+  "active": true,
+  "data": {
+   "kind": "Task, Discussion",
+   "trigger": "Lead created",
+   "timing": "0 days after Trigger action",
+   "locations": "",
+   "event_styles": ""
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 5,
+  "section": "picklist_category",
+  "name": "Appetizer - Buffet Style - (X - Station)",
+  "position": 1,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-21T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 6,
+  "section": "picklist_category",
+  "name": "Appetizer - Action Station - (X - Station)",
+  "position": 2,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-21T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 7,
+  "section": "picklist_category",
+  "name": "Appetizer - Butler Style - (X - Servers)",
+  "position": 3,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-21T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 8,
+  "section": "picklist_category",
+  "name": "Appetizer - Display Station - (X - Station)",
+  "position": 4,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-21T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 9,
+  "section": "picklist_category",
+  "name": "Main Course - Buffet Style - (X - Station)",
+  "position": 5,
+  "active": true,
+  "data": {
+   "updated_at": "2025-07-03T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 10,
+  "section": "picklist_category",
+  "name": "Main Course - Family Style - (X - Tables)",
+  "position": 6,
+  "active": true,
+  "data": {
+   "updated_at": "2025-10-28T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 11,
+  "section": "picklist_category",
+  "name": "Main Course - Pre Set - (X Tables)",
+  "position": 7,
+  "active": true,
+  "data": {
+   "updated_at": "2025-12-08T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 12,
+  "section": "picklist_category",
+  "name": "Main Course - Action Station - (X - Station)",
+  "position": 8,
+  "active": true,
+  "data": {
+   "updated_at": "2025-10-22T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 13,
+  "section": "picklist_category",
+  "name": "Main Course - Course Meals - (X) Guest",
+  "position": 9,
+  "active": true,
+  "data": {
+   "updated_at": "2025-10-23T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 14,
+  "section": "picklist_category",
+  "name": "Main Course - Display Station - (X - Station)",
+  "position": 10,
+  "active": true,
+  "data": {
+   "updated_at": "2025-10-16T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 15,
+  "section": "picklist_category",
+  "name": "Dessert - Buffet Style - (X - Stations)",
+  "position": 11,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-22T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 16,
+  "section": "picklist_category",
+  "name": "Dessert - Action Station - (X - Stations)",
+  "position": 12,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-22T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 17,
+  "section": "picklist_category",
+  "name": "Dessert - Display Station - (X - Stations)",
+  "position": 13,
+  "active": true,
+  "data": {
+   "updated_at": "2025-06-22T17:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 18,
+  "section": "picklist_category",
+  "name": "Fusion",
+  "position": 14,
+  "active": true,
+  "data": {
+   "updated_at": "2019-11-06T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 19,
+  "section": "picklist_category",
+  "name": "Beverages",
+  "position": 15,
+  "active": true,
+  "data": {
+   "updated_at": "2019-11-06T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 20,
+  "section": "picklist_category",
+  "name": "Linens",
+  "position": 16,
+  "active": true,
+  "data": {
+   "updated_at": "2019-11-06T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 21,
+  "section": "picklist_category",
+  "name": "Disposables",
+  "position": 17,
+  "active": true,
+  "data": {
+   "updated_at": "2019-11-06T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 22,
+  "section": "picklist_category",
+  "name": "Equipment",
+  "position": 18,
+  "active": true,
+  "data": {
+   "updated_at": "2019-11-06T18:00:00.000Z"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 23,
+  "section": "menu",
+  "name": "Appetizers",
+  "position": 1,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 24,
+  "section": "menu",
+  "name": "Rice",
+  "position": 2,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 25,
+  "section": "menu",
+  "name": "Barbecue",
+  "position": 3,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 26,
+  "section": "menu",
+  "name": "Vegetables",
+  "position": 4,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 27,
+  "section": "menu",
+  "name": "Curries",
+  "position": 5,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 28,
+  "section": "menu",
+  "name": "Bread",
+  "position": 6,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 29,
+  "section": "menu",
+  "name": "Condiment",
+  "position": 7,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 30,
+  "section": "menu",
+  "name": "Desserts",
+  "position": 8,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 31,
+  "section": "menu",
+  "name": "Beverages",
+  "position": 9,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 32,
+  "section": "menu",
+  "name": "Party Trays",
+  "position": 10,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 33,
+  "section": "menu_item",
+  "name": "Aaloo Boti Kabab",
+  "position": 1,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 34,
+  "section": "menu_item",
+  "name": "Aloo Bun Kabab",
+  "position": 2,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 35,
+  "section": "menu_item",
+  "name": "Aloo Pakora",
+  "position": 3,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 36,
+  "section": "menu_item",
+  "name": "Basmati Rice",
+  "position": 4,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 37,
+  "section": "menu_item",
+  "name": "Beef Seekh Kabab",
+  "position": 5,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 38,
+  "section": "menu_item",
+  "name": "Bhindi Masala",
+  "position": 6,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 39,
+  "section": "menu_item",
+  "name": "Bihari Kabab",
+  "position": 7,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 40,
+  "section": "menu_item",
+  "name": "Breaded Cheese Roll",
+  "position": 8,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 41,
+  "section": "menu_item",
+  "name": "Chicken Biryani",
+  "position": 9,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 42,
+  "section": "menu_item",
+  "name": "Chicken Karrahi",
+  "position": 10,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 43,
+  "section": "menu_item",
+  "name": "Chicken Korma",
+  "position": 11,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 44,
+  "section": "menu_item",
+  "name": "Chicken Makhani",
+  "position": 12,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 45,
+  "section": "menu_item",
+  "name": "Chicken Pakora",
+  "position": 13,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 46,
+  "section": "menu_item",
+  "name": "Chicken Sixty Five",
+  "position": 14,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 47,
+  "section": "menu_item",
+  "name": "Chicken Tikka",
+  "position": 15,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 48,
+  "section": "menu_item",
+  "name": "Cholay Bun Kabab",
+  "position": 16,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 49,
+  "section": "menu_item",
+  "name": "Cilantro Chatnee",
+  "position": 17,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 50,
+  "section": "menu_item",
+  "name": "Copy of Haleem",
+  "position": 18,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 51,
+  "section": "menu_item",
+  "name": "Daal Channa Fry",
+  "position": 19,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 52,
+  "section": "menu_item",
+  "name": "Daal Gosht",
+  "position": 20,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 53,
+  "section": "menu_item",
+  "name": "Doodh Dulari",
+  "position": 21,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 54,
+  "section": "menu_item",
+  "name": "Dubai Chocolate Dates",
+  "position": 22,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 55,
+  "section": "menu_item",
+  "name": "Fish Pakora",
+  "position": 23,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 56,
+  "section": "menu_item",
+  "name": "Gajar Halwa",
+  "position": 24,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 57,
+  "section": "menu_item",
+  "name": "Garden Salad",
+  "position": 25,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 58,
+  "section": "file_folder",
+  "name": "My Files",
+  "position": 1,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 59,
+  "section": "file_folder",
+  "name": "General",
+  "position": 2,
+  "active": true,
+  "data": {
+   "pages": 3
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 60,
+  "section": "file_folder",
+  "name": "Appetizer - Buffet Style",
+  "position": 3,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 61,
+  "section": "file_folder",
+  "name": "Appetizer - Buttler Style",
+  "position": 4,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 62,
+  "section": "file_folder",
+  "name": "Appetizer - Dispalyed",
+  "position": 5,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 63,
+  "section": "file_folder",
+  "name": "Barbeque - Live",
+  "position": 6,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 64,
+  "section": "file_folder",
+  "name": "Beverages",
+  "position": 7,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 65,
+  "section": "file_folder",
+  "name": "Buffet Diagrams",
+  "position": 8,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 66,
+  "section": "file_folder",
+  "name": "Dessert - Displayed",
+  "position": 9,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 67,
+  "section": "file_folder",
+  "name": "Dessert Table",
+  "position": 10,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 68,
+  "section": "file_folder",
+  "name": "Disposable Products",
+  "position": 11,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 69,
+  "section": "file_folder",
+  "name": "Floor Plans",
+  "position": 12,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 70,
+  "section": "file_folder",
+  "name": "Food Images",
+  "position": 13,
+  "active": true,
+  "data": {
+   "pages": 4
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 71,
+  "section": "file_folder",
+  "name": "Halls Rental",
+  "position": 14,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 72,
+  "section": "file_folder",
+  "name": "Menus",
+  "position": 15,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 73,
+  "section": "file_folder",
+  "name": "Policies",
+  "position": 16,
+  "active": true,
+  "data": {
+   "pages": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 74,
+  "section": "library_file",
+  "name": "Business_Profile.pdf",
+  "position": 1,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 75,
+  "section": "library_file",
+  "name": "COI_-_Sop.docx",
+  "position": 2,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 76,
+  "section": "library_file",
+  "name": "W9_Form_2023.pdf",
+  "position": 3,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 77,
+  "section": "library_file",
+  "name": "Request_form.pdf",
+  "position": 4,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 78,
+  "section": "library_file",
+  "name": "Kitchen_W9_Form.pdf",
+  "position": 5,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 79,
+  "section": "library_file",
+  "name": "ACH-And-CC-Authorization-Form.pdf",
+  "position": 6,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 80,
+  "section": "library_file",
+  "name": "reaheating.docx",
+  "position": 7,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 81,
+  "section": "library_file",
+  "name": "reaheating.docx",
+  "position": 8,
+  "active": true,
+  "data": {
+   "folder": "General"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 82,
+  "section": "library_file",
+  "name": "Shrimp_in_Tropical_Shooter.png",
+  "position": 9,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 83,
+  "section": "library_file",
+  "name": "Lamb_Shashlik.jpg",
+  "position": 10,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 84,
+  "section": "library_file",
+  "name": "Family_Style_Sample.jpg",
+  "position": 11,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 85,
+  "section": "library_file",
+  "name": "Fruit_Table_Display_2.jpg",
+  "position": 12,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 86,
+  "section": "library_file",
+  "name": "Shrimp_Tempura_Butler.jpg",
+  "position": 13,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 87,
+  "section": "library_file",
+  "name": "Custard_Cups_Dessert_Table_Display.jpg",
+  "position": 14,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 88,
+  "section": "library_file",
+  "name": "Macaroons_Dessert_Display_Table.jpg",
+  "position": 15,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 89,
+  "section": "library_file",
+  "name": "Paneer_Tikka_Buffet.jpg",
+  "position": 16,
+  "active": true,
+  "data": {
+   "folder": "Food Images"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 90,
+  "section": "email_template",
+  "name": "Default Contact Email",
+  "position": 1,
+  "active": true,
+  "data": {
+   "group": "Contact Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 91,
+  "section": "email_template",
+  "name": "Payment Request for Full Payment (Within 2 Weeks)",
+  "position": 2,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 92,
+  "section": "email_template",
+  "name": "BEO For Venue",
+  "position": 3,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 93,
+  "section": "email_template",
+  "name": "Cancellation / Refund Policy",
+  "position": 4,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 94,
+  "section": "email_template",
+  "name": "Contract - Follow Up 1",
+  "position": 5,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 95,
+  "section": "email_template",
+  "name": "Contract - Follow Up 2",
+  "position": 6,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 96,
+  "section": "email_template",
+  "name": "Contract Received - Final Meeting Review",
+  "position": 7,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 97,
+  "section": "email_template",
+  "name": "Contract Received - Next Step",
+  "position": 8,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 98,
+  "section": "email_template",
+  "name": "Cyber Monday & New Years Promotional Offer!",
+  "position": 9,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 99,
+  "section": "email_template",
+  "name": "Day of Event",
+  "position": 10,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 100,
+  "section": "email_template",
+  "name": "Event Qualifier for Tasting Offer",
+  "position": 11,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 101,
+  "section": "email_template",
+  "name": "Invoice Reminder",
+  "position": 12,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 102,
+  "section": "email_template",
+  "name": "Post Event Thank You",
+  "position": 13,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 103,
+  "section": "email_template",
+  "name": "Proposal Sent",
+  "position": 14,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 104,
+  "section": "email_template",
+  "name": "Tasting Confirmation",
+  "position": 15,
+  "active": true,
+  "data": {
+   "group": "General Event Templates"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 105,
+  "section": "template_document",
+  "name": "Banquet Event Order",
+  "position": 1,
+  "active": true,
+  "data": {
+   "internal": false
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 106,
+  "section": "template_document",
+  "name": "Contract",
+  "position": 2,
+  "active": true,
+  "data": {
+   "internal": false
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 107,
+  "section": "template_document",
+  "name": "Invoice",
+  "position": 3,
+  "active": true,
+  "data": {
+   "internal": false
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 108,
+  "section": "template_document",
+  "name": "Kitchen Sheet",
+  "position": 4,
+  "active": true,
+  "data": {
+   "internal": true
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 109,
+  "section": "template_document",
+  "name": "Menu",
+  "position": 5,
+  "active": true,
+  "data": {
+   "internal": false
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 110,
+  "section": "template_document",
+  "name": "Pack List",
+  "position": 6,
+  "active": true,
+  "data": {
+   "internal": true
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 111,
+  "section": "template_document",
+  "name": "Proposal",
+  "position": 7,
+  "active": true,
+  "data": {
+   "internal": false
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 112,
+  "section": "billing_detail",
+  "name": "Credit Card Processing Fee",
+  "position": 1,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 113,
+  "section": "billing_detail",
+  "name": "Delivery",
+  "position": 2,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 114,
+  "section": "billing_detail",
+  "name": "Family Style",
+  "position": 3,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 115,
+  "section": "billing_detail",
+  "name": "Gratuity",
+  "position": 4,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 116,
+  "section": "billing_detail",
+  "name": "Sales Tax",
+  "position": 5,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 117,
+  "section": "line_item_category",
+  "name": "Beverage",
+  "position": 1,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 118,
+  "section": "line_item_category",
+  "name": "Delivery",
+  "position": 2,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 119,
+  "section": "line_item_category",
+  "name": "Equiptment",
+  "position": 3,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 120,
+  "section": "line_item_category",
+  "name": "Food",
+  "position": 4,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 121,
+  "section": "line_item_category",
+  "name": "Heading",
+  "position": 5,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 122,
+  "section": "line_item_category",
+  "name": "Labor",
+  "position": 6,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 123,
+  "section": "template_category",
+  "name": "Terms & Conditions",
+  "position": 1,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 124,
+  "section": "template_category",
+  "name": "Dietary Restriction",
+  "position": 2,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 125,
+  "section": "template_category",
+  "name": "Standard Buffet",
+  "position": 3,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 126,
+  "section": "template_category",
+  "name": "Banquet halls rental",
+  "position": 4,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 127,
+  "section": "template_category",
+  "name": "Kitchen Notes",
+  "position": 5,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 128,
+  "section": "template_category",
+  "name": "Banquet Event Orders (BEOs)",
+  "position": 6,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 129,
+  "section": "direct_book_form",
+  "name": "Party Trays - Order Online",
+  "position": 1,
+  "active": true,
+  "data": {
+   "events_submitted": 723,
+   "created": "2023-05-05",
+   "location": "Anmol"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 130,
+  "section": "ware_template",
+  "name": "Butler Pass - Serviceware",
+  "position": 1,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Butler Style - (X - Servers)",
+   "ware": "Serviceware",
+   "item": "",
+   "lines": "(X) White Cotton Gloves\n(X) 5\" Black Cocktail Napkins\n(X) 10\" Round Chrome Tray\n(X) Mini Label Holder",
+   "sauces": 0
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 131,
+  "section": "ware_template",
+  "name": "Butler Style - Vegetable Pakora",
+  "position": 2,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Butler Style - (X - Servers)",
+   "ware": "Serviceware",
+   "item": "Vegetable Pakora",
+   "lines": "(X) 21\" Black Slate Plate\n(X) 4\" Chrome Pastry Tong\n(X) 5oz White Porcelain Remekin\n(X) 4\" Stainless Steel Teaspoon",
+   "sauces": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 132,
+  "section": "ware_template",
+  "name": "Butler Style - Chicken Pakora",
+  "position": 3,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Butler Style - (X - Servers)",
+   "ware": "Serviceware",
+   "item": "Chicken Pakora",
+   "lines": "(X) 21\" Black Slate Plate\n(X) 4\" Chrome Pastry Tong\n(X) 5oz White Porcelain Ramekin\n(X) 4\" Stainless Steel Teaspoon",
+   "sauces": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 133,
+  "section": "ware_template",
+  "name": "Butler Style - Fish Pakora",
+  "position": 4,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Butler Style - (X - Servers)",
+   "ware": "Serviceware",
+   "item": "Fish Pakora",
+   "lines": "(X) 21\" Black Slate Plate\n(X) 4\" Chrome Pastry Tong\n(X) 9oz Acrylic Rock Glass\n(X) 5oz White Porcelain Ramekin\n(X) 4\" Stainless Steel Teaspoon",
+   "sauces": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 134,
+  "section": "ware_template",
+  "name": "Butler Style - Vegetable Pakora - Disposable",
+  "position": 5,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Butler Style - (X - Servers)",
+   "ware": "Disposable Guestware",
+   "item": "Vegetable Pakora",
+   "lines": "(X) 3X3 Disposable Clear Wavy Edge Plate",
+   "sauces": 0
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 135,
+  "section": "ware_template",
+  "name": "Displayed - Serviceware",
+  "position": 6,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Display Station - (X - Station)",
+   "ware": "Serviceware",
+   "item": "",
+   "lines": "(X) 12\" Large Chrome Label Stand\n(X) 2\" Mini Chrome Label Holder",
+   "sauces": 0
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 136,
+  "section": "ware_template",
+  "name": "Displayed - Vegetable Pakora",
+  "position": 7,
+  "active": true,
+  "data": {
+   "style": "Appetizer - Display Station - (X - Station)",
+   "ware": "Serviceware",
+   "item": "Vegetable Pakora",
+   "lines": "(X) 24\" Round Iron Griddle on a Stand\n(X) 120V Single Head Heat Lamp\n(X) 10Ft Black Extension Chord\n(X) Black Masking Tape\n(X) 9\" Serrated Serving Tong\n(X) 1Q Chrome Hammered Sauce Bowl\n(X) 2Q Chrome Hammered Sauce Bowl\n(X) 3Q Chrome Hammered Sauce Bowl\n(X) 4\" Chrome Wired Riser\n(X) 8\" Chrome Wired Rise\n(X) 8\" Stainless Steel Serving Spoon",
+   "sauces": 1
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 137,
+  "section": "ware_rule",
+  "name": "Tong: 1 per plate or platter",
+  "position": 1,
+  "active": true,
+  "data": {
+   "piece": "Tong",
+   "per": "main"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 138,
+  "section": "ware_rule",
+  "name": "Ramekin: 1 per plate for each sauce",
+  "position": 2,
+  "active": true,
+  "data": {
+   "piece": "Ramekin|Remekin",
+   "per": "main",
+   "each_sauce": true
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 139,
+  "section": "ware_rule",
+  "name": "Teaspoon: 1 per ramekin",
+  "position": 3,
+  "active": true,
+  "data": {
+   "piece": "Teaspoon",
+   "per": "piece",
+   "of": "Ramekin|Remekin"
+  },
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ },
+ {
+  "id": 140,
+  "section": "menu_item",
+  "name": "Vegetable Pakora",
+  "position": 26,
+  "active": true,
+  "data": {},
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ }
+]

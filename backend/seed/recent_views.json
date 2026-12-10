@@ -1,0 +1,37 @@
+[
+ {
+  "user_id": 7,
+  "kind": "event",
+  "record_id": 1009,
+  "name": "Omar Khan - Drop-Off",
+  "viewed_at": "2026-12-08T18:00:00.000Z"
+ },
+ {
+  "user_id": 7,
+  "kind": "event",
+  "record_id": 1002,
+  "name": "Nora and James - Wedding Tasting",
+  "viewed_at": "2026-12-08T17:59:00.000Z"
+ },
+ {
+  "user_id": 7,
+  "kind": "event",
+  "record_id": 1001,
+  "name": "Sara Malik - Pick-Up",
+  "viewed_at": "2026-12-08T17:58:00.000Z"
+ },
+ {
+  "user_id": 7,
+  "kind": "lead",
+  "record_id": 809,
+  "name": "Leo Marsh",
+  "viewed_at": "2026-12-08T17:57:00.000Z"
+ },
+ {
+  "user_id": 7,
+  "kind": "booking",
+  "record_id": 7008,
+  "name": "Oakwood Grille & Banquets - 12/18/26",
+  "viewed_at": "2026-12-08T17:56:00.000Z"
+ }
+]

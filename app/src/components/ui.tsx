@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { twMerge } from 'tailwind-merge'
 
 export type Status = 'pending' | 'prospect' | 'tentative' | 'definite' | 'closed' | 'lost' | 'waitlist'
 
@@ -12,7 +13,7 @@ export const STATUS_COLOR: Record<Status, string> = {
   waitlist: 'var(--color-st-waitlist)',
 }
 
-const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
+const cx = (...c: (string | false | undefined)[]) => twMerge(c.filter(Boolean).join(' '))
 
 /** Square letter chip used in lists: "C", "D", "P", "T" (10px/700, padding 2px 8px, radius 2.5px). */
 export function StatusLetter({ status }: { status: Status }) {
@@ -109,9 +110,9 @@ export function Panel({ title, right, children, className, bodyClassName }: {
   )
 }
 
-export function PageHeader({ title, children }: { title: ReactNode; children?: ReactNode }) {
+export function PageHeader({ title, children, tall }: { title: ReactNode; children?: ReactNode; tall?: boolean }) {
   return (
-    <div className="px-[15px] pt-[12px] pb-[10px]">
+    <div className={tall ? 'px-[15px] pt-[12px] pb-[20px]' : 'px-[15px] pt-[12px] pb-[10px]'}>
       <h1 className="text-[30px] leading-[33px]">{title}</h1>
       {children}
     </div>
@@ -119,8 +120,8 @@ export function PageHeader({ title, children }: { title: ReactNode; children?: R
 }
 
 /** Click-to-open dropdown; closes on outside click or Escape. */
-export function Dropdown({ trigger, children, align = 'left', className }: {
-  trigger: (open: boolean) => ReactNode; children: ReactNode; align?: 'left' | 'right'; className?: string
+export function Dropdown({ trigger, children, align = 'left', className, menuClassName }: {
+  trigger: (open: boolean) => ReactNode; children: ReactNode; align?: 'left' | 'right'; className?: string; menuClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -138,7 +139,7 @@ export function Dropdown({ trigger, children, align = 'left', className }: {
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className={cx('absolute top-full z-50 mt-[2px] min-w-[160px] rounded-[4px] border border-[rgba(0,0,0,0.15)] bg-white py-[5px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]', align === 'right' ? 'right-0' : 'left-0')}
+          className={cx('absolute top-full z-50 mt-[2px] min-w-[160px] rounded-[4px] border border-[rgba(0,0,0,0.15)] bg-white py-[5px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]', align === 'right' ? 'right-0' : 'left-0', menuClassName)}
         >
           {children}
         </div>
@@ -147,9 +148,9 @@ export function Dropdown({ trigger, children, align = 'left', className }: {
   )
 }
 
-export function MenuItem({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
+export function MenuItem({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
   return (
-    <button onClick={onClick} className="block w-full cursor-pointer px-[20px] py-[6px] text-left text-[14px] leading-[20px] text-[#262626] hover:bg-[#f5f5f5]">
+    <button onClick={onClick} className={cx('block w-full cursor-pointer px-[20px] py-[6px] text-left text-[14px] leading-[20px] text-[#262626] hover:bg-[#f5f5f5]', className)}>
       {children}
     </button>
   )

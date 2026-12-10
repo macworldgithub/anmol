@@ -2,75 +2,172 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-  faLock, faLocationDot, faBuilding, faPaperclip, faFilePdf, faCheck, faBoxArchive, faShare, faXmark, faEllipsis,
-  faGear, faCaretDown, faEye, faPen, faUser, faShareFromSquare, faStar, faPhone, faEnvelope as faEnvelopeSolid, faPlus,
+  faLock, faLocationDot, faBuilding, faPaperclip, faCheck, faBoxArchive, faShare, faXmark, faEllipsis,
+  faGear, faCaretDown, faEye, faPen, faUser, faStar, faPhone, faEnvelope as faEnvelopeSolid, faPlus, faCircleQuestion,
 } from '@fortawesome/free-solid-svg-icons'
-import { faClock, faCalendar, faEnvelope } from '@fortawesome/free-regular-svg-icons'
-import { Avatar, Button, Dropdown, MenuItem, Segmented, StatusBadge, StatusLetter, STATUS_COLOR } from '../components/ui'
+import { faClock, faCalendar, faEnvelope, faLightbulb, faFilePdf as faFilePdfRegular } from '@fortawesome/free-regular-svg-icons'
+import { Avatar, Button, Dropdown, MenuItem, StatusBadge, StatusLetter, STATUS_COLOR } from '../components/ui'
 import {
-  AttachedFiles, Chip, EditActions, EventsTable, Fields, InfoAlert, PillTabs, SectionHead, TwoCol, cx, eventsForContact, thCls,
+  AttachedFiles, Chip, EditActions, EventsTable, NameHover, Pager, usePaged, Fields, InfoAlert, PillTabs, SectionHead, TwoCol, cx, eventsForContact, thCls,
 } from '../components/kit'
 import { DiscussionGrid } from './Discussions'
 import {
-  ACCOUNTS, ACTIVITY, BOOKINGS, CONTACTS, DISCUSSIONS, DOCS, EVENTS, EVENT_STYLE_LABEL, LEADS, LOCATION, NOTES,
-  accountById, contactById, initials, longDate, money, shortDate,
+  ACCOUNTS, BOOKINGS, CONTACTS, EVENTS, EVENT_STYLE_LABEL, LEADS, LOCATION,
+  accountById, contactById, type EventRow, initials, longDate, money, shortDate,
 } from '../data/seed'
 import { BRAND } from '../brand'
+import { ApiError, del, post, put } from '../api/client'
+import { InlineEdit, type EditField } from './settings/common'
+import { isFoodStyle } from '../api/settings'
+import { ServicewarePanel, type WareReport } from './EventServiceware'
+import { customField, fmt12, me, parseDate, parseMoney, refresh } from '../api/store'
+import {
+  fmtSlash, fmtStamp, toDiscussionRow, useApi,
+  type ApiActivity, type ApiDiscussion, type ApiDocument, type ApiNote, type ApiPayment, type ApiPayments, type ApiTaskRow, type Subject,
+} from '../api/related'
 
-/* ---------- shared tab bodies ---------- */
-function NotesTab({ notes = NOTES }: { notes?: typeof NOTES }) {
+/* ---------- shared tab bodies (loaded from the API for the record `on`) ---------- */
+type On = { kind: Subject; id: number }
+const areaCls = 'w-full rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] py-[6px] text-[14px] text-body outline-none focus:border-primary'
+
+/** Small inline editor that opens under a tab's Add button. */
+function InlineAdd({ label, onSave, onClose, fields }: {
+  label: string; onClose: () => void; onSave: (v: Record<string, string>) => Promise<unknown>
+  fields: { name: string; label: string; type?: 'text' | 'textarea' | 'date' | 'select'; options?: string[] }[]
+}) {
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const v = Object.fromEntries(Array.from(new FormData(e.currentTarget).entries()).map(([k, x]) => [k, String(x)]))
+    setBusy(true); setErr('')
+    try { await onSave(v); onClose() } catch (x) {
+      setErr(x instanceof ApiError && Object.keys(x.fields).length ? Object.entries(x.fields).map(([k, m]) => `${k.replace(/_/g, ' ')} ${m}`).join('; ') : x instanceof Error ? x.message : String(x))
+    } finally { setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="mb-[15px] border border-line bg-[#f9f9f9] p-[10px]" aria-label={label}>
+      {err && <p role="alert" className="mb-[8px] text-[13px] text-[#a94442]">{err}</p>}
+      {fields.map(f => (
+        <label key={f.name} className="mb-[8px] block text-[13px] font-bold text-heading">{f.label}
+          {f.type === 'textarea' ? <textarea name={f.name} rows={3} className={cx(areaCls, 'mt-[3px] block font-normal')} autoFocus />
+            : f.type === 'select' ? <select name={f.name} className={cx(areaCls, 'mt-[3px] block h-[34px] font-normal')}>{f.options!.map(o => <option key={o}>{o}</option>)}</select>
+            : <input name={f.name} type={f.type ?? 'text'} className={cx(areaCls, 'mt-[3px] block h-[34px] font-normal')} />}
+        </label>
+      ))}
+      <div className="flex gap-[5px]"><Button size="sm" type="submit" disabled={busy}>Save</Button><Button size="sm" variant="white" className="border-line" type="button" onClick={onClose}>Cancel</Button></div>
+    </form>
+  )
+}
+
+/** Loads every list a record's tabs show, so the tab counts are right before a tab is opened. */
+function useRelated(on: On | null) {
+  const base = on ? `/${on.kind}/${on.id}` : null
+  const money = on && (on.kind === 'events' || on.kind === 'bookings')
+  const [notes, reloadNotes] = useApi<ApiNote[]>(base && `${base}/notes`)
+  const [tasks, reloadTasks] = useApi<ApiTaskRow[]>(base && `${base}/tasks`)
+  const [log, reloadLog] = useApi<ApiActivity[]>(base && `${base}/activities`)
+  const [discussions, reloadDisc] = useApi<ApiDiscussion[]>(base && `${base}/discussions`)
+  const [payments, reloadPay] = useApi<ApiPayments>(money ? `${base}/payments?include_deleted=true` : null)
+  const [docs, reloadDocs] = useApi<ApiDocument[]>(on?.kind === 'events' ? `${base}/documents` : null)
+  return {
+    on, notes, tasks, log, discussions, payments, docs,
+    reload: { notes: () => { reloadNotes(); reloadLog() }, tasks: reloadTasks, discussions: () => { reloadDisc(); reloadLog() }, payments: () => { reloadPay(); reloadLog() }, docs: () => { reloadDocs(); reloadLog() } },
+  }
+}
+type Related = ReturnType<typeof useRelated>
+
+function NotesTab({ rel }: { rel: Related }) {
+  const [adding, setAdding] = useState(false)
+  const notes = rel.notes ?? []
   return (
     <div className="p-[15px]">
-      <div className="mb-[15px] flex justify-end"><Button size="sm"><FontAwesomeIcon icon={faPlus} />Add a Note</Button></div>
-      {notes.length === 0 && <p className="text-[14px]">No Notes</p>}
-      {notes.map((n, i) => (
-        <div key={i} className="flex gap-[10px] border-b border-line py-[12px]">
-          <Avatar initials={initials(n.author)} />
-          <div><div className="text-[14px] font-semibold text-heading">{n.author} <small className="ml-[6px] font-normal text-muted">{n.date}</small></div><p className="mt-[4px] text-[14px]">{n.text}</p></div>
+      <div className="mb-[15px] flex justify-end"><Button size="sm" onClick={() => setAdding(true)}><FontAwesomeIcon icon={faPlus} />Add a Note</Button></div>
+      {adding && <InlineAdd label="New note" fields={[{ name: 'body', label: 'Note', type: 'textarea' }]} onClose={() => setAdding(false)}
+        onSave={v => post(`/${rel.on!.kind}/${rel.on!.id}/notes`, { body: v.body }).then(rel.reload.notes)} />}
+      {rel.notes && notes.length === 0 && <p className="text-[14px]">No Notes</p>}
+      {notes.map(n => (
+        <div key={n.id} className="group flex gap-[10px] border-b border-line py-[12px]">
+          <Avatar initials={initials(n.author?.name ?? '')} />
+          <div className="flex-1"><div className="text-[14px] font-semibold text-heading">{n.author?.name} <small className="ml-[6px] font-normal text-muted">{fmtStamp(n.created_at)}</small></div><p className="mt-[4px] text-[14px] whitespace-pre-line">{n.body}</p></div>
+          <button aria-label="Delete note" className="invisible cursor-pointer self-start text-[12px] text-muted group-hover:visible" onClick={() => { if (confirm('Delete this note?')) void del(`/notes/${n.id}`).then(rel.reload.notes) }}><FontAwesomeIcon icon={faXmark} /></button>
         </div>
       ))}
     </div>
   )
 }
 
-function LogTab() {
+function LogTab({ rel }: { rel: Related }) {
+  const [all, setAll] = useState(false)
+  const log = rel.log ?? []
   return (
     <div className="p-[15px]">
-      {ACTIVITY.map((a, i) => (
-        <div key={i} className="border-b border-line py-[10px] text-[14px]"><strong className="text-heading">{a.who}</strong> {a.what}<small className="block text-muted">{a.when}</small></div>
+      {rel.log && log.length === 0 && <p className="text-[14px]">No activity yet</p>}
+      {(all ? log : log.slice(0, 20)).map(a => (
+        <div key={a.id} className="border-b border-line py-[10px] text-[14px]"><strong className="text-heading">{a.actor_name}</strong> {a.summary}<small className="block text-muted">{fmtStamp(a.created_at)}</small></div>
       ))}
-      <div className="mt-[15px]"><Button variant="white" size="sm" className="border-line">See All Activities</Button></div>
+      <div className="mt-[15px]"><Button variant="white" size="sm" className="border-line" onClick={() => setAll(true)}>See All Activities</Button></div>
     </div>
   )
 }
 
-function TasksTab() {
+function TasksTab({ rel }: { rel: Related }) {
+  const [adding, setAdding] = useState(false)
+  const tasks = rel.tasks ?? []
+  const save = (v: Record<string, string>) => post('/tasks', {
+    body: v.body, due_date: parseDate(v.due_date), priority: v.priority, assigned_to: me?.id ?? null,
+    subject_type: rel.on!.kind.replace(/s$/, ''), subject_id: rel.on!.id,
+  }).then(() => { rel.reload.tasks(); void refresh() })
   return (
     <div className="p-[15px]">
-      <div className="mb-[10px] flex justify-end"><Button size="sm"><FontAwesomeIcon icon={faCheck} />Add Task</Button></div>
-      <p className="text-[14px]">No Tasks</p>
+      <div className="mb-[10px] flex justify-end"><Button size="sm" onClick={() => setAdding(true)}><FontAwesomeIcon icon={faCheck} />Add Task</Button></div>
+      {adding && <InlineAdd label="New task" onClose={() => setAdding(false)} onSave={save} fields={[
+        { name: 'body', label: 'Task', type: 'textarea' }, { name: 'due_date', label: 'Due Date', type: 'date' }, { name: 'priority', label: 'Priority', type: 'select', options: ['Medium', 'High', 'Low'] },
+      ]} />}
+      {tasks.length === 0 ? <p className="text-[14px]">No Tasks</p> : tasks.map(t => (
+        <div key={t.id} className="flex items-center gap-[10px] border-b border-line py-[8px] text-[14px]">
+          <input type="checkbox" aria-label="Complete" checked={!!t.completed_at} onChange={() => void post(`/tasks/${t.id}/${t.completed_at ? 'reopen' : 'complete'}`).then(rel.reload.tasks)} />
+          <span className={cx('flex-1', t.completed_at && 'text-muted line-through')}>{t.body}</span>
+          <span className={cx('text-[12px]', t.overdue ? 'text-[#ed5565]' : 'text-muted')}>{fmtSlash(t.due_date)}</span>
+          <span className="w-[140px] text-[12px]">{t.assignee?.name}</span>
+        </div>
+      ))}
     </div>
   )
 }
 
 function ContactCard({ id }: { id: number }) {
-  const c = contactById(id)!
+  const c = contactById(id)
+  if (!c) return null
   return (
     <div className="flex gap-[4px]">
       <Avatar initials={initials(`${c.first} ${c.last}`)} />
       <div className="text-[14px] leading-[20px]">
-        <Link to={`/contacts/${c.id}`} className="block text-body">{c.first} {c.last}</Link>
-        <div>{c.phone}</div>
-        <div>{c.email}</div>
+        <NameHover kind="contact" id={c.id} className="block">{c.first} {c.last}</NameHover>
+        <a href="#" className="block">{c.phone}</a>
+        <a href="#" className="block">{c.email}</a>
       </div>
     </div>
   )
 }
 
-function PaymentsTab({ total, paid, date }: { total: number; paid: number; date: string }) {
+function PaymentsTab({ rel }: { rel: Related }) {
   const [sub, setSub] = useState('payments')
+  const [adding, setAdding] = useState(false)
+  const [showDeleted, setShowDeleted] = useState(false)
+  const p = rel.payments
+  const total = p ? p.grand_total / 100 : 0
+  const list = (p?.payments ?? []).filter(x => showDeleted || !x.deleted_at)
+  const gear = (pay?: ApiPayment) => (
+    <Dropdown align="right" trigger={() => <Button variant="white" size="sm" className="h-[30px] w-[45px] justify-center border-line px-0"><FontAwesomeIcon icon={faGear} className="text-[12px]" /><FontAwesomeIcon icon={faCaretDown} className="text-[10px]" /></Button>}>
+      {pay && !pay.deleted_at ? <MenuItem onClick={() => { if (confirm('Delete this payment?')) void del(`/payments/${pay.id}`).then(rel.reload.payments) }}>Delete</MenuItem> : <MenuItem onClick={() => setAdding(true)}>Add a Payment</MenuItem>}
+    </Dropdown>
+  )
+  const save = (v: Record<string, string>) => post(`/${rel.on!.kind}/${rel.on!.id}/payments`, {
+    amount: parseMoney(v.amount), payment_method: v.payment_method, paid_on: parseDate(v.paid_on), description: v.description || 'Payment', reference: '',
+  }).then(rel.reload.payments)
   return (
-    <div className="p-[10px]">
+    <div className="p-[10px] pt-[15px]">
       <div className="flex border-b border-line">
         {[['payments', 'Payments'], ['cards', 'Credit Cards', 0], ['banks', 'Bank Accounts', 0]].map(([k, l, n]) => (
           <button key={k} onClick={() => setSub(k as string)} className={cx('mb-[-1px] flex cursor-pointer items-center gap-[4px] rounded-t-[4px] border px-[25px] py-[10px] text-[14px] font-semibold', sub === k ? 'border-line border-b-[#f6f6f6] bg-[#f6f6f6] text-heading' : 'border-transparent')}>
@@ -80,61 +177,71 @@ function PaymentsTab({ total, paid, date }: { total: number; paid: number; date:
       </div>
       {sub === 'payments' ? (
         <div className="mt-[10px] border border-line">
-          <div className="flex items-center justify-between bg-[#f6f6f6] px-[10px] py-[10px]">
-            <h3 className="text-[16px]"><FontAwesomeIcon icon={faFilePdf} className="mr-[6px]" />{BRAND.name} Template: 42436568 — <strong>{money(total)}</strong> <FontAwesomeIcon icon={faEye} className="text-[14px]" /></h3>
-            <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button>
+          <div className="flex h-[51px] items-center justify-between bg-[#f6f6f6] px-[10px]">
+            <h3 className="text-[17px]"><FontAwesomeIcon icon={faFilePdfRegular} className="mr-[6px]" />{BRAND.name} Template: 42436568 — <strong>{money(total)}</strong> <FontAwesomeIcon icon={faEye} className="text-[14px]" /></h3>
+            {gear()}
           </div>
-          <table className="w-full text-[14px]">
-            <thead><tr className="text-[12px] font-bold text-body uppercase">{['', 'Amount', 'Due', 'Paid', 'Status', 'Method', 'ID', ''].map((h, i) => <th key={i} className={cx('border-y border-line px-[10px] py-[8px]', i === 1 ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
+          <table className="w-full table-fixed text-[14px]">
+            <colgroup><col style={{ width: 327 }} /><col style={{ width: 100 }} /><col style={{ width: 75 }} /><col style={{ width: 142 }} /><col style={{ width: 125 }} /><col style={{ width: 137 }} /><col style={{ width: 182 }} /><col /></colgroup>
+            <thead><tr className="h-[32px] text-[12px] font-bold text-[#777] uppercase">{['', 'Amount', 'Due', 'Paid', 'Status', 'Method', 'ID', ''].map((h, i) => <th key={i} className={cx('border-y border-line px-[10px]', i === 1 ? 'pr-[16px] text-right' : i === 3 ? 'text-center' : 'text-left')}>{h}</th>)}</tr></thead>
             <tbody>
-              <tr className="bg-[#ebf5e6] font-bold text-black"><td className="px-[10px] py-[8px]">Grand Total</td><td className="px-[10px] text-right">{money(total)}</td><td colSpan={6} /></tr>
-              {paid > 0 && (
-                <tr className="border-b border-black bg-[#ebf5e6]">
-                  <td className="px-[10px] py-[8px]">Deposit amount</td><td className="px-[10px] text-right">-{money(paid)}</td><td /><td className="px-[10px]">{date}</td>
-                  <td className="px-[10px]"><span className="rounded-[2px] bg-[#8a9a5b] px-[6px] py-[2px] text-[10px] font-bold text-white">Paid</span></td>
-                  <td className="px-[10px]">Cash</td><td className="px-[10px]">39685066 <FontAwesomeIcon icon={faEye} /></td>
-                  <td className="px-[10px] py-[4px]"><Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button></td>
+              <tr className="h-[35px] border-b border-[#dcebd5] bg-[#ebf5e6] font-bold text-black"><td className="px-[10px]">Grand Total</td><td className="px-[10px] text-right">{money(total)}</td><td colSpan={6} /></tr>
+              {list.map(x => (
+                <tr key={x.id} className={cx('h-[39px] border-b border-black bg-[#ebf5e6]', x.deleted_at && 'text-muted line-through')}>
+                  <td className="px-[10px]">{x.description === 'Deposit' ? 'Deposit amount' : x.description}</td><td className="px-[10px] text-right">-{money(x.amount / 100)}</td><td /><td className="px-[10px] text-center">{fmtSlash(x.paid_on)}</td>
+                  <td className="px-[10px]"><span className="rounded-[2px] bg-[#8a9a5b] px-[6px] py-[2px] text-[10px] font-bold text-white">{x.deleted_at ? 'Deleted' : x.status}</span></td>
+                  <td className="px-[10px]">{x.payment_method}</td><td className="px-[10px]">{39685065 + x.id} <FontAwesomeIcon icon={faEye} /></td>
+                  <td className="px-[10px]">{gear(x)}</td>
                 </tr>
-              )}
-              <tr><td className="px-[10px] py-[8px] italic">Total Outstanding</td><td className="px-[10px] text-right font-bold text-black">{money(total - paid)}</td><td colSpan={6} /></tr>
+              ))}
+              <tr className="h-[29px]"><td className="px-[10px] text-black italic">Total Outstanding</td><td className="px-[10px] text-right font-bold text-black">{money(p ? p.total_outstanding / 100 : 0)}</td><td colSpan={6} /></tr>
             </tbody>
           </table>
-          <div className="p-[10px]"><Button size="sm">Add a Payment</Button></div>
+          <div className="p-[10px]">
+            {adding && <InlineAdd label="New payment" onClose={() => setAdding(false)} onSave={save} fields={[
+              { name: 'amount', label: 'Amount' }, { name: 'payment_method', label: 'Method', type: 'select', options: ['Cash', 'Check', 'Credit Card', 'Bank Transfer', 'Other'] },
+              { name: 'paid_on', label: 'Paid On', type: 'date' }, { name: 'description', label: 'Description' },
+            ]} />}
+            <Button size="sm" className="h-[31px] px-[10px]" onClick={() => setAdding(true)}>Add a Payment</Button>
+          </div>
         </div>
       ) : <p className="p-[15px] text-[14px]">No saved {sub === 'cards' ? 'credit cards' : 'bank accounts'}.</p>}
-      <div className="mt-[30px] text-right text-[12px]"><a href="#">Show deleted payments</a><div className="mt-[4px] text-[11px]"><FontAwesomeIcon icon={faEye} /> Indicates viewable by customers</div></div>
+      <div className="mt-[30px] text-right text-[12px]"><a href="#" onClick={e => { e.preventDefault(); setShowDeleted(s => !s) }}>{showDeleted ? 'Hide deleted payments' : 'Show deleted payments'}</a><div className="mt-[4px] text-[11px]"><FontAwesomeIcon icon={faEye} /> Indicates viewable by customers</div></div>
     </div>
   )
 }
 
-function DocsTab({ total }: { total: number }) {
+function DocsTab({ rel, total, due }: { rel: Related; total: number; due: number }) {
+  const docs = rel.docs ?? []
+  const add = (name: string) => void post(`/events/${rel.on!.id}/documents`, { name }).then(rel.reload.docs)
   return (
     <div className="p-[10px]">
       <div className="mb-[20px] flex justify-end gap-[5px]">
-        <Button size="sm"><FontAwesomeIcon icon={faPaperclip} />Print</Button>
+        <Button size="sm" onClick={() => window.print()}><FontAwesomeIcon icon={faPaperclip} />Print</Button>
         <Dropdown align="right" trigger={() => <Button size="sm">Add a document to this event<FontAwesomeIcon icon={faCaretDown} /></Button>}>
-          {['Agreement', 'Event Order', 'Invoice', 'Kitchen Sheet', 'Proposal'].map(d => <MenuItem key={d}>{d}</MenuItem>)}
+          {['Agreement', 'Event Order', 'Invoice', 'Kitchen Sheet', 'Proposal'].map(d => <MenuItem key={d} onClick={() => add(d)}>{d}</MenuItem>)}
         </Dropdown>
       </div>
       <div className="border border-line">
         <div className="flex items-start justify-between px-[10px] py-[10px]">
-          <div><h3 className="text-[18px] text-primary">{BRAND.name} Template: 42436568</h3><small className="text-[11px] text-heading">Grand Total: {money(total)}&nbsp;&nbsp;&nbsp; Amount Due: $0.00</small></div>
+          <div><h3 className="text-[18px] text-primary">{BRAND.name} Template: 42436568</h3><small className="text-[11px] text-heading">Grand Total: {money(total)}&nbsp;&nbsp;&nbsp; Amount Due: {money(due)}</small></div>
           <Button size="sm"><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button>
         </div>
-        {DOCS.map(d => (
-          <div key={d.name} className="flex items-center justify-between border-t border-line bg-[#f9f9f9] px-[10px] py-[10px]">
-            <div className="flex items-center gap-[6px]">
-              <FontAwesomeIcon icon={faFilePdf} className="text-heading" />
+        {docs.map(d => (
+          <div key={d.id} className="flex items-center justify-between border-t border-line bg-[#f9f9f9] px-[10px] py-[10px]">
+            <div className="flex items-center gap-[4px]">
+              <FontAwesomeIcon icon={faFilePdfRegular} className="text-primary" />
               <span className="text-[17px] text-heading">{d.name}</span>
               <a href="#" className="text-[14px]"><FontAwesomeIcon icon={faPaperclip} /> PDF</a>
-              {d.signed && <Chip><FontAwesomeIcon icon={faCheck} />Signed</Chip>}
-              {d.versions && <Chip tone="teal"><FontAwesomeIcon icon={faBoxArchive} />{d.versions} Version</Chip>}
+              {d.signed && <Chip tone="teal"><FontAwesomeIcon icon={faCheck} />Signed</Chip>}
+              {d.versions > 0 && <Chip tone="teal"><FontAwesomeIcon icon={faBoxArchive} />{d.versions} Version</Chip>}
             </div>
             <div className="flex gap-[5px]">
-              {d.share === 'share' && <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faShare} />Share</Button>}
-              {d.share === 'unshare' && <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faXmark} />Unshare</Button>}
+              {DOC_SHAREABLE.has(d.name) && <Button variant="white" size="sm" className="border-line" onClick={() => void post(`/documents/${d.id}/share`).then(rel.reload.docs)}>{d.shared ? <><FontAwesomeIcon icon={faXmark} />Unshare</> : <><FontAwesomeIcon icon={faShare} />Share</>}</Button>}
               <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEnvelope} />Link</Button>
-              <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEllipsis} /></Button>
+              <Dropdown align="right" trigger={() => <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEllipsis} /></Button>}>
+                <MenuItem onClick={() => { if (confirm(`Delete ${d.name}?`)) void del(`/documents/${d.id}`).then(rel.reload.docs) }}>Delete</MenuItem>
+              </Dropdown>
             </div>
           </div>
         ))}
@@ -142,23 +249,116 @@ function DocsTab({ total }: { total: number }) {
     </div>
   )
 }
-
-function DiscussionTab({ newLabel }: { newLabel: string }) {
-  const [seg, setSeg] = useState('guest')
+type MenuSel = { id: number; item_id: number; name: string; quantity: number; unit_price: number; notes: string; style: string; guest_count: number | null }
+/** Menu items picked for an event (Settings > Menus > Items), with quantity and price. An item's service style
+ *  (a food picklist such as "Appetizer - Butler Style - (X - Servers)") brings in its serviceware, counted below. */
+function MenuTab({ eventId }: { eventId: number }) {
+  const [rows, reload] = useApi<MenuSel[]>(`/events/${eventId}/menu_selections`)
+  const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
+  const [items] = useApi<{ id: number; name: string }[]>('/settings/records/menu_item')
+  const [picklists] = useApi<{ name: string }[]>('/settings/records/picklist_category')
+  const [open, setOpen] = useState<number | 'new' | null>(null)
+  const [err, setErr] = useState('')
+  const list = rows ?? []
+  const total = list.reduce((t, r) => t + r.quantity * r.unit_price, 0)
+  const changed = () => { reload(); reloadWare() }
+  const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
+  const fields = (r?: MenuSel): EditField[] => [
+    ...(r ? [] : [{ name: 'item', label: 'Item', type: 'select' as const, options: (items ?? []).map(i => i.name) }]),
+    { name: 'style', label: 'Service style', type: 'select', value: r?.style ?? '',
+      options: [['', 'None (no serviceware)'], ...styles, ...(r?.style && !styles.includes(r.style) ? [r.style] : [])] },
+    { name: 'guest_count', label: 'Guests for this item (blank: all)', type: 'number', value: r?.guest_count ? String(r.guest_count) : '' },
+    { name: 'quantity', label: 'Quantity', type: 'number', value: String(r?.quantity ?? '') },
+    { name: 'unit_price', label: 'Price each', value: r ? (r.unit_price / 100).toFixed(2) : '' },
+    { name: 'notes', label: 'Notes', value: r?.notes ?? '' },
+  ]
+  const body = (v: Record<string, string>) => ({
+    quantity: Number(v.quantity) || 1, unit_price: parseMoney(v.unit_price), notes: v.notes,
+    style: v.style, guest_count: v.guest_count.trim() ? Number(v.guest_count) : null,
+  })
+  const add = (v: Record<string, string>) => post(`/events/${eventId}/menu_selections`, {
+    item_id: Number(items?.find(i => i.name === v.item)?.id) || null, ...body(v),
+  }).then(changed)
+  const edit = (r: MenuSel) => (v: Record<string, string>) => put(`/menu_selections/${r.id}`, body(v)).then(changed)
+  const remove = (r: MenuSel) => { setErr(''); void del(`/menu_selections/${r.id}`).then(changed).catch(x => setErr(x instanceof Error ? x.message : String(x))) }
   return (
-    <div className="p-[10px]">
-      <div className="mb-[10px] flex items-center justify-between">
-        <Segmented value={seg} onChange={setSeg} options={[{ value: 'guest', label: 'Guest' }, { value: 'staff', label: 'Staff' }, { value: 'pending', label: 'Pending' }, { value: 'drafts', label: 'Drafts' }]} />
-        <Button size="sm"><FontAwesomeIcon icon={faPlus} />{newLabel}</Button>
-      </div>
-      <DiscussionGrid rows={seg === 'guest' ? DISCUSSIONS : []} />
+    <div className="p-[15px]">
+      <div className="mb-[10px] flex justify-end"><Button size="sm" onClick={() => setOpen('new')}><FontAwesomeIcon icon={faPlus} />Add Menu Item</Button></div>
+      {open === 'new' && <InlineEdit label="New menu item" onClose={() => setOpen(null)} onSave={add} fields={fields()} />}
+      {err && <p role="alert" className="mb-[8px] text-[13px] text-[#a94442]">{err}</p>}
+      {rows && list.length === 0 ? <p className="text-[14px]">No menu selections have been made for this event.</p> : list.length > 0 && (
+        <table className="w-full text-[14px]">
+          <thead><tr className="text-left">{['Item', 'Qty', 'Price', 'Total', 'Notes', ''].map(h => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
+          <tbody>
+            {list.map(r => [
+              <tr key={r.id} className="border-b border-line">
+                <td className="p-2">{r.name}
+                  {(r.style || r.guest_count) && <div className="text-[12px] text-muted">{[r.style, r.guest_count ? `for ${r.guest_count} guests` : ''].filter(Boolean).join(' · ')}</div>}
+                </td>
+                <td className="p-2">{r.quantity}</td><td className="p-2">{money(r.unit_price / 100)}</td>
+                <td className="p-2">{money(r.quantity * r.unit_price / 100)}</td><td className="p-2">{r.notes}</td>
+                <td className="p-2 text-right whitespace-nowrap">
+                  <button aria-label={`Edit ${r.name}`} className="mr-[10px] cursor-pointer text-muted" onClick={() => setOpen(o => (o === r.id ? null : r.id))}><FontAwesomeIcon icon={faPen} /></button>
+                  <button aria-label={`Remove ${r.name}`} className="cursor-pointer text-muted" onClick={() => remove(r)}><FontAwesomeIcon icon={faXmark} /></button>
+                </td>
+              </tr>,
+              open === r.id && (
+                <tr key={`${r.id}-edit`}><td colSpan={6}><InlineEdit label={`Edit ${r.name}`} onClose={() => setOpen(null)} onSave={edit(r)} fields={fields(r)} /></td></tr>
+              ),
+            ])}
+            <tr className="font-bold"><td className="p-2" colSpan={3}>Menu Total</td><td className="p-2">{money(total / 100)}</td><td colSpan={2} /></tr>
+          </tbody>
+        </table>
+      )}
+      <ServicewarePanel report={ware} />
     </div>
   )
+}
+
+/** Customer-facing documents get a Share button; internal sheets do not (as on the reference event). */
+const DOC_SHAREABLE = new Set(['Agreement', 'Event Order', 'Invoice', 'Proposal'])
+
+function DiscussionTab({ rel, newLabel }: { rel: Related; newLabel: string }) {
+  const [seg, setSeg] = useState('guest')
+  const [adding, setAdding] = useState(false)
+  const opts = [['guest', 'Guest'], ['staff', 'Staff'], ['pending', 'Pending'], ['drafts', 'Drafts']]
+  const all = rel.discussions ?? []
+  const rows = all.filter(d => seg === 'pending' ? d.state === 'pending' : seg === 'drafts' ? d.state === 'draft' : d.state === 'sent' && d.audience === seg).map(d => toDiscussionRow(d))
+  const save = (v: Record<string, string>) => post('/discussions', {
+    subject: v.subject, body: v.body, audience: seg === 'staff' ? 'staff' : 'guest', subject_type: rel.on!.kind.replace(/s$/, ''), subject_id: rel.on!.id,
+  }).then(rel.reload.discussions)
+  return (
+    <div className="p-[10px] pr-[5px]">
+      <div className="mb-[10px] flex items-center justify-between">
+        <div className="flex items-center gap-[14px]">
+          <div className="inline-flex">
+            {opts.map(([k, l], i) => (
+              <button key={k} onClick={() => setSeg(k)} className={cx('h-[30px] cursor-pointer border border-line-input px-[7px] text-[14px] leading-[20px]', i > 0 && '-ml-px', i === 0 && 'rounded-l-[3px]', i === opts.length - 1 && 'rounded-r-[3px]', seg === k ? 'border-primary bg-primary text-white' : 'bg-white text-body')}>{l}</button>
+            ))}
+          </div>
+          <button aria-label="AI assistant" className="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-full border-[3px] border-[#16154b] bg-white text-[16px] text-primary"><FontAwesomeIcon icon={faLightbulb} /></button>
+        </div>
+        <Button className="h-[28px] px-[10px] py-0 text-[14px]" onClick={() => setAdding(true)}><FontAwesomeIcon icon={faPlus} />{seg === 'staff' ? 'New Staff Message' : newLabel}</Button>
+      </div>
+      {adding && <InlineAdd label="New message" onClose={() => setAdding(false)} onSave={save} fields={[{ name: 'subject', label: 'Subject' }, { name: 'body', label: 'Message', type: 'textarea' }]} />}
+      <DiscussionGrid compact rows={rows} onChanged={rel.reload.discussions} />
+    </div>
+  )
+}
+
+/** Stored custom field value of an event as the detail page shows it ('6:00 PM', '1/5/2027', 'Buffet, Platted'). */
+function cfv(e: EventRow, label: string): string {
+  const v = e.cf?.[label], c = customField('event', label)
+  if (Array.isArray(v)) return v.join(', ')
+  if (typeof v !== 'string' || !v) return ''
+  return c?.field_type === 'time' ? fmt12(v).toUpperCase() : c?.field_type === 'date' ? fmtSlash(v) : v
 }
 
 const DetailGrid = ({ main, side }: { main: ReactNode; side: ReactNode }) => (
   <div className="grid grid-cols-[1fr_392px] gap-[30px] px-[15px] pb-[40px]"><div className="min-w-0">{main}</div><div>{side}</div></div>
 )
+
+const Help = () => <FontAwesomeIcon icon={faCircleQuestion} className="ml-[1px] text-[14px] text-[#444]" />
 
 function NotFound({ what }: { what: string }) {
   return <div className="p-[30px] text-[14px]">{what} not found. <Link to="/">Back to Dashboard</Link></div>
@@ -169,18 +369,19 @@ export function EventDetail() {
   const { id } = useParams()
   const e = EVENTS.find(x => String(x.id) === id)
   const [tab, setTab] = useState('details')
+  const rel = useRelated(e ? { kind: 'events', id: e.id } : null)
   if (!e) return <NotFound what="Event" />
   const c = contactById(e.contactId)!
   const acc = accountById(c.accountId)
   const booking = BOOKINGS.find(b => b.id === e.bookingId)
   const locked = e.status === 'closed'
-  const paid = locked ? e.grandTotal : 0
+  const paid = rel.payments ? rel.payments.paid / 100 : 0
 
   return (
     <div>
       <div className="border-b border-line px-[15px] pt-[12px] pb-[2px]">
         <h1 className="flex items-center gap-[8px] text-[30px] leading-[33px]"><StatusBadge status={e.status} className="px-[8px] py-[7px]" />{e.name}</h1>
-        <p className="mt-[6px] text-[16px] text-heading">
+        <p className="mt-[6px] text-[15px] text-[#58595b] [&_svg]:text-[13px] [&_svg]:text-[#777]">
           <FontAwesomeIcon icon={faClock} className="mr-[4px]" />{longDate(e.date)} • {e.start}{e.end && ` – ${e.end}`}
           <FontAwesomeIcon icon={faLocationDot} className="mr-[4px] ml-[18px]" />{LOCATION} • {EVENT_STYLE_LABEL[e.style]}
         </p>
@@ -190,43 +391,74 @@ export function EventDetail() {
         main={<>
           <section className="mt-[10px] bg-white p-[10px]">
             <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} actions={['Share', 'Show on public calendar', 'Guest Portal', 'Guest Portal Links', 'Add Task', 'Copy', '-', 'Booking Actions', 'Add new Event to this Booking', 'Copy this Event to this Booking', '-', 'Delete']} /></div>
-            <TwoCol className="-mt-[10px] pt-0 pl-[60px]" left={<Fields labelWidth={110} rows={[
+            <TwoCol className="grid-cols-[471px_1fr] pt-[12px] pb-[22px] pl-[50px]" left={<Fields labelWidth={110} rows={[
               ['Event Name', e.name],
-              ['Booking', booking ? <Link to={`/bookings/${booking.id}`} className="text-body">{booking.name}</Link> : '—'],
+              ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
               ['Event Id', String(65266000 + e.id)],
-              ['When', <>{longDate(e.date)}<div><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div></>],
-              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line">show status history</Button></>],
+              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div></>],
+              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]">show status history</Button></>],
             ]} />} right={<Fields labelWidth={160} rows={[['Event Style', EVENT_STYLE_LABEL[e.style]], ['Offsite Address', e.offsite ?? '']]} />} />
           </section>
 
           <div className="mt-[25px]">
             <PillTabs value={tab} onChange={setTab} tabs={[
-              { key: 'details', label: 'Details' }, { key: 'docs', label: 'Docs', count: DOCS.length }, { key: 'discussion', label: 'Discussion', count: DISCUSSIONS.length },
-              { key: 'payments', label: 'Payments', count: paid ? 1 : 0 }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes', count: NOTES.length },
+              { key: 'details', label: 'Details' }, { key: 'docs', label: 'Docs', count: rel.docs?.length ?? 0 }, { key: 'discussion', label: 'Discussion', count: rel.discussions?.length ?? 0 },
+              { key: 'payments', label: 'Payments', count: rel.payments?.payments.filter(p => !p.deleted_at).length ?? 0 }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes', count: rel.notes?.length ?? 0 },
               { key: 'log', label: 'Log' }, { key: 'menu', label: 'Menu Selections' },
             ]} />
             <div className="bg-white">
               {tab === 'details' && <>
                 <SectionHead>Contacts</SectionHead>
-                <TwoCol left={<Fields rows={[['Account', <Link to={`/accounts/${acc?.id}`} className="text-body"><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc?.name}</Link>]]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span><ContactCard id={c.id} /></div>} />
+                <TwoCol left={<Fields rows={[['Account', <NameHover kind="account" id={acc!.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc?.name}</NameHover>]]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span><ContactCard id={c.id} /></div>} />
                 <SectionHead>Additional Details</SectionHead>
                 <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', ''], ['Meal Periods', ''], ['Lead Source', e.leadSource], ['Lead', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{c.first} {c.last}</>]]} />}
                   right={<Fields labelWidth={160} rows={[['Owner', e.owner], ['Created On', e.created], ['Updated At', e.updated]]} />} />
                 <SectionHead>Financials</SectionHead>
-                <TwoCol left={<Fields rows={[['F&B Minimum', ''], ['Rental Fee', '$0.00'], ['Forecast', '']]} />} right={<Fields labelWidth={160} rows={[['Grand Total', money(e.grandTotal)], ['Actual', money(e.actual)], ['Amount Due', money(e.grandTotal - paid)]]} />} />
+                <TwoCol left={<Fields rows={[
+                  ['F&B Minimum', ''], ['Rental Fee', ''], ['Forecast', ''],
+                  ['Deposit', paid ? <>{money(paid)} <span className="ml-[2px] rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold text-white">Paid</span></> : ''],
+                  ['Actual Amount', money(e.actual)],
+                ]} />} right={<Fields labelWidth={160} rows={[
+                  ['Grand Total', money(e.grandTotal)],
+                  ['Amount Due', money(e.grandTotal)],
+                  ['', <span className="text-[#888]">-{money(paid)} Paid <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
+                  ['', <span className="text-[#888]">{money(e.grandTotal - paid)} Remaining <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
+                  ['Price Per Person', ''],
+                ]} />} />
+                <SectionHead>Custom Fields</SectionHead>
+                <TwoCol left={<Fields rows={[['Deposit Due Date', cfv(e, 'Deposit Due Date')]]} />} right={<Fields labelWidth={160} rows={[['Balance Due Date', cfv(e, 'Balance Due Date')]]} />} />
+                <SectionHead>Offsite/Delivery Info</SectionHead>
+                <TwoCol className="pl-[0px]" left={<Fields rows={[
+                  ['Offsite Location Name', cfv(e, 'Offsite Location Name') || e.offsite ? 'Lakeview Pavilion' : ''],
+                  ['Offsite Location Address', cfv(e, 'Offsite Location Address') || (e.offsite?.replace('\n', ', ') ?? '')],
+                  ['Offsite Location Contact', cfv(e, 'Offsite Location Contact') || e.offsite ? `${c.first} ${c.last}` : ''],
+                ]} />} right={<Fields labelWidth={160} rows={[
+                  ['Offsite Location Phone', cfv(e, 'Offsite Location Phone') || e.offsite ? c.phone : ''],
+                  ['Offsite Location Email', cfv(e, 'Offsite Location Email') || e.offsite ? c.email : ''],
+                  ['Offsite Location Directions/Notes', cfv(e, 'Offsite Location Directions/Notes')],
+                ]} />} />
+                <SectionHead>Event Timing</SectionHead>
+                <TwoCol left={<Fields rows={[
+                  ['Exit Time', cfv(e, 'Exit Time') || (e.end?.toUpperCase() ?? '')], ['Arrival Time', cfv(e, 'Arrival Time') || e.start.toUpperCase()], ['Appetizer Time', cfv(e, 'Appetizer Time')], ['Main Course Time', cfv(e, 'Main Course Time')],
+                  ['Dessert Time', cfv(e, 'Dessert Time')], ['Cold Beverage Time', cfv(e, 'Cold Beverage Time')], ['Hot Beverage Time', cfv(e, 'Hot Beverage Time')],
+                ]} />} right={<Fields labelWidth={160} rows={[
+                  ['Shipping Date', cfv(e, 'Shipping Date')], ['Appetizer End', cfv(e, 'Appetizer End')], ['Main Course End', cfv(e, 'Main Course End')], ['Dessert End', cfv(e, 'Dessert End')], ['Post Dinner Time', cfv(e, 'Post Dinner Time')], ['Snack Time', cfv(e, 'Snack Time')],
+                ]} />} />
+                <SectionHead>Style of Service</SectionHead>
+                <TwoCol className="pb-[45px]" left={<Fields rows={[['Appetizer', cfv(e, 'Appetizer')], ['Main Course', cfv(e, 'Main Course')], ['Dessert', cfv(e, 'Dessert')]]} />} right={<Fields labelWidth={160} rows={[['Cold Beverages', cfv(e, 'Cold Beverages')], ['Hot Beverages', cfv(e, 'Hot Beverages')], ['Snacks', cfv(e, 'Snacks')]]} />} />
               </>}
-              {tab === 'docs' && <DocsTab total={e.grandTotal} />}
-              {tab === 'discussion' && <DiscussionTab newLabel="New Guest Message" />}
-              {tab === 'payments' && <PaymentsTab total={e.grandTotal} paid={paid} date="12/3/2026" />}
-              {tab === 'tasks' && <TasksTab />}
-              {tab === 'notes' && <NotesTab />}
-              {tab === 'log' && <LogTab />}
-              {tab === 'menu' && <p className="p-[15px] text-[14px]">No menu selections have been made for this event.</p>}
+              {tab === 'docs' && <DocsTab rel={rel} total={e.grandTotal} due={e.grandTotal - paid} />}
+              {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
+              {tab === 'payments' && <PaymentsTab rel={rel} />}
+              {tab === 'tasks' && <TasksTab rel={rel} />}
+              {tab === 'notes' && <NotesTab rel={rel} />}
+              {tab === 'log' && <LogTab rel={rel} />}
+              {tab === 'menu' && <MenuTab eventId={e.id} />}
             </div>
           </div>
         </>}
         side={<>
-          <AttachedFiles />
+          <AttachedFiles on={{ kind: 'events', id: e.id }} />
           <div className="mt-[45px] border border-line bg-white px-[8px] pt-[8px] pb-[22px]">
             <div className="text-[22px] font-bold text-heading">{BRAND.name.toLowerCase()}<span className="text-avatar">•</span></div>
             <div className="inline-block bg-avatar px-[6px] text-[24px] leading-[30px] font-extrabold tracking-[1px] text-white">TICKETS</div>
@@ -242,6 +474,7 @@ export function BookingDetail() {
   const { id } = useParams()
   const b = BOOKINGS.find(x => String(x.id) === id)
   const [tab, setTab] = useState('details')
+  const rel = useRelated(b ? { kind: 'bookings', id: b.id } : null)
   if (!b) return <NotFound what="Booking" />
   const evs = EVENTS.filter(e => e.bookingId === b.id)
   const acc = accountById(b.accountId)
@@ -261,24 +494,24 @@ export function BookingDetail() {
       <div className="px-[35px] pt-[4px]">
         <PillTabs value={tab} onChange={setTab} tabs={[
           { key: 'details', label: 'Details' }, { key: 'events', label: 'Events', count: evs.length }, { key: 'discussion', label: 'Discussion' },
-          { key: 'payments', label: 'Payments', count: b.deposit ? 1 : 0 }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes' }, { key: 'log', label: 'Log' }, { key: 'files', label: 'Attached Files' },
+          { key: 'payments', label: 'Payments', count: rel.payments ? rel.payments.payments.filter(p => !p.deleted_at).length : (b.deposit ? 1 : 0) }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes' }, { key: 'log', label: 'Log' }, { key: 'files', label: 'Attached Files' },
         ]} />
         <div className="bg-white pb-[20px]">
           {tab === 'details' && <>
             <SectionHead>Contacts</SectionHead>
-            <TwoCol left={<Fields rows={[['Account', <Link to={`/accounts/${acc?.id}`}>{acc?.name}</Link>]]} />} right={<div className="flex gap-[20px]"><span className="w-[160px] text-right text-[14px] font-bold text-heading">Contact</span><div><Avatar initials={initials(`${contactById(b.contactId)?.first} ${contactById(b.contactId)?.last}`)} /><div className="text-[14px] leading-[20px] text-link"><Link to={`/contacts/${b.contactId}`} className="block">{contactById(b.contactId)?.first} {contactById(b.contactId)?.last}</Link><div>{contactById(b.contactId)?.phone}</div><div>{contactById(b.contactId)?.email}</div></div></div></div>} />
+            <TwoCol className="grid-cols-[684px_1fr]" left={<Fields rows={[['Account', <Link to={`/accounts/${acc?.id}`} className="text-primary"><FontAwesomeIcon icon={faBuilding} className="mr-[6px] text-[13px]" />{acc?.name}</Link>]]} />} right={<div className="flex gap-[20px]"><span className="w-[160px] text-right text-[14px] font-bold text-heading">Contact</span><div><Avatar initials={initials(`${contactById(b.contactId)?.first} ${contactById(b.contactId)?.last}`)} /><div className="text-[14px] leading-[20px] text-link"><Link to={`/contacts/${b.contactId}`} className="block">{contactById(b.contactId)?.first} {contactById(b.contactId)?.last}</Link><div>{contactById(b.contactId)?.phone}</div><div>{contactById(b.contactId)?.email}</div></div></div></div>} />
             <SectionHead>Additional Details</SectionHead>
             <div className="px-[15px] py-[20px]"><Fields rows={[['Created On', b.created], ['Updated At', b.updated], ['Status History', <Button variant="white" size="xs" className="border-line">Show Status History</Button>]]} /></div>
             <SectionHead>Financials</SectionHead>
             <TwoCol left={<Fields rows={[['Booking Deposit', ''], ['Total Deposit', money(b.deposit)], ['Total Rental Fee', '$0.00'], ['Total Forecast', '']]} />} right={<Fields labelWidth={160} rows={[['Total F&B Minimum', '$0.00'], ['Total Actual Amount', money(b.actual)], ['Booking Grand Total', money(b.grandTotal)]]} />} />
           </>}
           {tab === 'events' && <div className="p-[10px]">{evs.length ? <EventsTable rows={evs} /> : <p className="text-[14px]">No events</p>}</div>}
-          {tab === 'discussion' && <DiscussionTab newLabel="New Guest Message" />}
-          {tab === 'payments' && <PaymentsTab total={b.grandTotal} paid={b.deposit} date="12/3/2026" />}
-          {tab === 'tasks' && <TasksTab />}
-          {tab === 'notes' && <NotesTab notes={[]} />}
-          {tab === 'log' && <LogTab />}
-          {tab === 'files' && <div className="px-[15px]"><AttachedFiles /></div>}
+          {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
+          {tab === 'payments' && <PaymentsTab rel={rel} />}
+          {tab === 'tasks' && <TasksTab rel={rel} />}
+          {tab === 'notes' && <NotesTab rel={rel} />}
+          {tab === 'log' && <LogTab rel={rel} />}
+          {tab === 'files' && <div className="px-[15px]"><AttachedFiles on={{ kind: 'bookings', id: b.id }} /></div>}
         </div>
       </div>
     </div>
@@ -292,6 +525,7 @@ export function LeadDetail() {
   const { id } = useParams()
   const l = LEADS.find(x => String(x.id) === id)
   const [tab, setTab] = useState('discussion')
+  const rel = useRelated(l ? { kind: 'leads', id: l.id } : null)
   if (!l) return <NotFound what="Lead" />
   const sameDay = EVENTS.filter(e => e.date === isoOf(l.date))
   const dateLabel = new Date(isoOf(l.date) + 'T12:00:00').toLocaleDateString('en-US')
@@ -299,29 +533,32 @@ export function LeadDetail() {
     <div>
       <div className="border-b border-line px-[15px] pt-[12px] pb-[2px]">
         <h1 className="text-[30px] leading-[33px]">{l.first} {l.last}</h1>
-        <p className="mt-[6px] text-[16px] text-heading"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{l.date}{l.start && ` • ${l.start} – ${l.end}`}<FontAwesomeIcon icon={faLocationDot} className="mr-[4px] ml-[18px]" />{LOCATION}</p>
+        <p className="mt-[6px] text-[15px] text-[#58595b] [&_svg]:text-[13px] [&_svg]:text-[#777]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{l.date}{l.start && ` • ${l.start} – ${l.end}`}<FontAwesomeIcon icon={faLocationDot} className="mr-[4px] ml-[18px]" />{LOCATION}</p>
       </div>
       <DetailGrid
-        main={<section className="mt-[10px] bg-white p-[10px] pb-[30px]">
-          <InfoAlert className="py-[15px]">This lead can be converted to booking, event or contact.<div className="mt-[10px]"><Button><FontAwesomeIcon icon={faShareFromSquare} />Convert this Lead</Button></div></InfoAlert>
+        main={<>
+        <section className="mt-[10px] bg-white p-[10px] pb-[30px]">
+          <InfoAlert className="py-[15px]">This lead can be converted to booking, event or contact.<div className="mt-[10px]"><Button><FontAwesomeIcon icon={faShare} />Convert this Lead</Button></div></InfoAlert>
           <SectionHead className="border-0 px-0" right={<EditActions editTo={`/leads/${l.id}/edit`} actions={['Turn Down', 'Guest Portal', 'Add Task']} />}>Personal Details</SectionHead>
           <TwoCol className="pt-[10px]" left={<Fields rows={[['Name', `${l.first} ${l.last}`], ['Company', l.company ?? '']]} />} right={<Fields labelWidth={160} rows={[['Email', l.email], ['Email Opt-in?', 'No'], ['Phone', l.phone ?? '']]} />} />
-          <SectionHead>Event Details</SectionHead>
+          <SectionHead className="-mx-[10px] mt-[10px]">Event Details</SectionHead>
           <TwoCol left={<Fields rows={[['Location', <><FontAwesomeIcon icon={faLocationDot} className="mr-[4px]" />{LOCATION}</>], ['When', <>{l.date}{l.start && <div><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{l.start} — {l.end}</div>}</>], ['Event Style', EVENT_STYLE_LABEL[l.style]]]} />}
             right={<Fields labelWidth={160} rows={[['Contact Preference', l.preference], ['Number of People', l.guests ?? ''], ['Nature of Event', l.nature ?? '']]} />} />
-          <SectionHead>Lead Details</SectionHead>
+          <SectionHead className="-mx-[10px] mt-[10px]">Lead Details</SectionHead>
           <TwoCol left={<Fields rows={[['Lead Form', l.form], ['Submitted', l.submitted], ['Owner', l.owner]]} />} right={<Fields labelWidth={160} rows={[['Internal?', 'No'], ['Source', l.source], ['Referred By', l.referredBy ?? '']]} />} />
           {l.info && <div className="px-[15px]"><Fields rows={[['Additional Information', <span className="leading-[28px]">{l.info}</span>]]} /></div>}
-          <div className="mt-[30px]">
-            <PillTabs value={tab} onChange={setTab} tabs={[{ key: 'discussion', label: 'Discussion', count: l.comments }, { key: 'tasks', label: 'Tasks', count: 0 }, { key: 'notes', label: 'Notes', count: l.notes }, { key: 'log', label: 'Log' }]} />
-            {tab === 'discussion' && <DiscussionTab newLabel="New Guest Message" />}
-            {tab === 'tasks' && <TasksTab />}
-            {tab === 'notes' && <NotesTab notes={NOTES.slice(0, l.notes)} />}
-            {tab === 'log' && <LogTab />}
-          </div>
-        </section>}
+        </section>
+        <section className="mt-[25px]">
+            <PillTabs value={tab} onChange={setTab} tabs={[{ key: 'discussion', label: 'Discussion', count: rel.discussions ? rel.discussions.reduce((n, d) => n + d.message_count, 0) : l.comments }, { key: 'tasks', label: 'Tasks', count: rel.tasks?.length ?? 0 }, { key: 'notes', label: 'Notes', count: rel.notes?.length ?? l.notes }, { key: 'log', label: 'Log' }]} />
+            <div className="bg-white">
+              {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
+              {tab === 'tasks' && <TasksTab rel={rel} />}
+              {tab === 'notes' && <NotesTab rel={rel} />}
+              {tab === 'log' && <LogTab rel={rel} />}
+            </div>
+        </section></>}
         side={<>
-          <AttachedFiles />
+          <AttachedFiles on={{ kind: 'leads', id: l.id }} />
           <section className="mt-[40px] border-t border-line bg-white p-[10px]">
             <h2 className="border-b border-line px-[5px] pt-[10px] pb-[12px] text-[20px] leading-[22px]">Events for {dateLabel}</h2>
             <div className="space-y-[2px] pt-[10px]">
@@ -354,17 +591,19 @@ function GearMenu({ items, editTo }: { items: string[]; editTo?: string }) {
   )
 }
 
-function RelatedTabs({ tabs, contactIds }: { tabs: string[]; contactIds: number[] }) {
+function RelatedTabs({ on, tabs, contactIds, evWidths }: { on: On; tabs: string[]; contactIds: number[]; evWidths?: [number, number, number, number] }) {
+  const rel = useRelated(on)
   const evs = EVENTS.filter(e => contactIds.includes(e.contactId))
   const bks = BOOKINGS.filter(b => contactIds.includes(b.contactId))
   const counts: Record<string, number | undefined> = { Events: evs.length, Bookings: bks.length, Contacts: contactIds.length }
   const [tab, setTab] = useState(tabs[0])
+  const pg = usePaged(evs, 6)
   return (
     <div className="mt-[25px]">
       <PillTabs value={tab} onChange={setTab} tabs={tabs.map(t => ({ key: t, label: t, count: counts[t] }))} />
       <div className="bg-white">
         {(tab === 'Events' || tab === 'Bookings') && <div className="flex justify-end p-[15px] pb-0"><Button size="sm">View Report</Button></div>}
-        {tab === 'Events' && <div className="p-[10px]"><EventsTable rows={evs} /></div>}
+        {tab === 'Events' && <div className="p-[10px] pb-[32px]"><EventsTable rows={pg.rows} widths={evWidths} /><Pager page={pg.page} pages={pg.pages} onChange={pg.setPage} /></div>}
         {tab === 'Bookings' && (
           <table className="m-[10px] w-[calc(100%-20px)] border-collapse">
             <thead><tr><th className={cx(thCls, 'w-[66px]')} /><th className={thCls}>Name</th><th className={thCls}>When</th><th className={thCls}>Actual</th></tr></thead>
@@ -372,10 +611,10 @@ function RelatedTabs({ tabs, contactIds }: { tabs: string[]; contactIds: number[
           </table>
         )}
         {tab === 'Contacts' && <div className="grid grid-cols-2 gap-[15px] p-[15px]">{contactIds.map(id => <ContactCard key={id} id={id} />)}</div>}
-        {tab === 'Discussion' && <DiscussionTab newLabel="New Guest Message" />}
-        {tab === 'Tasks' && <TasksTab />}
-        {tab === 'Notes' && <NotesTab notes={[]} />}
-        {tab === 'Log' && <LogTab />}
+        {tab === 'Discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
+        {tab === 'Tasks' && <TasksTab rel={rel} />}
+        {tab === 'Notes' && <NotesTab rel={rel} />}
+        {tab === 'Log' && <LogTab rel={rel} />}
       </div>
     </div>
   )
@@ -394,10 +633,10 @@ export function ContactDetail() {
         main={<>
           <section className="border-t border-line bg-white p-[10px] pb-[20px]">
             <SectionHead className="border-0 px-0 pt-[5px]" right={<GearMenu items={['Add Task', 'Delete']} editTo={`/contacts/${c.id}/edit`} />}>Contact Details</SectionHead>
-            <TwoCol className="pt-[10px]" left={<Fields labelWidth={160} rows={[['Name', name], ['Account', <Link to={`/accounts/${acc?.id}`} className="text-body">{acc?.name}</Link>], ['Sources', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{name}<Chip tone="mint">{c.source}</Chip></>], ['Main', c.phone]]} />}
-              right={<Fields labelWidth={140} rows={[['Email', <a href="#">{c.email}</a>], ['Email Opt-in?', 'No'], ['Owner', c.owner]]} />} />
+            <TwoCol className="pt-[10px] pb-[12px] pl-0" left={<Fields labelWidth={160} rows={[['Name', name], ['Account', <Link to={`/accounts/${acc?.id}`} >{acc?.name}</Link>], ['Sources', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{name}<Chip tone="mint">{c.source}</Chip></>], ['Main', c.phone]]} />}
+              right={<Fields labelWidth={160} rows={[['Email', <a href="#">{c.email}</a>], ['Email Opt-in?', 'No'], ['Owner', c.owner]]} />} />
           </section>
-          <RelatedTabs tabs={['Events', 'Bookings', 'Discussion', 'Tasks', 'Notes', 'Log']} contactIds={[c.id]} />
+          <RelatedTabs on={{ kind: 'contacts', id: c.id }} tabs={['Events', 'Bookings', 'Discussion', 'Tasks', 'Notes', 'Log']} contactIds={[c.id]} evWidths={[53, 423, 268, 198]} />
         </>}
         side={<AttachedFiles upload={false} />}
       />
@@ -428,11 +667,11 @@ export function AccountDetail() {
       <DetailGrid
         main={<>
           <section className="mt-[10px] border-t border-line bg-white pb-[20px]">
-            <SectionHead className="px-[10px]" right={<GearMenu items={['Add Task', 'Merge', 'Delete']} editTo={`/accounts/${a.id}/edit`} />}>Account Details</SectionHead>
-            <TwoCol className="pt-[10px]" left={<Fields labelWidth={160} rows={[['Name', a.name], ['Market Segment', a.segment ?? ''], ['Sources', primary ? <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span><span className="text-[12px]">{primary.first} {primary.last}</span></> : '']]} />}
-              right={<Fields labelWidth={160} rows={[['Website', a.website ?? ''], ['Owner', a.owner], ['# Primary Events', evCount], ['YTD Revenue', money(a.ytd)], ['All Time Revenue', money(a.allTime)], ['Forecasted Revenue', money(a.forecast)]]} />} />
+            <SectionHead className="px-[10px] pb-[2px]" right={<GearMenu items={['Add Task', 'Merge', 'Delete']} editTo={`/accounts/${a.id}/edit`} />}>Account Details</SectionHead>
+            <TwoCol className="pt-[5px] pb-[12px] pl-[10px]" left={<Fields labelWidth={160} rows={[['Name', a.name], ['Market Segment', a.segment ?? ''], ['Sources', primary ? <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span><span className="text-[12px]">{primary.first} {primary.last}</span></> : '']]} />}
+              right={<Fields labelWidth={160} rows={[['Website', a.website ?? ''], ['Owner', a.owner], ['# Primary Events', evCount], [<>YTD Revenue <Help /></>, money(a.ytd)], [<>All Time Revenue <Help /></>, money(a.allTime)], [<>Forecasted Revenue <Help /></>, money(a.forecast)]]} />} />
           </section>
-          <RelatedTabs tabs={['Events', 'Bookings', 'Contacts', 'Notes', 'Tasks', 'Log']} contactIds={a.contactIds} />
+          <RelatedTabs on={{ kind: 'accounts', id: a.id }} tabs={['Events', 'Bookings', 'Contacts', 'Notes', 'Tasks', 'Log']} contactIds={a.contactIds} evWidths={[60, 464, 302, 226]} />
         </>}
         side={<AttachedFiles upload={false} />}
       />

@@ -1,0 +1,37 @@
+# Production-style stack: MongoDB + EventDesk.
+#   docker compose up -d --build
+#   docker compose run --rm app eventdesk seed          # first run only: load the demo data
+#   open http://localhost:8080   (sign in as ali.raza@eventdesk.example / eventdesk-demo-2026)
+# Put this behind an HTTPS reverse proxy and set COOKIE_SECURE=true for real use.
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: eventdesk:latest
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: eventdesk
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      VENUE_TZ: ${VENUE_TZ:-America/Chicago}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      # Optional: pin "today" (YYYY-MM-DD) so the demo data lines up; leave empty in real use.
+      TODAY: ${TODAY:-}
+    ports:
+      - "${PORT:-8080}:8080"
+
+volumes:
+  mongo-data:

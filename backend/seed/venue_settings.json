@@ -1,0 +1,364 @@
+[
+ {
+  "_id": "calendar",
+  "holidays": [
+   {
+    "date": "2026-12-25",
+    "name": "Christmas Day"
+   },
+   {
+    "date": "2026-12-26",
+    "name": "Boxing Day"
+   },
+   {
+    "date": "2027-01-01",
+    "name": "New Year's Day"
+   }
+  ],
+  "blocked_dates": [
+   "2026-12-25",
+   "2027-01-01"
+  ]
+ },
+ {
+  "_id": "sales_goals",
+  "company": [
+   {
+    "start": "2026-12-01",
+    "end": "2026-12-31",
+    "goal": 32067700
+   }
+  ],
+  "users": [
+   {
+    "user_id": 1,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 5817600,
+      "goal": 0
+     },
+     {
+      "month": "Aug",
+      "actual": 7608600,
+      "goal": 4000000
+     },
+     {
+      "month": "Sep",
+      "actual": 3834680,
+      "goal": 0
+     },
+     {
+      "month": "Oct",
+      "actual": 2270300,
+      "goal": 0
+     },
+     {
+      "month": "Nov",
+      "actual": 2402400,
+      "goal": 0
+     },
+     {
+      "month": "Dec",
+      "actual": 0,
+      "goal": 0
+     }
+    ]
+   },
+   {
+    "user_id": 2,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 13628030,
+      "goal": 19255684
+     },
+     {
+      "month": "Aug",
+      "actual": 20034895,
+      "goal": 19257828
+     },
+     {
+      "month": "Sep",
+      "actual": 32203780,
+      "goal": 23020168
+     },
+     {
+      "month": "Oct",
+      "actual": 14084238,
+      "goal": 11945360
+     },
+     {
+      "month": "Nov",
+      "actual": 7211000,
+      "goal": 10743964
+     },
+     {
+      "month": "Dec",
+      "actual": 985700,
+      "goal": 8978956
+     }
+    ]
+   },
+   {
+    "user_id": 3,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Aug",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Sep",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Oct",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Nov",
+      "actual": 439500,
+      "goal": 0
+     },
+     {
+      "month": "Dec",
+      "actual": 1123390,
+      "goal": 0
+     }
+    ]
+   },
+   {
+    "user_id": 5,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Aug",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Sep",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Oct",
+      "actual": 0,
+      "goal": 0
+     },
+     {
+      "month": "Nov",
+      "actual": 210500,
+      "goal": 0
+     },
+     {
+      "month": "Dec",
+      "actual": 0,
+      "goal": 0
+     }
+    ]
+   },
+   {
+    "user_id": 6,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 3688100,
+      "goal": 11690951
+     },
+     {
+      "month": "Aug",
+      "actual": 7626130,
+      "goal": 13477967
+     },
+     {
+      "month": "Sep",
+      "actual": 4262150,
+      "goal": 7905102
+     },
+     {
+      "month": "Oct",
+      "actual": 20177888,
+      "goal": 17918100
+     },
+     {
+      "month": "Nov",
+      "actual": 11834430,
+      "goal": 6523121
+     },
+     {
+      "month": "Dec",
+      "actual": 343800,
+      "goal": 5451409
+     }
+    ]
+   },
+   {
+    "user_id": 8,
+    "months": [
+     {
+      "month": "Jul",
+      "actual": 23098680,
+      "goal": 20631090
+     },
+     {
+      "month": "Aug",
+      "actual": 48074190,
+      "goal": 18490530
+     },
+     {
+      "month": "Sep",
+      "actual": 17323130,
+      "goal": 13950180
+     },
+     {
+      "month": "Oct",
+      "actual": 11776895,
+      "goal": 12798600
+     },
+     {
+      "month": "Nov",
+      "actual": 5482044,
+      "goal": 21104215
+     },
+     {
+      "month": "Dec",
+      "actual": 6438100,
+      "goal": 17637335
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_id": "direct_book",
+  "durations": {
+   "On-Premise Event": {
+    "min_duration_hours": 0,
+    "max_duration_hours": 0,
+    "hide_end_time": false
+   },
+   "Large Party Reservation": {
+    "min_duration_hours": 0,
+    "max_duration_hours": 0,
+    "hide_end_time": false
+   },
+   "Full-Service Catering": {
+    "min_duration_hours": 0,
+    "max_duration_hours": 0,
+    "hide_end_time": false
+   }
+  },
+  "lead_times": {
+   "On-Premise Event": {
+    "min_days": 0,
+    "max_days": 0
+   },
+   "Large Party Reservation": {
+    "min_days": 0,
+    "max_days": 0
+   },
+   "Full-Service Catering": {
+    "min_days": 0,
+    "max_days": 0
+   },
+   "Drop-Off Catering": {
+    "min_days": 3,
+    "max_days": 60
+   },
+   "Pick-Up Catering": {
+    "min_days": 3,
+    "max_days": 60
+   }
+  },
+  "room_rental": {
+   "enabled": false,
+   "exclude_from_fnb_minimum": false
+  },
+  "full_payment_on_booking": {
+   "On-Premise Event": false,
+   "Large Party Reservation": false,
+   "Full-Service Catering": false,
+   "Drop-Off Catering": false,
+   "Pick-Up Catering": false
+  },
+  "deposit_percentage": 100
+ },
+ {
+  "_id": "blackout_dates",
+  "dates": [
+   "2025-03-22",
+   "2025-04-12",
+   "2025-05-31",
+   "2025-06-07",
+   "2025-06-14",
+   "2025-06-21",
+   "2025-07-04",
+   "2025-07-05",
+   "2025-08-02",
+   "2025-08-16",
+   "2025-08-30",
+   "2025-12-20",
+   "2025-12-24",
+   "2025-12-25",
+   "2025-12-31",
+   "2026-03-21",
+   "2026-04-04",
+   "2026-04-18",
+   "2026-05-09",
+   "2026-05-23",
+   "2026-05-30",
+   "2026-06-06",
+   "2026-06-13",
+   "2026-06-20",
+   "2026-07-04",
+   "2026-07-11",
+   "2026-08-01",
+   "2026-08-15",
+   "2026-08-29",
+   "2026-10-10",
+   "2027-03-22",
+   "2027-04-12",
+   "2027-05-31",
+   "2027-06-07",
+   "2027-06-14",
+   "2027-06-21",
+   "2027-07-04",
+   "2027-07-05",
+   "2027-08-02",
+   "2027-08-16",
+   "2027-08-30",
+   "2027-12-20",
+   "2027-12-24",
+   "2027-12-25",
+   "2027-12-31",
+   "2028-03-21",
+   "2028-04-04",
+   "2028-04-18",
+   "2028-05-09",
+   "2028-05-23",
+   "2028-05-30",
+   "2028-06-06",
+   "2028-06-13",
+   "2028-06-20",
+   "2028-07-04",
+   "2028-07-11",
+   "2028-08-01",
+   "2028-08-15",
+   "2028-08-29",
+   "2028-10-10"
+  ]
+ }
+]

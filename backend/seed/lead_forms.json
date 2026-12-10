@@ -1,0 +1,21 @@
+[
+ {
+  "id": 1,
+  "name": "Anmol Lead Form",
+  "location_id": 1,
+  "public_key": "demo-lead-form",
+  "active": true,
+  "round_robin_user_ids": [
+   5,
+   8,
+   9,
+   3
+  ],
+  "next_owner_index": 0,
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ }
+]

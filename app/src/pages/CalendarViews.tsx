@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faDownload, faSquareMinus, faSquarePlus } from '@fortawesome/free-solid-svg-icons'
-import { faComment } from '@fortawesome/free-regular-svg-icons'
+import { faDownload, faComment } from '@fortawesome/free-solid-svg-icons'
+import { faSquareMinus, faSquarePlus } from '@fortawesome/free-regular-svg-icons'
 import { STATUS_COLOR } from '../components/ui'
 import { cx } from '../components/kit'
 import { BRAND } from '../brand'
@@ -65,7 +65,7 @@ function HourGrid({ days, events, notesRow }: { days: Date[]; events: EventRow[]
       {days.length > 1 && (
         <div className="grid border-b border-[#ddd]" style={{ gridTemplateColumns: `45px repeat(${days.length}, 1fr)` }}>
           <div />
-          {days.map(d => <div key={iso(d)} className="border-l border-[#ddd] py-[2px] text-center text-[14px] font-bold text-heading">{DOW[d.getDay()]} {d.getMonth() + 1}/{d.getDate()}/{String(d.getFullYear()).slice(2)}</div>)}
+          {days.map(d => <div key={iso(d)} className="border-l border-[#ddd] py-[2px] text-center text-[14px] font-bold text-primary">{DOW[d.getDay()]} {d.getMonth() + 1}/{d.getDate()}/{String(d.getFullYear()).slice(2)}</div>)}
         </div>
       )}
       {notesRow && (

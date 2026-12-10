@@ -1,0 +1,23 @@
+[
+ {
+  "id": 1,
+  "name": "Anmol",
+  "company": "Anmol Catering & Events",
+  "address": {
+   "address1": "100 Example Ave",
+   "address2": "",
+   "city": "Chicago",
+   "state": "Illinois",
+   "zip_code": "60601",
+   "country": "United States",
+   "address_type": "Main"
+  },
+  "phone": "(312) 555-0100",
+  "time_zone": "America/Chicago",
+  "created_at": "2026-12-08T18:00:00.000Z",
+  "updated_at": "2026-12-08T18:00:00.000Z",
+  "created_by": null,
+  "updated_by": null,
+  "deleted_at": null
+ }
+]

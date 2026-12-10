@@ -8,7 +8,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { faEnvelope, faNoteSticky } from '@fortawesome/free-regular-svg-icons'
 import { Button, Dropdown, MenuItem, PageHeader } from '../components/ui'
-import { CheckList, Chip, FiltersButton, SearchBox, STYLE_FILTERS, Toolbar, ViewDropdown } from '../components/kit'
+import { CheckList, Chip, FiltersButton, passes, type FilterValues, Pager, SearchBox, STYLE_FILTERS, Toolbar, ViewDropdown, usePaged } from '../components/kit'
 import { EVENT_STYLE_LABEL, LEADS, OWNERS, type EventStyle } from '../data/seed'
 
 export const STYLE_ICON: Record<EventStyle, IconDefinition> = {
@@ -21,11 +21,15 @@ export default function Leads() {
   const [view, setView] = useState<View>('open')
   const [q, setQ] = useState('')
   const nav = useNavigate()
-  const rows = view === 'open' ? LEADS.filter(l => `${l.first} ${l.last}`.toLowerCase().includes(q.toLowerCase())) : []
+  const [f, setF] = useState<FilterValues>({})
+  const all = view === 'open' ? LEADS.filter(l => `${l.first} ${l.last}`.toLowerCase().includes(q.toLowerCase()))
+    .filter(l => passes(f, 'Lead Sources', l.source) && passes(f, 'Owners', l.owner) && passes(f, 'Event Style', EVENT_STYLE_LABEL[l.style])) : []
+  const pg = usePaged(all, 20)
+  const rows = pg.rows
 
   return (
     <div className="pb-[30px]">
-      <PageHeader title="Leads" />
+      <PageHeader tall title="Leads" />
       <Toolbar
         left={<>
           <ViewDropdown value={view} onChange={setView} options={[
@@ -34,13 +38,13 @@ export default function Leads() {
           ]} />
           <div className="flex h-[34px] border border-line-input bg-white">
             <span className="flex w-[38px] items-center justify-center border-r border-line-input bg-[#f6f6f6] text-[13px] text-heading"><FontAwesomeIcon icon={faCalendarDays} /></span>
-            <input defaultValue="12/1/2026 - 12/8/2026" className="w-[190px] px-3 text-[14px] text-body outline-none" />
+            <input defaultValue="" className="w-[190px] px-3 text-[14px] text-body outline-none" />
           </div>
           <SearchBox value={q} onChange={setQ} />
         </>}
         right={<>
           <Button variant="white" className="border-line"><FontAwesomeIcon icon={faFileExcel} />Export</Button>
-          <FiltersButton sections={[
+          <FiltersButton page="leads" onApply={setF} sections={[
             { title: 'Date Range Field', body: <select className="h-[30px] w-full border border-line-input text-[13px]"><option>Submitted Date</option><option>Event Date</option></select> },
             { title: 'Order By', body: <select className="h-[30px] w-full border border-line-input text-[13px]"><option>Submitted Date (Desc)</option><option>Submitted Date (Asc)</option></select> },
             { title: 'Locations', body: <CheckList items={['Anmol']} /> },
@@ -50,18 +54,18 @@ export default function Leads() {
           ]} />
         </>}
       />
-      <div className="px-[14px] pt-[10px]">
+      <div className="px-[10px] pt-[10px]">
         <section className="border-t border-line bg-white p-[15px]">
           {rows.length === 0 && <p className="text-[14px]">No leads found matching the current filter criteria</p>}
           {rows.map((l, i) => (
-            <div key={l.id} className={`grid grid-cols-[22%_27%_17%_22%_1fr] border-b border-line px-[18px] py-[8px] ${i % 2 === 0 ? 'bg-[#f9f9f9]' : 'bg-white'}`}>
+            <div key={l.id} className={`grid grid-cols-[367px_456px_274px_377px_1fr] border-b border-line px-[8px] py-[7.25px] ${i % 2 === 0 ? 'bg-[#f9f9f9]' : 'bg-white'}`}>
               <div className="space-y-[1px]">
                 <Link to={`/leads/${l.id}`} className="block text-[14px] leading-[20px] font-medium text-heading">{l.first} {l.last}</Link>
                 {l.phone && <div className="text-[12px] leading-[17px]">{l.phone}</div>}
                 <div className="text-[12px] leading-[17px]">{l.email}</div>
                 <div className="flex gap-[3px] pt-[4px]">
                   {l.comments > 0 && <Chip><FontAwesomeIcon icon={faEnvelope} />{l.comments} comment{l.comments > 1 && 's'}</Chip>}
-                  {l.notes > 0 && <Chip><FontAwesomeIcon icon={faNoteSticky} />{l.notes} note{l.notes > 1 && 's'}</Chip>}
+                  {l.notes > 0 && <Chip><FontAwesomeIcon icon={faNoteSticky} />{l.notes} notes</Chip>}
                 </div>
               </div>
               <div className="text-[12px] leading-[17px] text-muted">
@@ -69,7 +73,7 @@ export default function Leads() {
                 {l.guests && <div className="mt-[6px]"><FontAwesomeIcon icon={faUser} className="mr-1" />{l.guests} Guests</div>}
               </div>
               <div className="text-[12px] leading-[17px]">
-                {l.nature && <div className="mb-[10px]">{l.nature}</div>}
+                {l.nature && <div className="mb-[10px] max-w-[250px] truncate">{l.nature}</div>}
                 <FontAwesomeIcon icon={STYLE_ICON[l.style]} className="mr-[4px]" />{EVENT_STYLE_LABEL[l.style]}
               </div>
               <div className="text-[12px] leading-[17px]">
@@ -78,7 +82,7 @@ export default function Leads() {
                 <div className="text-muted">{l.owner}</div>
               </div>
               <div className="pt-[2px]">
-                <Dropdown align="right" trigger={() => <Button size="sm" className="px-[11px] py-[6px] font-medium">Action<FontAwesomeIcon icon={faCaretDown} className="-ml-[2px]" /></Button>}>
+                <Dropdown align="right" trigger={() => <Button size="sm" className="px-[8px] py-[6px] font-medium">Action<FontAwesomeIcon icon={faCaretDown} className="-ml-[2px]" /></Button>}>
                   <MenuItem onClick={() => nav(`/leads/${l.id}`)}>Convert</MenuItem>
                   <MenuItem onClick={() => nav(`/leads/${l.id}`)}>Comment</MenuItem>
                   <MenuItem>Turn Down</MenuItem>
@@ -87,6 +91,7 @@ export default function Leads() {
               </div>
             </div>
           ))}
+          <Pager page={pg.page} pages={pg.pages} onChange={pg.setPage} />
         </section>
       </div>
     </div>

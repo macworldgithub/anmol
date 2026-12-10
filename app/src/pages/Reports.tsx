@@ -7,39 +7,39 @@ interface Report { title: string; desc: string; ranges: string[]; saved?: { name
 const SECTIONS: { name: string; reports: Report[] }[] = [
   { name: 'Events', reports: [
     { title: 'Event Details Report', desc: 'View detailed event information filtered by date, status, room, and more. This report is useful for all manner of financial analysis.', ranges: ['This week', 'Next week', 'Next 3 months', 'MTD', 'YTD', 'Custom'] },
-    { title: 'Event Picklist & Billing Items Report', desc: "View a breakdown of your events' menu and billing items. This report is useful for viewing menu items on a per-event basis.", ranges: ['This week', 'Next week', 'Next 3 months', 'Custom'], saved: [{ name: 'Menu Items & Description Report - What\'s Cooking?', by: 'Ali Raza' }] },
-    { title: 'Menu Items & Menu Package Report', desc: 'See which menu items and packages were sold across your events, with quantities and totals.', ranges: ['This week', 'Next week', 'Direct Book Events', 'Custom'] },
-    { title: 'Event Financial Report', desc: 'Summarize event revenue by category over a period of time.', ranges: ['By quarter', 'By week', 'By month', 'By year'] },
-    { title: 'Event Sales Summary Report', desc: 'Compare booked event sales across owners, locations and event styles.', ranges: ['This week', 'MTD', 'YTD', 'Custom'] },
-    { title: 'Event Payments Report', desc: 'Track payments made on events, as well as outstanding and overdue balances.', ranges: ['Outstanding', 'Overdue', 'Paid', 'Custom'] },
+    { title: 'Event Picklist & Billing Items Report', desc: "View a breakdown of your events' menu and billing items. This report is useful for viewing menu items on a per-event basis.", ranges: ['This week', 'Next week', 'Next 3 months', 'Custom'], saved: [{ name: "Menu Items & Description Report - What's Cooking?", by: 'Ali Raza' }] },
+    { title: 'Menu Items & Menu Package Report', desc: "View a breakdown of your events' menu and billing items. This report is useful for viewing menu items on a per-event basis.", ranges: ['This week', 'Next week', 'Next 3 months', 'Direct Book Events', 'Custom'] },
+    { title: 'Event Financial Report', desc: 'See event financial information rolled up by year, quarter, or month and compare it to last quarter or year. This is a great high-level financial report.', ranges: ['By quarter', 'By week', 'By month', 'By year', 'Custom'] },
+    { title: 'Event Sales Summary Report', desc: 'View event sales (Actual Sales for Definite and Closed events) by Location or Manager for an entire year, grouped by month, quarter, etc.', ranges: ['By quarter', 'By week', 'By month', 'Custom'] },
+    { title: 'Event Payments Report', desc: 'Quickly determine which Events have outstanding or overdue payments. Also, see which Events have been paid and how much revenue they brought in.', ranges: ['Outstanding', 'Overdue', 'Paid', 'Custom'], saved: [{ name: 'AR Aging Report', by: 'Ali Raza' }] },
   ] },
   { name: 'Bookings', reports: [
-    { title: 'Booking Details Report', desc: 'View detailed booking information including deposits, totals and status.', ranges: ['This week', 'Next week', 'Next 3 months', 'Custom'] },
-    { title: 'Booking Payments Report', desc: 'Track payments made on bookings.', ranges: ['All', 'Outstanding', 'Overdue', 'Paid'] },
+    { title: 'Booking Details Report', desc: 'View detailed booking information filtered by date, status, and more. This report is useful for all manner of financial analysis.', ranges: ['This week', 'Next week', 'Next 3 months', 'MTD', 'YTD', 'Custom'] },
+    { title: 'Booking Payments Report', desc: 'Quickly determine which Bookings have outstanding or overdue payments. Also, see which Bookings have been paid and how much revenue they brought in.', ranges: ['Outstanding', 'Overdue', 'Paid', 'All', 'Custom'] },
   ] },
   { name: 'Transaction Reports', reports: [
-    { title: 'Refund Transaction Report', desc: 'View all refunds processed through the payment gateway.', ranges: ['Last week', 'Last month', 'Custom'] },
-    { title: 'Credit Card Transaction Report', desc: 'View all credit card transactions processed through the payment gateway.', ranges: ['Last week', 'Last month', 'Custom'] },
+    { title: 'Refund Transaction Report', desc: 'This report offers insights into refund activities, facilitating efficient tracking and analysis of financial transactions within the system.', ranges: ['Last week', 'Last month', 'MTD', 'Custom'] },
+    { title: 'Credit Card Transaction Report', desc: 'This report serves as a streamlined ledger, providing users with essential data for reconciliation purposes.', ranges: ['Last week', 'Last month', 'MTD', 'Custom'] },
   ] },
   { name: 'Direct Book', reports: [
-    { title: 'Direct Book Details Report', desc: 'View events booked online through Direct Book.', ranges: ['This week', 'Next week', 'Custom'] },
-    { title: 'Direct Book Submissions Report', desc: 'See Direct Book submissions and how many converted to events.', ranges: ['Last 6 months', 'Last 2 years', 'Custom'] },
+    { title: 'Direct Book Details Report', desc: 'View detailed Direct Book Event information filtered by date submitted, conversion status, event style, and more.', ranges: ['This week', 'Next week', 'Next 3 months', 'MTD', 'YTD', 'Custom'] },
+    { title: 'Direct Book Submissions Report', desc: 'See all detailed information for Direct Book Form submissions including how many were submitted, accepted, and rejected.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
   ] },
   { name: 'Email Deliverability', reports: [
-    { title: 'Bounced Email Report', desc: 'See emails that could not be delivered to your guests.', ranges: ['Last 30 days', 'Last year', 'Custom'] },
+    { title: 'Bounced Email Report', desc: "See which of your recipients' email addresses are bouncing and why, and clear an address once the problem on their end is fixed.", ranges: ['Last 30 days', 'Last year', 'Custom'] },
   ] },
   { name: 'Accounts and Contacts', reports: [
-    { title: 'Accounts Report', desc: 'Export your accounts with their contact details and revenue.', ranges: ['General Export', 'By zipcode'] },
-    { title: 'Contacts Report', desc: 'Export your contacts.', ranges: ['General Export', 'By account'] },
-    { title: 'Most Booked Contacts Report', desc: 'See which contacts book the most events with you.', ranges: ['YTD', 'Custom'] },
+    { title: 'Accounts Report', desc: 'List all of your Accounts and their detailed information. Filter and group by city, state, and zipcode and more.', ranges: ['General Export', 'By zipcode', 'Custom'] },
+    { title: 'Contacts Report', desc: 'List all of your Contacts and their detailed information. Filter and group by city, state, and zipcode and more.', ranges: ['General Export', 'By account', 'By zipcode', 'Custom'] },
+    { title: 'Most Booked Contacts Report', desc: 'View your biggest accounts and contacts, ordered by number of Events and revenues earned.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
   ] },
   { name: 'Leads', reports: [
-    { title: 'Lead Details Report', desc: 'View detailed information on submitted leads.', ranges: ['This week', 'MTD', 'YTD', 'Custom'] },
-    { title: 'Lead Conversions Report', desc: 'See how many leads turned into bookings and events, by source and owner.', ranges: ['MTD', 'YTD', 'Custom'] },
+    { title: 'Lead Details Report', desc: 'View all detailed lead information. This is a good way to see a list of the leads you received over a period of time.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
+    { title: 'Lead Conversions Report', desc: 'See a daily breakdown of the number of leads received daily and how many were converted to Events, contacts, or lost.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
   ] },
   { name: 'Additional Reports', reports: [
-    { title: 'Activity Report', desc: 'See the activity of your users across events, bookings and leads.', ranges: ['This week', 'Last week', 'Custom'] },
-    { title: 'Task Report', desc: 'View tasks by assignee, due date and status.', ranges: ['This week', 'Next week', 'Custom'] },
+    { title: 'Activity Report', desc: 'View a list of activity that has happened across your site. Filter by user and the type of action.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
+    { title: 'Task Report', desc: 'View a list of tasks that have been created or completed across your site. Filter by user and the type of task.', ranges: ['YTD', 'Last 6 months', 'Last 2 years', 'Custom'] },
   ] },
 ]
 
@@ -69,7 +69,7 @@ export default function Reports() {
                       <thead><tr className="text-left font-bold text-heading"><th className="border-b border-line p-2">Report Name</th><th className="w-[160px] border-b border-line p-2">Schedule Status</th><th className="w-[80px] border-b border-line p-2 text-right">Actions</th></tr></thead>
                       <tbody>{r.saved.map(x => <tr key={x.name} className="bg-[#f9f9f9]"><td className="p-2"><a href="#">{x.name}</a><small className="block text-body">by {x.by}</small></td><td /><td /></tr>)}</tbody>
                     </table>
-                  ) : <p className="mt-[12px] mb-[10px] text-[14px]">You do not have any saved reports for this type of report. To create one, start with one of the base reports listed to the left.</p>}
+                  ) : <p className="mt-[12px] mb-[4px] text-[14px]">You do not have any saved reports for this type of report. To create one, start with one of the base reports listed to the left.</p>}
                 </div>
               </div>
             ))}
