@@ -369,7 +369,11 @@ fn unit_rule<'a>(rules: &'a [Rule], style: &str) -> Option<&'a Rule> {
 fn apply(base: i64, r: &Rule, sauces: u32) -> i64 {
     let every = if r.every > 0.0 { r.every } else { 1.0 };
     let times = if r.times >= 0.0 { r.times } else { 1.0 };
-    let s = if r.each_sauce { sauces.max(1) as f64 } else { 1.0 };
+    let s = if r.each_sauce {
+        sauces.max(1) as f64
+    } else {
+        1.0
+    };
     let v = base as f64 / every * times * s;
     // The small margin keeps 2.0000000001 (floating point noise) from rounding up to 3.
     let n = ((v - 1e-9).ceil().max(0.0) as i64) + r.extra.max(0);
@@ -426,25 +430,26 @@ pub fn fill(
             let base: Result<i64, String> = match r.per {
                 Per::Guest if guests > 0 => Ok(guests),
                 Per::Guest => Err("No guest count".into()),
-                Per::Unit => unit
-                    .count
-                    .ok_or_else(|| format!("No rule yet for how many {}", unit.name.to_lowercase())),
+                Per::Unit => unit.count.ok_or_else(|| {
+                    format!("No rule yet for how many {}", unit.name.to_lowercase())
+                }),
                 Per::Main => match main {
                     Some(m) if m == i => {
                         Err("The first piece can't be counted per itself; pick another base".into())
                     }
-                    Some(m) => counts[m].ok_or_else(|| format!("Needs the count of {} first", parsed[m].piece)),
+                    Some(m) => counts[m]
+                        .ok_or_else(|| format!("Needs the count of {} first", parsed[m].piece)),
                     None => Err("This template has no first piece".into()),
                 },
                 Per::Piece if r.of.trim().is_empty() => {
                     Err("The rule doesn't say which other piece to count from".into())
                 }
-                Per::Piece => match parsed
-                    .iter()
-                    .enumerate()
-                    .find(|(j, p)| *j != i && p.kind != LineKind::Text && has_words(&r.of, &p.piece))
-                {
-                    Some((j, p)) => counts[j].ok_or_else(|| format!("Needs the count of {} first", p.piece)),
+                Per::Piece => match parsed.iter().enumerate().find(|(j, p)| {
+                    *j != i && p.kind != LineKind::Text && has_words(&r.of, &p.piece)
+                }) {
+                    Some((j, p)) => {
+                        counts[j].ok_or_else(|| format!("Needs the count of {} first", p.piece))
+                    }
                     None => Err(format!("No \"{}\" line in this template", r.of.trim())),
                 },
                 Per::Item => Ok(items_in_style.max(1)),
@@ -528,9 +533,16 @@ pub fn report(event_guests: i64, picks: &[Pick], templates: &[Template], rules: 
             .collect();
         let n_items = in_style.len() as i64;
         for ware in &wares {
-            let of_ware = |t: &&Template| style_key(&t.style) == *key && t.ware.trim().eq_ignore_ascii_case(ware);
-            for t in templates.iter().filter(of_ware).filter(|t| t.item.trim().is_empty()) {
-                let (unit, lines, text, complete) = fill(t, style, "", event_guests, n_items, rules);
+            let of_ware = |t: &&Template| {
+                style_key(&t.style) == *key && t.ware.trim().eq_ignore_ascii_case(ware)
+            };
+            for t in templates
+                .iter()
+                .filter(of_ware)
+                .filter(|t| t.item.trim().is_empty())
+            {
+                let (unit, lines, text, complete) =
+                    fill(t, style, "", event_guests, n_items, rules);
                 blocks.push(Block {
                     selection_id: None,
                     template_id: t.id,
@@ -547,12 +559,11 @@ pub fn report(event_guests: i64, picks: &[Pick], templates: &[Template], rules: 
             }
             for p in &in_style {
                 let guests = p.guests.filter(|g| *g > 0).unwrap_or(event_guests);
-                for t in templates
-                    .iter()
-                    .filter(of_ware)
-                    .filter(|t| !t.item.trim().is_empty() && t.item.trim().eq_ignore_ascii_case(p.item.trim()))
-                {
-                    let (unit, lines, text, complete) = fill(t, &p.style, &p.item, guests, n_items, rules);
+                for t in templates.iter().filter(of_ware).filter(|t| {
+                    !t.item.trim().is_empty() && t.item.trim().eq_ignore_ascii_case(p.item.trim())
+                }) {
+                    let (unit, lines, text, complete) =
+                        fill(t, &p.style, &p.item, guests, n_items, rules);
                     blocks.push(Block {
                         selection_id: Some(p.id),
                         template_id: t.id,
@@ -642,31 +653,68 @@ mod tests {
     #[test]
     fn style_names_group_across_spellings() {
         assert_eq!(style_key(BUTLER), "appetizer / butler");
-        assert_eq!(style_key("Appetizer - Butler Style - (X - Servers) Serviceware"), "appetizer / butler");
-        assert_eq!(style_key("Appetizer - Butler Pass - (X) Servers - Guestware"), "appetizer / butler");
-        assert_eq!(style_key("Appetizer - Display Station - (X - Station)"), "appetizer / display");
-        assert_eq!(style_key("Appetizer - Display Station (X - Station) Serviceware"), "appetizer / display");
-        assert_eq!(style_key("Main Course - Family Style - (X - Tables) - Pre set Serviceware"), "main course / family");
-        assert_eq!(style_key("Main Course - Course Meals - (X) Pax/Guests - Pre-Set"), "main course / course meals");
-        assert_eq!(style_key("Main Course - Pre Set - (X Tables)"), "main course / pre set");
-        assert_ne!(style_key(BUTLER), style_key("Appetizer - Buffet Style - (X - Station)"));
+        assert_eq!(
+            style_key("Appetizer - Butler Style - (X - Servers) Serviceware"),
+            "appetizer / butler"
+        );
+        assert_eq!(
+            style_key("Appetizer - Butler Pass - (X) Servers - Guestware"),
+            "appetizer / butler"
+        );
+        assert_eq!(
+            style_key("Appetizer - Display Station - (X - Station)"),
+            "appetizer / display"
+        );
+        assert_eq!(
+            style_key("Appetizer - Display Station (X - Station) Serviceware"),
+            "appetizer / display"
+        );
+        assert_eq!(
+            style_key("Main Course - Family Style - (X - Tables) - Pre set Serviceware"),
+            "main course / family"
+        );
+        assert_eq!(
+            style_key("Main Course - Course Meals - (X) Pax/Guests - Pre-Set"),
+            "main course / course meals"
+        );
+        assert_eq!(
+            style_key("Main Course - Pre Set - (X Tables)"),
+            "main course / pre set"
+        );
+        assert_ne!(
+            style_key(BUTLER),
+            style_key("Appetizer - Buffet Style - (X - Station)")
+        );
     }
 
     #[test]
     fn unit_names_come_from_the_style() {
         assert_eq!(unit_name(BUTLER), "Servers");
-        assert_eq!(unit_name("Appetizer - Action Station - (X) Station - Serviceware"), "Station");
+        assert_eq!(
+            unit_name("Appetizer - Action Station - (X) Station - Serviceware"),
+            "Station"
+        );
         assert_eq!(unit_name("Main Course - Pre Set - (X Tables)"), "Tables");
         assert_eq!(unit_name("Fusion"), "Units");
     }
 
     #[test]
     fn lines_parse_like_tripleseat_writes_them() {
-        let p = parse("(X) 21\" Black Slate Plate\n() 4\" Tasting Spoon\n( ) Glass Risers\n(6) 2\" Deep Platter\n(IF MOS)\n(\nX) 8oz Ramekin\n\nNote");
+        let p = parse(
+            "(X) 21\" Black Slate Plate\n() 4\" Tasting Spoon\n( ) Glass Risers\n(6) 2\" Deep Platter\n(IF MOS)\n(\nX) 8oz Ramekin\n\nNote",
+        );
         let kinds: Vec<_> = p.iter().map(|x| x.kind).collect();
         assert_eq!(
             kinds,
-            [LineKind::Count, LineKind::Count, LineKind::Count, LineKind::Fixed, LineKind::Text, LineKind::Count, LineKind::Text]
+            [
+                LineKind::Count,
+                LineKind::Count,
+                LineKind::Count,
+                LineKind::Fixed,
+                LineKind::Text,
+                LineKind::Count,
+                LineKind::Text
+            ]
         );
         assert_eq!(p[0].piece, "21\" Black Slate Plate");
         assert_eq!(p[3].fixed, Some(6));
@@ -675,13 +723,18 @@ mod tests {
 
     #[test]
     fn nothing_is_guessed_without_a_rule_for_the_plate() {
-        let (_, lines, text, complete) = fill(&pakora(), BUTLER, "Vegetable Pakora", 150, 1, &defaults());
+        let (_, lines, text, complete) =
+            fill(&pakora(), BUTLER, "Vegetable Pakora", 150, 1, &defaults());
         assert!(!complete);
         assert_eq!(lines[0].count, None);
         assert_eq!(lines[0].note, "No count rule for this piece yet");
         // The tong waits for the plate instead of inventing a number.
         assert_eq!(lines[1].count, None);
-        assert!(lines[1].note.starts_with("Needs the count of 21\" Black Slate Plate"));
+        assert!(
+            lines[1]
+                .note
+                .starts_with("Needs the count of 21\" Black Slate Plate")
+        );
         assert!(text.starts_with("(X) 21\" Black Slate Plate\n(X) 4\" Chrome Pastry Tong"));
     }
 
@@ -690,9 +743,19 @@ mod tests {
         let mut rules = defaults();
         rules.push(servers_every(25.0));
         rules.push(rule(30, "Slate Plate", Per::Unit)); // 1 plate per server
-        let t = Template { sauces: 2, ..pakora() };
+        let t = Template {
+            sauces: 2,
+            ..pakora()
+        };
         let (unit, lines, text, complete) = fill(&t, BUTLER, "Vegetable Pakora", 120, 3, &rules);
-        assert_eq!(unit, Unit { name: "Servers".into(), count: Some(5), rule_id: Some(20) }); // 120 / 25 = 4.8 -> 5
+        assert_eq!(
+            unit,
+            Unit {
+                name: "Servers".into(),
+                count: Some(5),
+                rule_id: Some(20)
+            }
+        ); // 120 / 25 = 4.8 -> 5
         let counts: Vec<_> = lines.iter().map(|l| l.count).collect();
         assert_eq!(counts, [Some(5), Some(5), Some(10), Some(10)]); // 2 sauces: 2 ramekins and 2 teaspoons per plate
         assert!(complete);
@@ -704,16 +767,34 @@ mod tests {
 
     #[test]
     fn rounding_spares_minimums_and_zero() {
-        let r = Rule { every: 25.0, times: 1.0, ..Rule::default() };
+        let r = Rule {
+            every: 25.0,
+            times: 1.0,
+            ..Rule::default()
+        };
         assert_eq!(apply(100, &r, 1), 4);
         assert_eq!(apply(101, &r, 1), 5);
-        let r = Rule { times: 2.5, extra: 3, ..Rule::default() };
+        let r = Rule {
+            times: 2.5,
+            extra: 3,
+            ..Rule::default()
+        };
         assert_eq!(apply(10, &r, 1), 28); // 25 + 3 spares
-        let r = Rule { times: 0.1, ..Rule::default() };
+        let r = Rule {
+            times: 0.1,
+            ..Rule::default()
+        };
         assert_eq!(apply(30, &r, 1), 3); // 3.0000000000000004 must not become 4
-        let r = Rule { times: 0.0, ..Rule::default() };
+        let r = Rule {
+            times: 0.0,
+            ..Rule::default()
+        };
         assert_eq!(apply(300, &r, 1), 0);
-        let r = Rule { every: 200.0, min: 1, ..Rule::default() };
+        let r = Rule {
+            every: 200.0,
+            min: 1,
+            ..Rule::default()
+        };
         assert_eq!(apply(30, &r, 1), 1);
     }
 
@@ -721,15 +802,52 @@ mod tests {
     fn the_most_specific_rule_wins() {
         let rules = vec![
             rule(1, "Tong", Per::Event),
-            Rule { style: "Display".into(), ..rule(2, "Tong", Per::Event) },
-            Rule { times: 2.0, item: "Vegetable Pakora".into(), ..rule(3, "Tong", Per::Event) },
-            Rule { style: "Butler".into(), ..rule(4, "Pastry Tong", Per::Event) },
+            Rule {
+                style: "Display".into(),
+                ..rule(2, "Tong", Per::Event)
+            },
+            Rule {
+                times: 2.0,
+                item: "Vegetable Pakora".into(),
+                ..rule(3, "Tong", Per::Event)
+            },
+            Rule {
+                style: "Butler".into(),
+                ..rule(4, "Pastry Tong", Per::Event)
+            },
         ];
-        assert_eq!(piece_rule(&rules, "4\" Chrome Pastry Tong", BUTLER, "Vegetable Pakora").map(|r| r.id), Some(3));
-        assert_eq!(piece_rule(&rules, "4\" Chrome Pastry Tong", BUTLER, "Falafel").map(|r| r.id), Some(4));
-        assert_eq!(piece_rule(&rules, "9\" Serrated Serving Tong", "Appetizer - Display Station", "Falafel").map(|r| r.id), Some(2));
-        assert_eq!(piece_rule(&rules, "12\" Large Chrome Serving Tongs", "Main Course - Buffet", "Rice").map(|r| r.id), Some(1));
-        assert_eq!(piece_rule(&rules, "Glass Riser", BUTLER, "Falafel").map(|r| r.id), None);
+        assert_eq!(
+            piece_rule(&rules, "4\" Chrome Pastry Tong", BUTLER, "Vegetable Pakora").map(|r| r.id),
+            Some(3)
+        );
+        assert_eq!(
+            piece_rule(&rules, "4\" Chrome Pastry Tong", BUTLER, "Falafel").map(|r| r.id),
+            Some(4)
+        );
+        assert_eq!(
+            piece_rule(
+                &rules,
+                "9\" Serrated Serving Tong",
+                "Appetizer - Display Station",
+                "Falafel"
+            )
+            .map(|r| r.id),
+            Some(2)
+        );
+        assert_eq!(
+            piece_rule(
+                &rules,
+                "12\" Large Chrome Serving Tongs",
+                "Main Course - Buffet",
+                "Rice"
+            )
+            .map(|r| r.id),
+            Some(1)
+        );
+        assert_eq!(
+            piece_rule(&rules, "Glass Riser", BUTLER, "Falafel").map(|r| r.id),
+            None
+        );
     }
 
     #[test]
@@ -739,12 +857,28 @@ mod tests {
             ..pakora()
         };
         let rules = vec![
-            Rule { times: 0.0, ..rule(1, "Sauce Bowl", Per::Event) },
-            Rule { item: "Vegetable Pakora".into(), ..rule(2, "2Q Chrome", Per::Event) },
+            Rule {
+                times: 0.0,
+                ..rule(1, "Sauce Bowl", Per::Event)
+            },
+            Rule {
+                item: "Vegetable Pakora".into(),
+                ..rule(2, "2Q Chrome", Per::Event)
+            },
         ];
-        let (_, lines, text, complete) = fill(&t, "Appetizer - Display Station", "Vegetable Pakora", 300, 1, &rules);
+        let (_, lines, text, complete) = fill(
+            &t,
+            "Appetizer - Display Station",
+            "Vegetable Pakora",
+            300,
+            1,
+            &rules,
+        );
         assert!(complete);
-        assert_eq!(lines.iter().map(|l| l.count).collect::<Vec<_>>(), [Some(0), Some(1), Some(0)]);
+        assert_eq!(
+            lines.iter().map(|l| l.count).collect::<Vec<_>>(),
+            [Some(0), Some(1), Some(0)]
+        );
         assert_eq!(text, "(1) 2Q Chrome Hammered Sauce Bowl");
     }
 
@@ -767,34 +901,81 @@ mod tests {
             sauces: 0,
         };
         let picks = vec![
-            Pick { id: 7, item: "Vegetable Pakora".into(), style: BUTLER.into(), guests: None },
-            Pick { id: 8, item: "Chicken Biryani".into(), style: BUTLER.into(), guests: Some(40) },
-            Pick { id: 9, item: "Garden Salad".into(), style: String::new(), guests: None },
+            Pick {
+                id: 7,
+                item: "Vegetable Pakora".into(),
+                style: BUTLER.into(),
+                guests: None,
+            },
+            Pick {
+                id: 8,
+                item: "Chicken Biryani".into(),
+                style: BUTLER.into(),
+                guests: Some(40),
+            },
+            Pick {
+                id: 9,
+                item: "Garden Salad".into(),
+                style: String::new(),
+                guests: None,
+            },
         ];
         let mut rules = defaults();
         rules.push(servers_every(25.0));
-        rules.push(Rule { times: 2.0, ..rule(40, "Gloves", Per::Unit) });
+        rules.push(Rule {
+            times: 2.0,
+            ..rule(40, "Gloves", Per::Unit)
+        });
         rules.push(rule(41, "Label Holder", Per::Item));
         rules.push(rule(42, "Wavy Edge Plate", Per::Guest));
         let r = report(100, &picks, &[disposable, pakora(), heading], &rules);
-        let titles: Vec<_> = r.blocks.iter().map(|b| (b.ware.as_str(), b.title.as_str(), b.selection_id)).collect();
+        let titles: Vec<_> = r
+            .blocks
+            .iter()
+            .map(|b| (b.ware.as_str(), b.title.as_str(), b.selection_id))
+            .collect();
         assert_eq!(
             titles,
             [
-                ("Serviceware", "Appetizer - Butler Style - (X - Servers) - Serviceware", None),
+                (
+                    "Serviceware",
+                    "Appetizer - Butler Style - (X - Servers) - Serviceware",
+                    None
+                ),
                 ("Serviceware", "Vegetable Pakora", Some(7)),
                 ("Disposable Guestware", "Vegetable Pakora", Some(7)),
             ]
         );
-        assert_eq!(r.blocks[0].text, "(8) White Cotton Gloves\n(2) Mini Label Holder"); // 4 servers x 2; 2 items
-        assert_eq!(r.blocks[2].text, "(100) 3X3 Disposable Clear Wavy Edge Plate");
-        assert_eq!(r.missing, [Missing { selection_id: 8, item: "Chicken Biryani".into(), style: BUTLER.into() }]);
+        assert_eq!(
+            r.blocks[0].text,
+            "(8) White Cotton Gloves\n(2) Mini Label Holder"
+        ); // 4 servers x 2; 2 items
+        assert_eq!(
+            r.blocks[2].text,
+            "(100) 3X3 Disposable Clear Wavy Edge Plate"
+        );
+        assert_eq!(
+            r.missing,
+            [Missing {
+                selection_id: 8,
+                item: "Chicken Biryani".into(),
+                style: BUTLER.into()
+            }]
+        );
     }
 
     #[test]
     fn an_item_guest_count_overrides_the_event() {
-        let t = Template { lines: "(X) 6oz Clear Plastic Sundae Cup".into(), ..pakora() };
-        let picks = vec![Pick { id: 1, item: "Vegetable Pakora".into(), style: BUTLER.into(), guests: Some(150) }];
+        let t = Template {
+            lines: "(X) 6oz Clear Plastic Sundae Cup".into(),
+            ..pakora()
+        };
+        let picks = vec![Pick {
+            id: 1,
+            item: "Vegetable Pakora".into(),
+            style: BUTLER.into(),
+            guests: Some(150),
+        }];
         let r = report(380, &picks, &[t], &[rule(1, "Sundae Cup", Per::Guest)]);
         assert_eq!(r.blocks[0].guests, 150);
         assert_eq!(r.blocks[0].text, "(150) 6oz Clear Plastic Sundae Cup");
@@ -802,8 +983,18 @@ mod tests {
 
     #[test]
     fn no_guest_count_is_flagged() {
-        let picks = vec![Pick { id: 1, item: "Vegetable Pakora".into(), style: BUTLER.into(), guests: None }];
-        let r = report(0, &picks, &[pakora()], &[rule(1, "Slate Plate", Per::Guest)]);
+        let picks = vec![Pick {
+            id: 1,
+            item: "Vegetable Pakora".into(),
+            style: BUTLER.into(),
+            guests: None,
+        }];
+        let r = report(
+            0,
+            &picks,
+            &[pakora()],
+            &[rule(1, "Slate Plate", Per::Guest)],
+        );
         assert_eq!(r.blocks[0].lines[0].note, "No guest count");
         assert!(!r.blocks[0].complete);
     }

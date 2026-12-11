@@ -18,10 +18,10 @@ use super::settings::SettingsRecord;
 use crate::{
     activity,
     auth::CurrentUser,
+    catering as food,
     db::{find_all, next_id},
     error::{AppError, AppResult, Errors},
     models::*,
-    catering as food,
     serviceware as ware,
     state::AppState,
 };

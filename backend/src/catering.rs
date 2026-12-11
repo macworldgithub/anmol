@@ -224,7 +224,11 @@ pub fn find<'a>(items: &'a [FoodItem], pick: &Pick) -> Option<&'a FoodItem> {
                 3
             };
             // Where the Excel has the same item twice in one style, the row with its parts written out wins.
-            (u8::from(f.source != "excel"), rank, std::cmp::Reverse(f.components.len()))
+            (
+                u8::from(f.source != "excel"),
+                rank,
+                std::cmp::Reverse(f.components.len()),
+            )
         })
 }
 
@@ -299,9 +303,21 @@ fn part_line(
     notes: &mut Vec<String>,
 ) -> (String, String) {
     let g = guests as f64;
-    let label = if p.name.is_empty() { item.item.as_str() } else { p.name.as_str() };
-    let suffix = if p.name.is_empty() { String::new() } else { format!(" {}", p.name) };
-    let src = if p.row > 0 { format!(" (Excel row {})", p.row) } else { String::new() };
+    let label = if p.name.is_empty() {
+        item.item.as_str()
+    } else {
+        p.name.as_str()
+    };
+    let suffix = if p.name.is_empty() {
+        String::new()
+    } else {
+        format!(" {}", p.name)
+    };
+    let src = if p.row > 0 {
+        format!(" (Excel row {})", p.row)
+    } else {
+        String::new()
+    };
     let Some(portion) = p.portion else {
         notes.push(format!("{label}: the Excel has no portion for this row"));
         return (String::new(), String::new());
@@ -324,7 +340,11 @@ fn part_line(
     }
 
     let (amount, amount_unit, first) = match unit.as_str() {
-        "oz" => (total / 16.0, "lb", format!("{} oz = {} lb", trim(total), trim(total / 16.0))),
+        "oz" => (
+            total / 16.0,
+            "lb",
+            format!("{} oz = {} lb", trim(total), trim(total / 16.0)),
+        ),
         "ft" => (total, "Full Trays", format!("{} Full Trays", trim(total))),
         // The Excel's G = F: the amount is divided by the container size as it is.
         "n" => (total, "", format!("{} (column G = F, no ÷16)", trim(total))),
@@ -332,13 +352,23 @@ fn part_line(
         _ if p.per_bread > 1.0 && p.h_is_pieces => (
             total,
             "pieces",
-            format!("{} pieces ({} dough at {} pieces each)", trim(total), ceil(total / p.per_bread), trim(p.per_bread)),
+            format!(
+                "{} pieces ({} dough at {} pieces each)",
+                trim(total),
+                ceil(total / p.per_bread),
+                trim(p.per_bread)
+            ),
         ),
         // Breads with H in dough per tray (Assorted Naan, 21 per tray).
         _ if p.per_bread > 1.0 => (
             total / p.per_bread,
             "dough",
-            format!("{} pieces ÷ {} per dough = {} dough", trim(total), trim(p.per_bread), trim(total / p.per_bread)),
+            format!(
+                "{} pieces ÷ {} per dough = {} dough",
+                trim(total),
+                trim(p.per_bread),
+                trim(total / p.per_bread)
+            ),
         ),
         _ => (total, "pieces", format!("{} pieces", trim(total))),
     };
@@ -349,7 +379,10 @@ fn part_line(
         "n" => "oz",
         _ => "pc",
     };
-    let mut work = format!("{label}: {guests} guests × {} {unit_word} = {first}", trim(portion));
+    let mut work = format!(
+        "{label}: {guests} guests × {} {unit_word} = {first}",
+        trim(portion)
+    );
 
     let containers = if unit == "ft" {
         Some(amount)
@@ -357,7 +390,9 @@ fn part_line(
         p.capacity.filter(|h| *h > 0.0).map(|h| amount / h)
     };
     let Some(l) = containers else {
-        notes.push(format!("{label}: the Excel has no container size (column H), so only the amount is given"));
+        notes.push(format!(
+            "{label}: the Excel has no container size (column H), so only the amount is given"
+        ));
         let text = if amount_unit == "lb" {
             format!("{} Lb{suffix}", trim(amount))
         } else {
@@ -375,7 +410,11 @@ fn part_line(
     }
     let meat = (p.meat_per_tray > 0.0).then(|| ceil(p.meat_per_tray * l));
     if let Some(lb) = meat {
-        work.push_str(&format!("; meat {} lb × {} = {lb} lb", trim(p.meat_per_tray), trim(l)));
+        work.push_str(&format!(
+            "; meat {} lb × {} = {lb} lb",
+            trim(p.meat_per_tray),
+            trim(l)
+        ));
     }
     let container = p.container.trim().to_uppercase().replace(' ', "");
     // A count of pieces is already the description ("180 Pcs"); pieces are added only to trays.
@@ -391,8 +430,16 @@ fn part_line(
     let mut text = match container.as_str() {
         "FT" => match packaging {
             Packaging::Tray => full_tray_mix(l, r),
-            Packaging::Insert => format!("{} FT --> {}", trim1(l), plural(ceil(l * r.insert_per_ft), "Insert Pan", "Insert Pan")),
-            Packaging::Vacuum => format!("{} FT --> {}", trim1(l), plural(ceil(l * r.vacuum_per_ft), "Vacuum Seal", "Vacuum Seal")),
+            Packaging::Insert => format!(
+                "{} FT --> {}",
+                trim1(l),
+                plural(ceil(l * r.insert_per_ft), "Insert Pan", "Insert Pan")
+            ),
+            Packaging::Vacuum => format!(
+                "{} FT --> {}",
+                trim1(l),
+                plural(ceil(l * r.vacuum_per_ft), "Vacuum Seal", "Vacuum Seal")
+            ),
         },
         "MT" => medium_tray_mix(l),
         "ST" => plural(ceil(l), "Small Tray", "Small Trays"),
@@ -409,7 +456,9 @@ fn part_line(
         "CS" => format!("{} Cs", ceil(l)),
         "PACK" => format!("{} Pack", ceil(l)),
         other => {
-            notes.push(format!("{label}: container \"{other}\" is not known; counted as Full Trays"));
+            notes.push(format!(
+                "{label}: container \"{other}\" is not known; counted as Full Trays"
+            ));
             full_tray_mix(l, r)
         }
     };
@@ -425,9 +474,18 @@ fn part_line(
     }
     // Frozen items bought by the case (Excel column O = pieces, or dough for breads, ÷ case size J).
     if p.case_size > 0.0 && unit != "oz" {
-        let base = if p.per_bread > 1.0 { total / p.per_bread } else { amount };
+        let base = if p.per_bread > 1.0 {
+            total / p.per_bread
+        } else {
+            amount
+        };
         let cs = base / p.case_size;
-        work.push_str(&format!("; {} ÷ {} per case = {} Cs", trim(base), trim(p.case_size), trim(cs)));
+        work.push_str(&format!(
+            "; {} ÷ {} per case = {} Cs",
+            trim(base),
+            trim(p.case_size),
+            trim(cs)
+        ));
         text.push_str(&format!(" ({} Cs)", trim1(cs)));
     }
     if packaging == Packaging::Vacuum && container == "FT" {
@@ -471,7 +529,9 @@ pub fn calculate(event_guests: i64, pick: &Pick, items: &[FoodItem], r: &Rules) 
         notes: vec![],
     };
     let Some(f) = find(items, pick) else {
-        line.notes.push("Not in the food table (the Excel or past events), so nothing is calculated".into());
+        line.notes.push(
+            "Not in the food table (the Excel or past events), so nothing is calculated".into(),
+        );
         return line;
     };
     line.found = true;
@@ -481,10 +541,17 @@ pub fn calculate(event_guests: i64, pick: &Pick, items: &[FoodItem], r: &Rules) 
         _ => format!("{} (average of past events)", f.course),
     };
     let (course, kind) = course_style(&pick.style);
-    if f.source == "excel" && ((!course.is_empty() && f.course != course) || (!kind.is_empty() && f.style != kind)) {
+    if f.source == "excel"
+        && ((!course.is_empty() && f.course != course) || (!kind.is_empty() && f.style != kind))
+    {
         line.notes.push(format!(
             "The Excel has no {} row for this item; the {} {} row is used",
-            [course, kind].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" "),
+            [course, kind]
+                .iter()
+                .filter(|s| !s.is_empty())
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" "),
             f.course,
             f.style
         ));
@@ -504,7 +571,9 @@ pub fn calculate(event_guests: i64, pick: &Pick, items: &[FoodItem], r: &Rules) 
     }
     if f.parts_only && !mos {
         let (_, work) = part_line(f, &f.part, guests, pick.packaging, r, &mut vec![]);
-        line.working.push(format!("{work} (the dish total; staff write its parts below)"));
+        line.working.push(format!(
+            "{work} (the dish total; staff write its parts below)"
+        ));
     }
     parts.extend(f.components.iter().filter(|c| mos || !c.mos_only));
     for p in parts {
@@ -517,12 +586,22 @@ pub fn calculate(event_guests: i64, pick: &Pick, items: &[FoodItem], r: &Rules) 
             notes.push(format!("Excel fix: {fx}"));
         }
         if !p.status.is_empty() && p.status != "Approved" {
-            let who = if p.name.is_empty() { f.item.as_str() } else { p.name.as_str() };
+            let who = if p.name.is_empty() {
+                f.item.as_str()
+            } else {
+                p.name.as_str()
+            };
             notes.push(format!("{who}: Excel status is \"{}\"", p.status));
         }
     }
     if f.source == "site" {
-        notes.push(f.part.fixes.first().cloned().unwrap_or_else(|| "Not in the Excel".into()));
+        notes.push(
+            f.part
+                .fixes
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "Not in the Excel".into()),
+        );
         notes.retain(|n| !n.starts_with("Excel fix: Not in the Excel"));
     }
     if pick.packaging != Packaging::Tray && !f.part.container.eq_ignore_ascii_case("FT") {
@@ -536,7 +615,10 @@ pub fn calculate(event_guests: i64, pick: &Pick, items: &[FoodItem], r: &Rules) 
 pub fn report(event_guests: i64, picks: &[Pick], items: &[FoodItem], r: &Rules) -> Report {
     Report {
         guests: event_guests,
-        lines: picks.iter().map(|p| calculate(event_guests, p, items, r)).collect(),
+        lines: picks
+            .iter()
+            .map(|p| calculate(event_guests, p, items, r))
+            .collect(),
     }
 }
 
@@ -566,7 +648,11 @@ mod tests {
         }
     }
     fn pick(item: &str, style: &str) -> Pick {
-        Pick { item: item.into(), style: style.into(), ..Default::default() }
+        Pick {
+            item: item.into(),
+            style: style.into(),
+            ..Default::default()
+        }
     }
     const BUTLER: &str = "Appetizer - Butler Style - (X - Servers)";
     const MAIN: &str = "Main Course - Buffet Style - (X - Station)";
@@ -606,42 +692,85 @@ mod tests {
     fn insert_pans_and_vacuum_seals_match_staff() {
         // Chicken Sindhi Biryani (row 432): 8 oz, 15 lb per FT. 130 guests → 4.33 FT; staff wrote
         // "4.3 FT --> 6 Insert Pan".
-        let items = vec![food("Chicken Sindhi Biryani", "Main Course", "Buffet", part(8.0, "oz", 15.0, "FT"))];
+        let items = vec![food(
+            "Chicken Sindhi Biryani",
+            "Main Course",
+            "Buffet",
+            part(8.0, "oz", 15.0, "FT"),
+        )];
         let mut pk = pick("Chicken Sindhi Biryani", MAIN);
         pk.packaging = Packaging::Insert;
         let r = Rules::default();
-        assert_eq!(calculate(130, &pk, &items, &r).text, "4.3 FT --> 6 Insert Pan");
+        assert_eq!(
+            calculate(130, &pk, &items, &r).text,
+            "4.3 FT --> 6 Insert Pan"
+        );
         pk.packaging = Packaging::Vacuum;
         // 4.33 × 5/3 = 7.2 → 8
-        assert_eq!(calculate(130, &pk, &items, &r).text, "4.3 FT --> 8 Vacuum Seal (Cold)");
+        assert_eq!(
+            calculate(130, &pk, &items, &r).text,
+            "4.3 FT --> 8 Vacuum Seal (Cold)"
+        );
     }
 
     #[test]
     fn pieces_round_to_tens_and_components_follow() {
         // Spring roll: 1.5 pc, 90 per FT, with 0.16 oz sweet chili sauce in QT (2 lb). 300 guests:
         // 450 pcs ÷ 90 = 5 FT; sauce 48 oz = 3 lb ÷ 2 = 1.5 → 2 QT.
-        let mut f = food("Vegetable Spring Roll", "Appetizer", "Display", part(1.5, "pc", 90.0, "FT"));
+        let mut f = food(
+            "Vegetable Spring Roll",
+            "Appetizer",
+            "Display",
+            part(1.5, "pc", 90.0, "FT"),
+        );
         let mut sauce = part(0.16, "oz", 2.0, "QT");
         sauce.name = "Sweet Chili Sauce".into();
         f.components.push(sauce);
-        let l = calculate(300, &pick("Vegetable Spring Roll", "Appetizer - Display Station - (X - Station)"), &[f], &Rules::default());
-        assert_eq!(l.lines, vec!["5 Full Trays 450 Pcs", "2 QT Sweet Chili Sauce"]);
+        let l = calculate(
+            300,
+            &pick(
+                "Vegetable Spring Roll",
+                "Appetizer - Display Station - (X - Station)",
+            ),
+            &[f],
+            &Rules::default(),
+        );
+        assert_eq!(
+            l.lines,
+            vec!["5 Full Trays 450 Pcs", "2 QT Sweet Chili Sauce"]
+        );
         assert_eq!(l.text, "5 Full Trays 450 Pcs\n2 QT Sweet Chili Sauce");
         let mut odd = food("Samosa", "Appetizer", "Buffet", part(2.0, "pc", 45.0, "FT"));
         odd.part.portion = Some(1.5);
-        assert_eq!(calculate(31, &pick("Samosa", ""), &[odd], &Rules::default()).text, "1 Full & 1 Small Tray 50 Pcs");
+        assert_eq!(
+            calculate(31, &pick("Samosa", ""), &[odd], &Rules::default()).text,
+            "1 Full & 1 Small Tray 50 Pcs"
+        );
     }
 
     #[test]
     fn piece_containers_are_not_counted_twice() {
-        let f = food("Malai Falooda", "Dessert", "Action", part(1.2, "pc", 1.0, "Pcs"));
-        assert_eq!(calculate(150, &pick("Malai Falooda", ""), &[f], &Rules::default()).text, "180 Pcs");
+        let f = food(
+            "Malai Falooda",
+            "Dessert",
+            "Action",
+            part(1.2, "pc", 1.0, "Pcs"),
+        );
+        assert_eq!(
+            calculate(150, &pick("Malai Falooda", ""), &[f], &Rules::default()).text,
+            "180 Pcs"
+        );
     }
 
     #[test]
     fn parts_only_items_and_cases() {
         // Malai Kofta: the item row is the dish total; staff write the sauce and the balls.
-        let mut f = food("Malai Kofta", "Main Course", "Buffet", part(3.6, "oz", 11.25, "FT"));
+        let mut f = food(
+            "Malai Kofta",
+            "Main Course",
+            "Buffet",
+            part(3.6, "oz", 11.25, "FT"),
+        );
         let mut sauce = part(2.4, "oz", 7.5, "MT");
         sauce.name = "Malai Kofta Sauce".into();
         let mut balls = part(1.2, "pc", 60.0, "FT");
@@ -649,10 +778,21 @@ mod tests {
         f.components = vec![sauce, balls];
         f.parts_only = true;
         let l = calculate(100, &pick("Malai Kofta", MAIN), &[f], &Rules::default());
-        assert_eq!(l.lines, vec!["2 Medium Trays Malai Kofta Sauce", "2 Full Trays Kofta Balls 120 Pcs"]);
+        assert_eq!(
+            l.lines,
+            vec![
+                "2 Medium Trays Malai Kofta Sauce",
+                "2 Full Trays Kofta Balls 120 Pcs"
+            ]
+        );
         assert!(l.working[0].contains("dish total"), "{:?}", l.working);
         // Punjabi Samosa (row 73): 1.5 pc, 45 per FT, 96 per case. 200 guests: 300 pcs ÷ 96 = 3.1 Cs.
-        let mut s = food("Punjabi Samosa", "Appetizer", "Buffet", part(1.5, "pc", 45.0, "FT"));
+        let mut s = food(
+            "Punjabi Samosa",
+            "Appetizer",
+            "Buffet",
+            part(1.5, "pc", 45.0, "FT"),
+        );
         s.part.case_size = 96.0;
         let l = calculate(200, &pick("Punjabi Samosa", ""), &[s], &Rules::default());
         assert_eq!(l.text, "6 Full & 1 Medium Tray 300 Pcs (3.1 Cs)");
@@ -661,8 +801,22 @@ mod tests {
     #[test]
     fn column_g_without_16_is_followed() {
         // Chicken Seekh Kabab (row 649): 3.4 oz, G = F, 85 per Medium Tray. 100 guests: 340 ÷ 85 = 4 MT.
-        let f = food("Chicken Seekh Kabab", "Main Course", "Buffet", part(3.4, "n", 85.0, "MT"));
-        assert_eq!(calculate(100, &pick("Chicken Seekh Kabab", MAIN), &[f], &Rules::default()).text, "4 Medium Trays");
+        let f = food(
+            "Chicken Seekh Kabab",
+            "Main Course",
+            "Buffet",
+            part(3.4, "n", 85.0, "MT"),
+        );
+        assert_eq!(
+            calculate(
+                100,
+                &pick("Chicken Seekh Kabab", MAIN),
+                &[f],
+                &Rules::default()
+            )
+            .text,
+            "4 Medium Trays"
+        );
     }
 
     #[test]
@@ -672,32 +826,58 @@ mod tests {
         p.per_bread = 3.0;
         p.h_is_pieces = true;
         let f = food("Tandoori Naan", "Main Course", "Buffet", p);
-        assert_eq!(calculate(100, &pick("Tandoori Naan", MAIN), &[f], &Rules::default()).text, "4 Full Trays (87 Dough)");
+        assert_eq!(
+            calculate(100, &pick("Tandoori Naan", MAIN), &[f], &Rules::default()).text,
+            "4 Full Trays (87 Dough)"
+        );
         // Assorted Naan (row 658): H = 21 dough per tray. 100 guests: 260 ÷ 3 = 86.7 dough ÷ 21 = 4.13 FT.
         let mut a = part(2.6, "pc", 21.0, "FT");
         a.per_bread = 3.0;
         let f = food("Assorted Naan", "Main Course", "Buffet", a);
-        assert_eq!(calculate(100, &pick("Assorted Naan", MAIN), &[f], &Rules::default()).text, "4 Full & 1 Small Tray (87 Dough)");
+        assert_eq!(
+            calculate(100, &pick("Assorted Naan", MAIN), &[f], &Rules::default()).text,
+            "4 Full & 1 Small Tray (87 Dough)"
+        );
     }
 
     #[test]
     fn cups_and_garnish() {
         // Garnish 0.32 oz × 30 = 9.6 oz = 0.6 lb in 16 oz cups (H = 1 lb) → one 16 Oz cup; 0.08 oz × 300 = 1.5 lb
         // in 8 oz cups (H = 0.5) → 3 cups.
-        let mut f = food("Garnish", "Main Course", "Buffet", part(0.32, "oz", 1.0, "16 Oz"));
+        let mut f = food(
+            "Garnish",
+            "Main Course",
+            "Buffet",
+            part(0.32, "oz", 1.0, "16 Oz"),
+        );
         f.part.name = String::new();
         let mut cm = part(0.08, "oz", 0.5, "8 Oz");
         cm.name = "Chaat Masala".into();
         f.components.push(cm);
         let r = Rules::default();
-        assert_eq!(calculate(30, &pick("Garnish", MAIN), std::slice::from_ref(&f), &r).lines[0], "16 Oz");
-        assert_eq!(calculate(300, &pick("Garnish", MAIN), &[f], &r).lines[1], "3 X 8 Oz Chaat Masala");
+        assert_eq!(
+            calculate(30, &pick("Garnish", MAIN), std::slice::from_ref(&f), &r).lines[0],
+            "16 Oz"
+        );
+        assert_eq!(
+            calculate(300, &pick("Garnish", MAIN), &[f], &r).lines[1],
+            "3 X 8 Oz Chaat Masala"
+        );
     }
 
     #[test]
     fn made_on_site_swaps_in_raw_ingredients() {
-        let mut f = food("Vegetable Pakora", "Appetizer", "Butler", part(3.2, "oz", 7.5, "FT"));
-        for (n, d, h, c, mos) in [("Vegetable", 2.8, 10.0, "FT", true), ("Besan", 1.28, 12.5, "FT", true), ("Chaat Masala", 0.08, 0.5, "8 Oz", false)] {
+        let mut f = food(
+            "Vegetable Pakora",
+            "Appetizer",
+            "Butler",
+            part(3.2, "oz", 7.5, "FT"),
+        );
+        for (n, d, h, c, mos) in [
+            ("Vegetable", 2.8, 10.0, "FT", true),
+            ("Besan", 1.28, 12.5, "FT", true),
+            ("Chaat Masala", 0.08, 0.5, "8 Oz", false),
+        ] {
             let mut p = part(d, "oz", h, c);
             p.name = n.into();
             p.mos_only = mos;
@@ -712,67 +892,139 @@ mod tests {
         pk.mos = true;
         // Vegetable 280 oz = 17.5 lb ÷ 10 = 1.75 → 2 FT; besan 8 lb ÷ 12.5 = 0.64 → 1 Medium Tray.
         let l = calculate(100, &pk, &items, &r);
-        assert_eq!(l.lines, vec!["2 Full Trays Vegetable", "1 Medium Tray Besan", "8 Oz Chaat Masala"]);
+        assert_eq!(
+            l.lines,
+            vec![
+                "2 Full Trays Vegetable",
+                "1 Medium Tray Besan",
+                "8 Oz Chaat Masala"
+            ]
+        );
     }
 
     #[test]
     fn drinks_in_gallons_and_medium_tray_bbq() {
         let r = Rules::default();
-        let mut drink = food("Mango Lassi", "Cold Beverage", "Display", part(6.0, "oz", 0.0, "QT"));
+        let mut drink = food(
+            "Mango Lassi",
+            "Cold Beverage",
+            "Display",
+            part(6.0, "oz", 0.0, "QT"),
+        );
         drink.part.capacity = None;
         // 100 × 6 oz = 600 oz ÷ 128 = 4.7 → 5 Gallon
-        assert_eq!(calculate(100, &pick("Mango Lassi", ""), &[drink], &r).text, "5 Gallon");
+        assert_eq!(
+            calculate(100, &pick("Mango Lassi", ""), &[drink], &r).text,
+            "5 Gallon"
+        );
         let mut bbq = part(5.6, "oz", 10.0, "MT");
         bbq.meat_per_tray = 10.0;
         // 100 × 5.6 = 560 oz = 35 lb ÷ 10 = 3.5 MT → 3 Medium & 1 Small; meat 35 lb.
         let items = [food("Chicken Malai Boti", "Main Course", "Buffet", bbq)];
-        assert_eq!(calculate(100, &pick("Chicken Malai Boti", MAIN), &items, &r).text, "3 Medium & 1 Small Tray (35 Lb)");
+        assert_eq!(
+            calculate(100, &pick("Chicken Malai Boti", MAIN), &items, &r).text,
+            "3 Medium & 1 Small Tray (35 Lb)"
+        );
     }
 
     #[test]
     fn finds_the_row_for_the_style_and_flags_the_rest() {
         let items = vec![
-            food("Punjabi Samosa", "Appetizer", "Buffet", part(1.5, "pc", 45.0, "FT")),
-            food("Punjabi Samosa", "Appetizer", "Butler", part(1.5, "pc", 90.0, "FT")),
+            food(
+                "Punjabi Samosa",
+                "Appetizer",
+                "Buffet",
+                part(1.5, "pc", 45.0, "FT"),
+            ),
+            food(
+                "Punjabi Samosa",
+                "Appetizer",
+                "Butler",
+                part(1.5, "pc", 90.0, "FT"),
+            ),
         ];
-        assert_eq!(find(&items, &pick("Punjabi Samosa - (MOS)", BUTLER)).unwrap().style, "Butler");
-        assert_eq!(find(&items, &pick("punjabi samosa", "Appetizer - Display Station")).unwrap().style, "Buffet");
-        let l = calculate(90, &pick("Punjabi Samosa", "Appetizer - Display Station"), &items, &Rules::default());
-        assert!(l.notes.iter().any(|n| n.contains("no Appetizer Display row")), "{:?}", l.notes);
+        assert_eq!(
+            find(&items, &pick("Punjabi Samosa - (MOS)", BUTLER))
+                .unwrap()
+                .style,
+            "Butler"
+        );
+        assert_eq!(
+            find(
+                &items,
+                &pick("punjabi samosa", "Appetizer - Display Station")
+            )
+            .unwrap()
+            .style,
+            "Buffet"
+        );
+        let l = calculate(
+            90,
+            &pick("Punjabi Samosa", "Appetizer - Display Station"),
+            &items,
+            &Rules::default(),
+        );
+        assert!(
+            l.notes
+                .iter()
+                .any(|n| n.contains("no Appetizer Display row")),
+            "{:?}",
+            l.notes
+        );
         let none = calculate(90, &pick("Unknown Dish", BUTLER), &items, &Rules::default());
         assert!(!none.found && none.lines.is_empty());
     }
 
     #[test]
     fn past_event_averages_fill_gaps() {
-        let mut f = food("Mini Punjabi Samosa", "Appetizer", "", Part {
-            portion: Some(0.0152),
-            unit: "ft".into(),
-            per_bread: 1.0,
-            capacity: Some(1.0),
-            container: "FT".into(),
-            fixes: vec!["Not in the Excel: median of 9 past event lines".into()],
-            ..Default::default()
-        });
+        let mut f = food(
+            "Mini Punjabi Samosa",
+            "Appetizer",
+            "",
+            Part {
+                portion: Some(0.0152),
+                unit: "ft".into(),
+                per_bread: 1.0,
+                capacity: Some(1.0),
+                container: "FT".into(),
+                fixes: vec!["Not in the Excel: median of 9 past event lines".into()],
+                ..Default::default()
+            },
+        );
         f.source = "site".into();
         f.pieces_per_guest = 1.735;
         // 200 × 0.0152 = 3.04 FT → 3 Full & 1 Small; 347 pcs → 350.
-        let l = calculate(200, &pick("Mini Punjabi Samosa", BUTLER), &[f], &Rules::default());
+        let l = calculate(
+            200,
+            &pick("Mini Punjabi Samosa", BUTLER),
+            &[f],
+            &Rules::default(),
+        );
         assert_eq!(l.text, "3 Full & 1 Small Tray 350 Pcs");
         assert_eq!(l.source, "site");
-        assert!(l.notes.iter().any(|n| n.contains("median of 9")), "{:?}", l.notes);
+        assert!(
+            l.notes.iter().any(|n| n.contains("median of 9")),
+            "{:?}",
+            l.notes
+        );
     }
 
     #[test]
     fn the_seeded_food_table_reads_and_calculates() {
-        let items: Vec<FoodItem> = serde_json::from_str(include_str!("../seed/food_items.json")).unwrap();
+        let items: Vec<FoodItem> =
+            serde_json::from_str(include_str!("../seed/food_items.json")).unwrap();
         assert!(items.len() > 700, "{}", items.len());
         let r = Rules::default();
         for f in &items {
             let style = format!("{} - {} Style", f.course, f.style);
             let l = calculate(100, &pick(&f.item, &style), &items, &r);
             assert!(l.found, "{}", f.item);
-            assert!(!l.text.contains("NaN") && !l.text.contains("inf"), "{}: {}", f.item, l.text);
+            assert!(
+                !l.text.contains("NaN") && !l.text.contains("inf"),
+                "{}: {}",
+                f.item,
+                l.text
+            );
         }
         // Vegetable Pakora, butler, 100 guests: row 233 is 3.2 oz, 7.5 lb per Full Tray → 2.67 FT.
         let l = calculate(100, &pick("Vegetable Pakora", BUTLER), &items, &r);
@@ -783,8 +1035,14 @@ mod tests {
     #[test]
     fn course_and_style_from_picklist_names() {
         assert_eq!(course_style(BUTLER), ("Appetizer", "Butler"));
-        assert_eq!(course_style("Main Course - Buffet Style - 2 Stations"), ("Main Course", "Buffet"));
-        assert_eq!(course_style("Dessert - Display Station"), ("Dessert", "Display"));
+        assert_eq!(
+            course_style("Main Course - Buffet Style - 2 Stations"),
+            ("Main Course", "Buffet")
+        );
+        assert_eq!(
+            course_style("Dessert - Display Station"),
+            ("Dessert", "Display")
+        );
         assert_eq!(norm("Chicken Pakora - (MOS) (Plated)"), "chickenpakora");
     }
 }

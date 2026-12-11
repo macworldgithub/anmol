@@ -943,7 +943,8 @@ fn check_record(i: &RecordInput) -> AppResult<()> {
 /// calculators, so their `data` is checked here.
 fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
     use crate::serviceware::{Per, Rule, Template};
-    let unreadable = |e: serde_json::Error| AppError::field("data", &format!("can't be read ({e})"));
+    let unreadable =
+        |e: serde_json::Error| AppError::field("data", &format!("can't be read ({e})"));
     let mut e = Errors::default();
     match section {
         "ware_template" => {
@@ -988,12 +989,18 @@ fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
             if r.min < 0 {
                 e.add("min", "can't be negative");
             }
-            for (f, v) in [("piece", &r.piece), ("style", &r.style), ("item", &r.item), ("of", &r.of)] {
+            for (f, v) in [
+                ("piece", &r.piece),
+                ("style", &r.style),
+                ("item", &r.item),
+                ("of", &r.of),
+            ] {
                 e.max_len(f, v, 200);
             }
         }
         "food_item" => {
-            let f: crate::catering::FoodItem = serde_json::from_value(data.clone()).map_err(unreadable)?;
+            let f: crate::catering::FoodItem =
+                serde_json::from_value(data.clone()).map_err(unreadable)?;
             if f.item.trim().is_empty() {
                 e.add("item", "can't be blank");
             }
@@ -1005,7 +1012,11 @@ fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
                 if p.capacity.is_some_and(|x| !x.is_finite() || x <= 0.0) {
                     e.add("capacity", "must be greater than 0");
                 }
-                if !p.per_bread.is_finite() || p.per_bread < 0.0 || !p.meat_per_tray.is_finite() || p.meat_per_tray < 0.0 {
+                if !p.per_bread.is_finite()
+                    || p.per_bread < 0.0
+                    || !p.meat_per_tray.is_finite()
+                    || p.meat_per_tray < 0.0
+                {
                     e.add("per_bread", "can't be negative");
                 }
             }
@@ -1014,11 +1025,16 @@ fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
             }
         }
         "food_rule" => {
-            let r: crate::catering::Rules = serde_json::from_value(data.clone()).map_err(unreadable)?;
+            let r: crate::catering::Rules =
+                serde_json::from_value(data.clone()).map_err(unreadable)?;
             if !(r.small_max > 0.0 && r.small_max <= r.medium_max && r.medium_max < 1.0) {
                 e.add("medium_max", "must be between small_max and 1");
             }
-            for (f, v) in [("insert_per_ft", r.insert_per_ft), ("vacuum_per_ft", r.vacuum_per_ft), ("oz_per_gallon", r.oz_per_gallon)] {
+            for (f, v) in [
+                ("insert_per_ft", r.insert_per_ft),
+                ("vacuum_per_ft", r.vacuum_per_ft),
+                ("oz_per_gallon", r.oz_per_gallon),
+            ] {
                 if !v.is_finite() || v <= 0.0 {
                     e.add(f, "must be greater than 0");
                 }

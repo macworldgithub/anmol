@@ -970,8 +970,22 @@ async fn serviceware_counts_from_rules() {
 
     // The seed has the butler templates and the three default rules (tong and ramekin per plate, teaspoon per
     // ramekin). Templates and rules are checked so the calculator can read them; only admins may change them.
-    assert!(t.get("/settings/records/ware_template").await.as_array().unwrap().len() >= 4);
-    assert_eq!(t.get("/settings/records/ware_rule").await.as_array().unwrap().len(), 3);
+    assert!(
+        t.get("/settings/records/ware_template")
+            .await
+            .as_array()
+            .unwrap()
+            .len()
+            >= 4
+    );
+    assert_eq!(
+        t.get("/settings/records/ware_rule")
+            .await
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
     let (s, e) = t
         .call(
             Method::POST,
@@ -1011,10 +1025,22 @@ async fn serviceware_counts_from_rules() {
 
     // No rule yet for the napkins, tray and label holder: those lines must stay "(X)".
     for (name, data) in [
-        ("Butler servers: 1 per 25 guests", json!({ "kind": "unit", "style": "Butler", "every": 25, "min": 1 })),
-        ("Slate plate: 1 per server", json!({ "piece": "Slate Plate", "per": "unit" })),
-        ("Gloves: 2 per server", json!({ "piece": "Gloves", "per": "unit", "times": 2 })),
-        ("Disposable plate: 1 per guest", json!({ "piece": "Disposable", "per": "guest" })),
+        (
+            "Butler servers: 1 per 25 guests",
+            json!({ "kind": "unit", "style": "Butler", "every": 25, "min": 1 }),
+        ),
+        (
+            "Slate plate: 1 per server",
+            json!({ "piece": "Slate Plate", "per": "unit" }),
+        ),
+        (
+            "Gloves: 2 per server",
+            json!({ "piece": "Gloves", "per": "unit", "times": 2 }),
+        ),
+        (
+            "Disposable plate: 1 per guest",
+            json!({ "piece": "Disposable", "per": "guest" }),
+        ),
     ] {
         let (s, v) = t
             .call(
@@ -1051,7 +1077,10 @@ async fn serviceware_counts_from_rules() {
             Some(json!({ "item_id": id_of("Garden Salad"), "style": style, "guest_count": 50 })),
         )
         .await;
-    assert_eq!((s, salad["guest_count"].as_i64()), (StatusCode::CREATED, Some(50)));
+    assert_eq!(
+        (s, salad["guest_count"].as_i64()),
+        (StatusCode::CREATED, Some(50))
+    );
     let (s, aloo) = t
         .call(
             Method::POST,
@@ -1074,7 +1103,10 @@ async fn serviceware_counts_from_rules() {
         "(16) White Cotton Gloves\n(X) 5\" Black Cocktail Napkins\n(X) 10\" Round Chrome Tray\n(X) Mini Label Holder"
     );
     assert_eq!(blocks[0]["complete"], false);
-    assert_eq!(blocks[0]["lines"][1]["note"], "No count rule for this piece yet");
+    assert_eq!(
+        blocks[0]["lines"][1]["note"],
+        "No count rule for this piece yet"
+    );
     // The item: 8 plates, and (from the seeded rules) a tong and a ramekin per plate, a teaspoon per ramekin.
     assert_eq!(blocks[1]["selection_id"], m["id"]);
     assert_eq!(
@@ -1084,8 +1116,14 @@ async fn serviceware_counts_from_rules() {
     assert_eq!(blocks[1]["complete"], true);
     // Serviceware comes before disposables; the salad is for its own 50 guests.
     assert_eq!(blocks[2]["selection_id"], salad["id"]);
-    assert_eq!((blocks[2]["ware"].as_str(), blocks[2]["guests"].as_i64()), (Some("Disposable Guestware"), Some(50)));
-    assert_eq!(blocks[2]["text"], "(50) 3X3 Disposable Clear Wavy Edge Plate");
+    assert_eq!(
+        (blocks[2]["ware"].as_str(), blocks[2]["guests"].as_i64()),
+        (Some("Disposable Guestware"), Some(50))
+    );
+    assert_eq!(
+        blocks[2]["text"],
+        "(50) 3X3 Disposable Clear Wavy Edge Plate"
+    );
     // A styled item with no template is listed, not silently dropped.
     assert_eq!(r["missing"].as_array().unwrap().len(), 1);
     assert_eq!(r["missing"][0]["selection_id"], aloo["id"]);
@@ -1104,7 +1142,9 @@ async fn serviceware_counts_from_rules() {
         .call(Method::GET, "/serviceware/preview?guests=-5", None)
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["style"].is_string());
+    assert!(
+        e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["style"].is_string()
+    );
     t.done().await;
 }
 
@@ -1125,7 +1165,14 @@ async fn catering_amounts_from_the_excel() {
 
     // The food table is seeded from the Excel; records are checked so the calculator can read them, and only
     // admins may change them.
-    assert!(t.get("/settings/records/food_item").await.as_array().unwrap().len() > 700);
+    assert!(
+        t.get("/settings/records/food_item")
+            .await
+            .as_array()
+            .unwrap()
+            .len()
+            > 700
+    );
     let (s, e) = t
         .call(
             Method::POST,
@@ -1145,7 +1192,10 @@ async fn catering_amounts_from_the_excel() {
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(e["error"]["fields"]["medium_max"].is_string() && e["error"]["fields"]["round_pieces"].is_string());
+    assert!(
+        e["error"]["fields"]["medium_max"].is_string()
+            && e["error"]["fields"]["round_pieces"].is_string()
+    );
     let sam = t.other(SAM).await;
     let (s, _) = sam
         .call(
@@ -1164,7 +1214,10 @@ async fn catering_amounts_from_the_excel() {
             Some(json!({ "item_id": id_of("Vegetable Pakora"), "style": style })),
         )
         .await;
-    assert_eq!((s, veg["mos"].as_bool(), veg["packaging"].as_str()), (StatusCode::CREATED, Some(false), Some("tray")));
+    assert_eq!(
+        (s, veg["mos"].as_bool(), veg["packaging"].as_str()),
+        (StatusCode::CREATED, Some(false), Some("tray"))
+    );
     let (s, chicken) = t
         .call(
             Method::POST,
@@ -1172,12 +1225,17 @@ async fn catering_amounts_from_the_excel() {
             Some(json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "insert" })),
         )
         .await;
-    assert_eq!((s, chicken["packaging"].as_str()), (StatusCode::CREATED, Some("insert")));
+    assert_eq!(
+        (s, chicken["packaging"].as_str()),
+        (StatusCode::CREATED, Some("insert"))
+    );
     let (s, _) = t
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "boxes" })),
+            Some(
+                json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "boxes" }),
+            ),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -1200,9 +1258,15 @@ async fn catering_amounts_from_the_excel() {
     assert_eq!(lines[0]["lines"][0], "5 Full & 1 Small Tray");
     // Chicken Pakora, butler (row 171): 3.3 pc × 200 = 660 pcs ÷ 100 = 6.6 FT; × 4/3 = 8.8 → 9 insert pans;
     // meat 7 lb × 6.6 = 46.2 → 47 lb.
-    assert_eq!(lines[1]["lines"][0], "6.6 FT --> 9 Insert Pan (47 Lb) 660 Pcs");
+    assert_eq!(
+        lines[1]["lines"][0],
+        "6.6 FT --> 9 Insert Pan (47 Lb) 660 Pcs"
+    );
     // Not in the Excel or past events: listed, not calculated.
-    assert_eq!((lines[2]["pick_id"].clone(), lines[2]["found"].as_bool()), (odd["id"].clone(), Some(false)));
+    assert_eq!(
+        (lines[2]["pick_id"].clone(), lines[2]["found"].as_bool()),
+        (odd["id"].clone(), Some(false))
+    );
     assert!(lines[2]["lines"].as_array().unwrap().is_empty());
 
     // Made on site: the raw ingredients (besan) replace the cooked trays.
@@ -1216,11 +1280,21 @@ async fn catering_amounts_from_the_excel() {
     assert_eq!((s, m["mos"].as_bool()), (StatusCode::OK, Some(true)));
     let r = t.get("/events/1009/catering").await;
     let first = r["lines"][0]["lines"].as_array().unwrap();
-    assert!(first.iter().all(|l| !l.as_str().unwrap().contains("Full & 1 Small Tray")), "{r}");
-    assert!(first.iter().any(|l| l.as_str().unwrap().ends_with("Besan")), "{r}");
+    assert!(
+        first
+            .iter()
+            .all(|l| !l.as_str().unwrap().contains("Full & 1 Small Tray")),
+        "{r}"
+    );
+    assert!(
+        first.iter().any(|l| l.as_str().unwrap().ends_with("Besan")),
+        "{r}"
+    );
 
     // Trying without an event; everyone may try; the input is checked. 100 × 6 oz = 600 oz ÷ 128 → 5 gallons.
-    let p = sam.get("/catering/preview?guests=100&item=Mango%20Lassi&style=Cold%20Beverage").await;
+    let p = sam
+        .get("/catering/preview?guests=100&item=Mango%20Lassi&style=Cold%20Beverage")
+        .await;
     assert_eq!(p["lines"][0]["text"], "5 Gallon", "{p}");
     let (s, e) = sam
         .call(Method::GET, "/catering/preview?guests=-5", None)
