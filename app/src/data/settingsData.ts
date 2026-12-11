@@ -95,3 +95,14 @@ export const WARE_RULES: [string, Record<string, unknown>][] = [
   ['Ramekin: 1 per plate for each sauce', { piece: 'Ramekin|Remekin', per: 'main', each_sauce: true }],
   ['Teaspoon: 1 per ramekin', { piece: 'Teaspoon', per: 'piece', of: 'Ramekin|Remekin' }],
 ]
+
+/* ---------- Catering calculator (settings sections `food_item` and `food_rule`) ---------- */
+/** What the Excel does not say, taken from 221 closed events (research/MENU_CALCULATOR_RESEARCH.md §14). */
+export const FOOD_RULES = {
+  small_max: 1 / 3, // leftover above whole Full Trays up to this: add a Small Tray (a Small holds 1/3 of a Full)
+  medium_max: 2 / 3, // up to this: add a Medium Tray (a Medium holds 2/3 of a Full); above: another Full
+  round_pieces: 10, // piece counts are rounded up to tens
+  insert_per_ft: 4 / 3, // insert pans per Full Tray
+  vacuum_per_ft: 5 / 3, // vacuum seals per Full Tray (food sent cold)
+  oz_per_gallon: 128, // drinks are written in gallons
+}

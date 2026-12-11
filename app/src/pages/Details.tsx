@@ -20,6 +20,8 @@ import { ApiError, del, post, put } from '../api/client'
 import { InlineEdit, type EditField } from './settings/common'
 import { isFoodStyle } from '../api/settings'
 import { ServicewarePanel, type WareReport } from './EventServiceware'
+import { CateringPanel, type CateringReport } from './EventCatering'
+import { PACKAGING, type Packaging } from '../data/catering'
 import { customField, fmt12, me, parseDate, parseMoney, refresh } from '../api/store'
 import {
   fmtSlash, fmtStamp, toDiscussionRow, useApi,
@@ -249,25 +251,29 @@ function DocsTab({ rel, total, due }: { rel: Related; total: number; due: number
     </div>
   )
 }
-type MenuSel = { id: number; item_id: number; name: string; quantity: number; unit_price: number; notes: string; style: string; guest_count: number | null }
+type MenuSel = { id: number; item_id: number; name: string; quantity: number; unit_price: number; notes: string; style: string; guest_count: number | null; mos: boolean; packaging: Packaging }
 /** Menu items picked for an event (Settings > Menus > Items), with quantity and price. An item's service style
- *  (a food picklist such as "Appetizer - Butler Style - (X - Servers)") brings in its serviceware, counted below. */
+ *  (a food picklist such as "Appetizer - Butler Style - (X - Servers)") picks the Excel row for the food amounts
+ *  and brings in its serviceware; both are worked out below. */
 function MenuTab({ eventId }: { eventId: number }) {
   const [rows, reload] = useApi<MenuSel[]>(`/events/${eventId}/menu_selections`)
   const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
+  const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
   const [items] = useApi<{ id: number; name: string }[]>('/settings/records/menu_item')
   const [picklists] = useApi<{ name: string }[]>('/settings/records/picklist_category')
   const [open, setOpen] = useState<number | 'new' | null>(null)
   const [err, setErr] = useState('')
   const list = rows ?? []
   const total = list.reduce((t, r) => t + r.quantity * r.unit_price, 0)
-  const changed = () => { reload(); reloadWare() }
+  const changed = () => { reload(); reloadWare(); reloadFood() }
   const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
   const fields = (r?: MenuSel): EditField[] => [
     ...(r ? [] : [{ name: 'item', label: 'Item', type: 'select' as const, options: (items ?? []).map(i => i.name) }]),
     { name: 'style', label: 'Service style', type: 'select', value: r?.style ?? '',
-      options: [['', 'None (no serviceware)'], ...styles, ...(r?.style && !styles.includes(r.style) ? [r.style] : [])] },
+      options: [['', 'None'], ...styles, ...(r?.style && !styles.includes(r.style) ? [r.style] : [])] },
     { name: 'guest_count', label: 'Guests for this item (blank: all)', type: 'number', value: r?.guest_count ? String(r.guest_count) : '' },
+    { name: 'packaging', label: 'Packed in', type: 'select', value: r?.packaging ?? 'tray', options: PACKAGING },
+    { name: 'mos', label: 'Made on site (send the raw ingredients)', type: 'checkbox', value: r?.mos ?? false },
     { name: 'quantity', label: 'Quantity', type: 'number', value: String(r?.quantity ?? '') },
     { name: 'unit_price', label: 'Price each', value: r ? (r.unit_price / 100).toFixed(2) : '' },
     { name: 'notes', label: 'Notes', value: r?.notes ?? '' },
@@ -275,6 +281,7 @@ function MenuTab({ eventId }: { eventId: number }) {
   const body = (v: Record<string, string>) => ({
     quantity: Number(v.quantity) || 1, unit_price: parseMoney(v.unit_price), notes: v.notes,
     style: v.style, guest_count: v.guest_count.trim() ? Number(v.guest_count) : null,
+    packaging: v.packaging || 'tray', mos: v.mos === 'on',
   })
   const add = (v: Record<string, string>) => post(`/events/${eventId}/menu_selections`, {
     item_id: Number(items?.find(i => i.name === v.item)?.id) || null, ...body(v),
@@ -293,7 +300,10 @@ function MenuTab({ eventId }: { eventId: number }) {
             {list.map(r => [
               <tr key={r.id} className="border-b border-line">
                 <td className="p-2">{r.name}
-                  {(r.style || r.guest_count) && <div className="text-[12px] text-muted">{[r.style, r.guest_count ? `for ${r.guest_count} guests` : ''].filter(Boolean).join(' · ')}</div>}
+                  {(r.style || r.guest_count || r.mos || r.packaging !== 'tray') && <div className="text-[12px] text-muted">{[
+                    r.style, r.guest_count ? `for ${r.guest_count} guests` : '', r.mos ? 'made on site' : '',
+                    r.packaging && r.packaging !== 'tray' ? PACKAGING.find(p => p[0] === r.packaging)?.[1].toLowerCase() : '',
+                  ].filter(Boolean).join(' · ')}</div>}
                 </td>
                 <td className="p-2">{r.quantity}</td><td className="p-2">{money(r.unit_price / 100)}</td>
                 <td className="p-2">{money(r.quantity * r.unit_price / 100)}</td><td className="p-2">{r.notes}</td>
@@ -310,6 +320,7 @@ function MenuTab({ eventId }: { eventId: number }) {
           </tbody>
         </table>
       )}
+      <CateringPanel report={food} />
       <ServicewarePanel report={ware} />
     </div>
   )
@@ -371,8 +382,9 @@ export function EventDetail() {
   const [tab, setTab] = useState('details')
   const rel = useRelated(e ? { kind: 'events', id: e.id } : null)
   if (!e) return <NotFound what="Event" />
-  const c = contactById(e.contactId)!
-  const acc = accountById(c.accountId)
+  // An event may have no contact yet (e.g. created through the API); show blanks instead of failing.
+  const c = contactById(e.contactId)
+  const acc = c ? accountById(c.accountId) : undefined
   const booking = BOOKINGS.find(b => b.id === e.bookingId)
   const locked = e.status === 'closed'
   const paid = rel.payments ? rel.payments.paid / 100 : 0
@@ -409,9 +421,9 @@ export function EventDetail() {
             <div className="bg-white">
               {tab === 'details' && <>
                 <SectionHead>Contacts</SectionHead>
-                <TwoCol left={<Fields rows={[['Account', <NameHover kind="account" id={acc!.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc?.name}</NameHover>]]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span><ContactCard id={c.id} /></div>} />
+                <TwoCol left={<Fields rows={[['Account', acc ? <NameHover kind="account" id={acc.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc.name}</NameHover> : '—']]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span>{c ? <ContactCard id={c.id} /> : <span>—</span>}</div>} />
                 <SectionHead>Additional Details</SectionHead>
-                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', ''], ['Meal Periods', ''], ['Lead Source', e.leadSource], ['Lead', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{c.first} {c.last}</>]]} />}
+                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', ''], ['Meal Periods', ''], ['Lead Source', e.leadSource], ['Lead', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{c ? `${c.first} ${c.last}` : '—'}</>]]} />}
                   right={<Fields labelWidth={160} rows={[['Owner', e.owner], ['Created On', e.created], ['Updated At', e.updated]]} />} />
                 <SectionHead>Financials</SectionHead>
                 <TwoCol left={<Fields rows={[
@@ -431,10 +443,10 @@ export function EventDetail() {
                 <TwoCol className="pl-[0px]" left={<Fields rows={[
                   ['Offsite Location Name', cfv(e, 'Offsite Location Name') || e.offsite ? 'Lakeview Pavilion' : ''],
                   ['Offsite Location Address', cfv(e, 'Offsite Location Address') || (e.offsite?.replace('\n', ', ') ?? '')],
-                  ['Offsite Location Contact', cfv(e, 'Offsite Location Contact') || e.offsite ? `${c.first} ${c.last}` : ''],
+                  ['Offsite Location Contact', cfv(e, 'Offsite Location Contact') || e.offsite ? (c ? `${c.first} ${c.last}` : '') : ''],
                 ]} />} right={<Fields labelWidth={160} rows={[
-                  ['Offsite Location Phone', cfv(e, 'Offsite Location Phone') || e.offsite ? c.phone : ''],
-                  ['Offsite Location Email', cfv(e, 'Offsite Location Email') || e.offsite ? c.email : ''],
+                  ['Offsite Location Phone', cfv(e, 'Offsite Location Phone') || e.offsite ? (c?.phone ?? '') : ''],
+                  ['Offsite Location Email', cfv(e, 'Offsite Location Email') || e.offsite ? (c?.email ?? '') : ''],
                   ['Offsite Location Directions/Notes', cfv(e, 'Offsite Location Directions/Notes')],
                 ]} />} />
                 <SectionHead>Event Timing</SectionHead>

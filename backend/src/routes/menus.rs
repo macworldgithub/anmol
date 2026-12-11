@@ -1,5 +1,6 @@
 //! Menu selections per event (the event's "Menu Selections" tab). Items come from Settings > Menus > Items.
-//! `GET /events/{id}/serviceware` fills the serviceware templates for those items (see `crate::serviceware`).
+//! `GET /events/{id}/serviceware` fills the serviceware templates for those items (see `crate::serviceware`);
+//! `GET /events/{id}/catering` works out how much of each item to send (see `crate::catering`).
 
 use axum::{
     Json, Router,
@@ -20,6 +21,7 @@ use crate::{
     db::{find_all, next_id},
     error::{AppError, AppResult, Errors},
     models::*,
+    catering as food,
     serviceware as ware,
     state::AppState,
 };
@@ -42,6 +44,12 @@ pub struct MenuSelection {
     /// Guests this item is for when it is not the whole event (e.g. a dessert plated for 150 of 380).
     #[serde(default)]
     pub guest_count: Option<i32>,
+    /// Made on site: the raw ingredients are sent instead of the cooked trays (staff write "(MOS)").
+    #[serde(default)]
+    pub mos: bool,
+    /// How the trays are packed: trays, insert pans or vacuum seals (food sent cold).
+    #[serde(default)]
+    pub packaging: food::Packaging,
     #[serde(with = "ts")]
     pub created_at: DateTime<Utc>,
     #[serde(with = "ts")]
@@ -53,6 +61,8 @@ pub fn router() -> Router<AppState> {
         .route("/events/{id}/menu_selections", get(list).post(create))
         .route("/events/{id}/serviceware", get(serviceware))
         .route("/serviceware/preview", get(preview))
+        .route("/events/{id}/catering", get(catering))
+        .route("/catering/preview", get(catering_preview))
         .route("/menu_selections/{id}", put(update).delete(remove))
 }
 
@@ -102,6 +112,10 @@ struct SelectionInput {
     style: String,
     #[serde(default)]
     guest_count: Option<i32>,
+    #[serde(default)]
+    mos: bool,
+    #[serde(default)]
+    packaging: food::Packaging,
 }
 fn one() -> i32 {
     1
@@ -151,6 +165,8 @@ async fn create(
         notes: s.notes.trim().to_string(),
         style: s.style.trim().to_string(),
         guest_count: s.guest_count,
+        mos: s.mos,
+        packaging: s.packaging,
         created_at: now,
         updated_at: now,
     };
@@ -193,6 +209,8 @@ async fn update(
     m.notes = s.notes.trim().to_string();
     m.style = s.style.trim().to_string();
     m.guest_count = s.guest_count;
+    m.mos = s.mos;
+    m.packaging = s.packaging;
     m.updated_at = Utc::now();
     st.db
         .collection::<MenuSelection>("menu_selections")
@@ -247,18 +265,7 @@ async fn serviceware(
     _u: CurrentUser,
     Path(id): Path<i64>,
 ) -> AppResult<Json<ware::Report>> {
-    let e = st
-        .db
-        .collection::<Document>("events")
-        .find_one(doc! { "id": id, "deleted_at": null })
-        .await?
-        .ok_or(AppError::NotFound)?;
-    let guests = match e.get("guest_count") {
-        Some(Bson::Int32(n)) => i64::from(*n),
-        Some(Bson::Int64(n)) => *n,
-        Some(Bson::Double(n)) => *n as i64,
-        _ => 0,
-    };
+    let guests = event_guests(&st, id).await?;
     let picks: Vec<ware::Pick> = find_all::<MenuSelection>(
         &st.db,
         "menu_selections",
@@ -335,4 +342,111 @@ async fn preview(
     };
     let (templates, rules) = ware_setup(&st).await?;
     Ok(Json(ware::report(q.guests, &[pick], &templates, &rules)))
+}
+
+/// The event's guest count (0 when not set); not found when the event does not exist.
+async fn event_guests(st: &AppState, id: i64) -> AppResult<i64> {
+    let e = st
+        .db
+        .collection::<Document>("events")
+        .find_one(doc! { "id": id, "deleted_at": null })
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(match e.get("guest_count") {
+        Some(Bson::Int32(n)) => i64::from(*n),
+        Some(Bson::Int64(n)) => *n,
+        Some(Bson::Double(n)) => *n as i64,
+        _ => 0,
+    })
+}
+
+/// How much of each menu item to send: the Excel's amounts for the guest count, written as the item's long
+/// description. Items not in the food table are listed with a note and nothing calculated.
+async fn catering(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<Json<food::Report>> {
+    let guests = event_guests(&st, id).await?;
+    let picks: Vec<food::Pick> = find_all::<MenuSelection>(
+        &st.db,
+        "menu_selections",
+        doc! { "event_id": id },
+        doc! { "id": 1 },
+    )
+    .await?
+    .into_iter()
+    .map(|m| food::Pick {
+        id: m.id,
+        item: m.name,
+        style: m.style,
+        guests: m.guest_count.map(i64::from),
+        mos: m.mos,
+        packaging: m.packaging,
+    })
+    .collect();
+    let (items, rules) = food_setup(&st).await?;
+    Ok(Json(food::report(guests, &picks, &items, &rules)))
+}
+
+/// The food table and the catering rules in use (Settings > Food Items). Without a rules record the defaults apply.
+async fn food_setup(st: &AppState) -> AppResult<(Vec<food::FoodItem>, food::Rules)> {
+    let recs: Vec<SettingsRecord> = find_all(
+        &st.db,
+        "settings_records",
+        doc! { "section": { "$in": ["food_item", "food_rule"] }, "active": true, "deleted_at": null },
+        doc! { "position": 1, "id": 1 },
+    )
+    .await?;
+    let (mut items, mut rules) = (Vec::new(), None);
+    for r in recs {
+        // Saving checks the data (settings::check_ware); a record that still can't be read is skipped.
+        if r.section == "food_item" {
+            if let Ok(mut f) = serde_json::from_value::<food::FoodItem>(r.data) {
+                f.id = r.id;
+                items.push(f);
+            }
+        } else if rules.is_none() {
+            rules = serde_json::from_value::<food::Rules>(r.data).ok();
+        }
+    }
+    Ok((items, rules.unwrap_or_default()))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct CateringQuery {
+    guests: i64,
+    style: String,
+    item: String,
+    mos: bool,
+    packaging: food::Packaging,
+}
+
+/// Tries the calculator without an event: one food item in one style at a guest count.
+async fn catering_preview(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Query(q): Query<CateringQuery>,
+) -> AppResult<Json<food::Report>> {
+    let mut e = Errors::default();
+    if !(0..=100_000).contains(&q.guests) {
+        e.add("guests", "must be between 0 and 100000");
+    }
+    if q.item.trim().is_empty() {
+        e.add("item", "can't be blank");
+    }
+    e.max_len("style", &q.style, 200);
+    e.max_len("item", &q.item, 200);
+    e.finish()?;
+    let pick = food::Pick {
+        id: 0,
+        item: q.item.trim().to_string(),
+        style: q.style.trim().to_string(),
+        guests: None,
+        mos: q.mos,
+        packaging: q.packaging,
+    };
+    let (items, rules) = food_setup(&st).await?;
+    Ok(Json(food::report(q.guests, &[pick], &items, &rules)))
 }

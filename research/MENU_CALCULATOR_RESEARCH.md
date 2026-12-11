@@ -328,3 +328,68 @@ Every row has 1 large label holder. Spring roll and Malai Boti add 1 mini label 
 
 Until then, staff copy each block into the Alternate (Long) Description by hand. Option (d), the event notes through the official API, can be added if the owner prefers no robot.
 
+
+---
+
+## 13. Catering pass (round 4, 2026-12-11): what the formulas say
+
+Formula census of *Master Catering* (rows 4–1762, 1,675 item and component rows):
+- **F** = C × D on 1,617 rows (16 rows read another row's C, 12 hit `#REF!`). **G** = F/16 (oz to lb) on 1,303 rows, F on 304 piece rows, F/2, /3, /4, /6 or /20 on 42 bread rows (pieces per bread), F/32 on 3 rows. **L** = G/H on 1,508 rows; **L = F/G on 152 beverage rows, which is always 16**. **N** = K × L. **O** = G/J (cases).
+- **Column C is leftover per-row test values** (100 on 759 rows, 414 on 285, then 200, 250, …); components often have a different C from their item. In the app every row uses the event's guest count (or the item's own count).
+- **Components** come in two kinds: sauces and garnish served with the item (QT, 8oz, 16oz), and raw "made on site" ingredients (Vegetable, -Besan, -Cutting) that match the picklists' "(IF MOS)" lines.
+- **Hidden conversion notes in column R** (rows 962–983): `QT → L/7` and `MT → L × 5/7`, i.e. 7 QT = 1 Full Tray and 1 Medium Tray = 5/7 of a Full.
+- **The Tripleseat food picklists look like the Excel at 100 guests, rounded up.** Vegetable Pakora butler: 3.2 oz × 100 = 20 lb ÷ 7.5 = 2.67, picklist says 3 Full Trays; MOS Vegetable 2.8 oz → 1.75 FT, picklist 2 Full Trays; Besan 1.28 oz → 0.64 FT, picklist 1 Full Tray (butler) and 1 Medium Tray (display).
+- Beverages: 6 oz per guest, container QT, no capacity; the true count is oz ÷ 32 per QT (or gallons).
+- Breads: D is pieces of bread per guest, G divides by pieces per bread, H = breads per Full Tray, J = breads per case, O = cases to order.
+- BBQ: Medium Tray, H = K (cooked weight = meat weight per tray).
+
+## 14. Checked against the live site (round 4, 2026-12-11)
+
+**Source.** 221 closed catered events (May–Dec 2026; 476 closed in total, pick-ups and tastings left out), read through the site's own read-only JSON (`/data/documents?documentable_id=<event>&documentable_type=Event` and `/data/picklists?...`) with the saved login profile, headless. Nothing clicked, typed or saved. Raw files: `research/raw/ts_api/` (gitignored, contains client names). 8,991 menu lines: Food 4,285, Equipment 3,162, Service Reps 762, Beverage 550. 114 picklists, 3,752 rows.
+
+**Food amounts (2,318 food lines matched to an Excel row, 202 items):**
+- Staff often write the Excel's fractional Full Trays first, then the real packaging: `4.3 FT --> 6 Insert Pan (26 Lb)`, `11.4 FT --> 19 Vacuum Seal (57 Lb) (Cold)`, `5.9 FT --> 7 Full & 1 Medium Tray`. 210 such lines.
+- Staff ÷ Excel (median): **rice 0.99, bread 0.97, Italian 0.99** (Excel used as is); **vegetable curry 0.89, beef/seafood 0.85, standard curries 0.82, mutton 0.80, BBQ 0.80**. By guests: 100s 0.87, 200s 0.99, 300s 0.88, 400s 0.73, 700s 0.64. So meat dishes and big events get less than the Excel, but no single rule fits.
+- Packaging: about 1.3 insert pans per FT (1.0–1.5 FT → 2 pans, 1.8–2.2 → 3), about 1.65 vacuum seals per FT. Looks like judgement, not a formula.
+- Pieces are rounded to tens on 335 of 353 lines; median 1.67 pieces per guest.
+- Meat: `(N Lb)` = Full Trays × Excel K exactly on 52% of 275 lines; median ratio 1.00.
+- Sauces and garnish go in whole QT (32 oz): ginger 0.34, lemon 0.36, jalapeño 0.37 oz/guest (Excel garnish 0.32); chutneys 0.43 (Excel 0.64); whipped yogurt 0.58; sweet chili 0.52.
+- Picklist defaults vs Excel at 100 guests: 126 = rounded up, 49 = rounded, 95 other, 272 have no Excel row.
+- Drinks: `N Gallon`, `N Bucket N QT`, `N Black Box`, `N Cs Coke N Can`, `N Pack Tapal Tea Bag`.
+- Markers: (MOS) 467 lines (food and chai); (PBC) 129, on cakes, linens and "O/S From …", so probably "provided by client"; (PBV) 71, mostly label stands, so probably "provided by venue"; O/S 91, with outside shops and phone numbers, so probably "outsourced"; (RU) 40, only on equipment (tape, heat lamps, griddles).
+- **For the serviceware phase:** 2,710 equipment lines with real counts, for example a table setup with (340) dinner spoons and forks for 302 guests.
+
+### 14b. Follow-up (same data)
+- **Same-type dishes share the portion.** Staff ÷ Excel, by how many dishes of that type are on the menu:
+  - Curries, from the "N FT -->" lines: 1 → 0.96, 2 → 0.89, 3 → 0.80, 4–6 → 0.77–0.81.
+  - Desserts, from tray lines with Medium = ⅔ and Small = ⅓: 1 → 1.00, 2 → 0.89, 3 → 0.82.
+  - BBQ: 1 → 1.0, 2–3 → 0.8.
+  - Rice and bread are usually single, so they stay at about 1.0.
+  - Big events still get a little less.
+- **Packaging.**
+  - Vacuum seal: 80 of 88 lines are (Cold), i.e. sent cold. Curries and rice, 1.60–1.82 per FT (median 1.67, about 5/3).
+  - Insert pan: about 1.3 per FT (4/3) for curry, rice and BBQ; 1.17 for bread. Used on 24 of 26 events in May 2026 and 24 of 44 in June, then fewer each month (2 of 14 in Nov, 0 of 6 in Dec). So it is a period or kitchen choice, not tied to the dish.
+  - Full/Medium/Small trays: everything else, and all condiments.
+- **Tray mix (rice and bread, where staff follow the Excel).** Leftover above whole Full trays: a Small for about 0.03–0.33, a Medium for about 0.13–0.70 (cluster at 0.67), otherwise another Full. So Small ≈ ⅓ and Medium ≈ ⅔ of a Full, consistent with TripleseatDirect (Medium 120 oz, Small 60 oz).
+- **Markers.**
+  - RU = Reuse: one event writes "Black Masking Tape (Reuse)" where others write (RU), and 82 of 131 RU pieces were already listed earlier in the same event.
+  - MOS = made on site: MOS events list fryers 33/161 vs 1/60, burners 56/161 vs 4/60, batter 38/161 vs 1/60, and cooks 156/161 vs 25/60.
+  - PBC = Provided by Client: the site has "Guestware is being provided by the client" with description "PBC".
+
+## 15. Catering calculator built (round 5, 2026-12-11)
+
+Decision (user): follow the Excel exactly where it has a number; use averages of past events only for what it lacks.
+- `backend/seed/food_items.py` turns the Excel into `seed/food_items.json`: 707 items with 962 components, as written. There are 181 noted fixes where a formula was broken; those use the row's own D and H. 48 more items come from past-event medians (`source: "site"`).
+- `backend/src/catering.rs` (12 unit tests):
+  - guests × D, ÷ 16 (oz) or ÷ pieces per bread, ÷ H, gives L (containers).
+  - FT: Small up to ⅓ of a Full, Medium up to ⅔, otherwise another Full. MT: Small up to ½ of a Medium.
+  - QT and cups are rounded up. Meat = K × L, rounded up. Pieces are rounded up to tens.
+  - Insert pans = 4/3 per FT; vacuum seals = 5/3 per FT, marked (Cold). Drinks are in gallons.
+  - MOS sends the components marked made-on-site (besan, batter, cutting, raw meat or veg) instead of the cooked trays.
+- API: `GET /events/{id}/catering` and `GET /catering/preview`; settings sections `food_item` and `food_rule`; each menu selection now has `mos` and `packaging`.
+- UI: a "Catering amounts" panel on the Menu tab (Copy, Show working, notes); Settings › Food Items (Try the calculator, rules, searchable table).
+- Replay on 2,612 food lines from 221 closed events:
+  - 84% are found in the food table.
+  - Excel items come out at a median 1.07× what staff sent; staff cut portions when there are several dishes of the same kind (§14b).
+  - Past-event items come out at 1.00×.
+- Not built: writing into Tripleseat (still gated, see §12).

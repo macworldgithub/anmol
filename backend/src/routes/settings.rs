@@ -90,6 +90,9 @@ pub const SECTIONS: &[&str] = &[
     // Serviceware calculator (see `crate::serviceware`): templates with "(X)" lines and the rules that count them.
     "ware_template",
     "ware_rule",
+    // Catering calculator (see `crate::catering`): the Excel's food table and the rules for what it does not say.
+    "food_item",
+    "food_rule",
 ];
 /// Config documents stored in `venue_settings` under these ids.
 pub const CONFIG_KEYS: &[&str] = &[
@@ -936,7 +939,8 @@ fn check_record(i: &RecordInput) -> AppResult<()> {
     Ok(())
 }
 
-/// Serviceware templates and count rules must be readable by the calculator, so their `data` is checked here.
+/// Serviceware templates and count rules, and the catering food table and rules, must be readable by their
+/// calculators, so their `data` is checked here.
 fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
     use crate::serviceware::{Per, Rule, Template};
     let unreadable = |e: serde_json::Error| AppError::field("data", &format!("can't be read ({e})"));
@@ -986,6 +990,41 @@ fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
             }
             for (f, v) in [("piece", &r.piece), ("style", &r.style), ("item", &r.item), ("of", &r.of)] {
                 e.max_len(f, v, 200);
+            }
+        }
+        "food_item" => {
+            let f: crate::catering::FoodItem = serde_json::from_value(data.clone()).map_err(unreadable)?;
+            if f.item.trim().is_empty() {
+                e.add("item", "can't be blank");
+            }
+            e.max_len("item", &f.item, 200);
+            for p in std::iter::once(&f.part).chain(f.components.iter()) {
+                if p.portion.is_some_and(|x| !x.is_finite() || x < 0.0) {
+                    e.add("portion", "can't be negative");
+                }
+                if p.capacity.is_some_and(|x| !x.is_finite() || x <= 0.0) {
+                    e.add("capacity", "must be greater than 0");
+                }
+                if !p.per_bread.is_finite() || p.per_bread < 0.0 || !p.meat_per_tray.is_finite() || p.meat_per_tray < 0.0 {
+                    e.add("per_bread", "can't be negative");
+                }
+            }
+            if f.components.len() > 60 {
+                e.add("components", "must be 60 or fewer");
+            }
+        }
+        "food_rule" => {
+            let r: crate::catering::Rules = serde_json::from_value(data.clone()).map_err(unreadable)?;
+            if !(r.small_max > 0.0 && r.small_max <= r.medium_max && r.medium_max < 1.0) {
+                e.add("medium_max", "must be between small_max and 1");
+            }
+            for (f, v) in [("insert_per_ft", r.insert_per_ft), ("vacuum_per_ft", r.vacuum_per_ft), ("oz_per_gallon", r.oz_per_gallon)] {
+                if !v.is_finite() || v <= 0.0 {
+                    e.add(f, "must be greater than 0");
+                }
+            }
+            if r.round_pieces == 0 {
+                e.add("round_pieces", "must be at least 1");
             }
         }
         _ => {}

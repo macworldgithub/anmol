@@ -2,7 +2,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
   faHouse, faSquareCheck, faFolderOpen, faWrench, faClock, faTag,
-  faEnvelope, faUsers, faPaste, faSackDollar, faSitemap, faServer, faTable, faUtensils,
+  faEnvelope, faUsers, faPaste, faSackDollar, faSitemap, faServer, faTable, faBowlFood, faUtensils,
 } from '@fortawesome/free-solid-svg-icons'
 import { faRectangleList, faClone, faCommentDots } from '@fortawesome/free-regular-svg-icons'
 import { Link } from 'react-router-dom'
@@ -37,6 +37,7 @@ const GROUPS: [string, Item[]][] = [
     [faSitemap, 'Menu Item Categories', '/settings/line_item_categories', 'Create and Edit Menu Item Categories for your documents'],
     [faServer, 'Picklists', '/settings/picklist_categories', 'Create and edit picklist items.'],
     [faRectangleList, 'Menus', '/settings/menus', 'Create and manage menus, packages, items, and options.'],
+    [faBowlFood, 'Food Items', '/settings/food-items', 'The Excel food table and the rules that turn a guest count into trays, quarts and pieces.'],
     [faUtensils, 'Serviceware', '/settings/serviceware', 'Serviceware templates and the rules that count each (X) from the guest count.'],
   ]],
   ['Leads & Venue Marketplace', [

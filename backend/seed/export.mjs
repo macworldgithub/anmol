@@ -1,7 +1,7 @@
 // Exports the front end's FAKE demo data (app/src/data/seed.ts + options.ts) into seed/*.json for `eventdesk seed`.
 // Run from backend/: `node seed/export.mjs`. Needs Node 22.15+ (TypeScript type stripping + module.registerHooks).
 import { registerHooks } from 'node:module'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -291,6 +291,13 @@ put('venue_settings', [
   for (const t of SD.WARE_TEMPLATES) rec('ware_template', t.name, { style: t.style, ware: t.ware, item: t.item, lines: t.lines.join('\n'), sauces: t.sauces ?? 0 })
   for (const [n, d] of SD.WARE_RULES) rec('ware_rule', n, d)
   for (const n of SD.WARE_DEMO_ITEMS) rec('menu_item', n)
+  // Catering calculator (backend/src/catering.rs): the Excel's food table (seed/food_items.json, made by
+  // seed/food_items.py) and the rules for what the Excel does not say. Every food item can be picked on a menu.
+  const food = JSON.parse(readFileSync(join(here, 'food_items.json'), 'utf8'))
+  for (const f of food) rec('food_item', f.item, f)
+  rec('food_rule', 'Catering rules', SD.FOOD_RULES)
+  const picked = new Set(recs.filter(r => r.section === 'menu_item').map(r => r.name.toLowerCase()))
+  for (const f of food) if (!picked.has(f.item.toLowerCase())) { picked.add(f.item.toLowerCase()); rec('menu_item', f.item) }
   put('settings_records', recs)
 
   const cats = [], fields = []

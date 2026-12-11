@@ -1151,6 +1151,38 @@
     }
    }
   },
+  "/api/v1/catering/preview": {
+   "get": {
+    "tags": [
+     "catering"
+    ],
+    "summary": "Try the catering calculator: one food item in one style at a guest count",
+    "operationId": "get_catering_preview",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
   "/api/v1/contacts": {
    "get": {
     "tags": [
@@ -2509,6 +2541,48 @@
     ],
     "summary": "List activities",
     "operationId": "get_events_id_activities",
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "201": {
+      "description": "Created"
+     },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/events/{id}/catering": {
+   "get": {
+    "tags": [
+     "events"
+    ],
+    "summary": "How much of each menu item to send (Excel amounts for the guest count), written as long descriptions",
+    "operationId": "get_events_id_catering",
     "responses": {
      "200": {
       "description": "OK"
@@ -3993,7 +4067,7 @@
     "tags": [
      "menu_selections"
     ],
-    "summary": "Change quantity, price, notes, style or item guest count of a menu selection",
+    "summary": "Change quantity, price, notes, style, item guest count, made-on-site or packaging of a menu selection",
     "operationId": "put_menu_selections_id",
     "responses": {
      "200": {

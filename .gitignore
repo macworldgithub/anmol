@@ -3,3 +3,16 @@ research/screenshots/
 research/raw/
 node_modules/
 dist/
+# Local login helper: credentials and browser profile stay on this PC
+research/login/.env
+research/login/profile/
+research/login/last_login.png
+# Authenticator QR holds the 2FA secret
+QR Code of authenticator.png
+sync/.env
+sync/profile/
+sync/last_check.png
+sync/session.json
+sync/alert_state.json
+sync/status.json
+sync/shots/

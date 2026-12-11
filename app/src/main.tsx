@@ -23,6 +23,7 @@ import { CustomFields, DirectBookCapacity, DirectBookConfigure, DirectBookForms,
 import { Automations, Billings, DiscussionGroups, DiscussionNotifications, EmailTemplates, FileLibrary, LeadForms, LineItemCategories, Menus, Picklists } from './pages/settings/Lists'
 import { NotificationCenter, PublicListings, SalesGoals, TemplateCategories, TemplateDocuments } from './pages/settings/Docs'
 import { Serviceware } from './pages/settings/Serviceware'
+import { FoodItems } from './pages/settings/FoodItems'
 import { AccountForm, BookingForm, ContactForm, EventForm, LeadForm } from './pages/Forms'
 
 const router = createBrowserRouter([
@@ -74,6 +75,7 @@ const router = createBrowserRouter([
       { path: 'settings/packages', element: <Menus initial="Packages" key="p" /> },
       { path: 'settings/menu_items', element: <Menus initial="Items" key="i" /> },
       { path: 'settings/line_item_categories', element: <LineItemCategories /> },
+      { path: 'settings/food-items', element: <FoodItems /> },
       { path: 'settings/serviceware', element: <Serviceware /> },
       { path: 'settings/lead_forms', element: <LeadForms /> },
       { path: 'settings/file_library', element: <FileLibrary /> },

@@ -20,7 +20,7 @@ const blockName = (b: WareBlock) => (b.selection_id === null ? b.title : `${b.ti
 const unitText = (u: WareUnit) => (u.count !== null ? `${u.count} ${u.name}` : u.rule_id !== null ? `${u.name}: needs a guest count` : `${u.name}: no count rule yet`)
 
 /** Copies text to the clipboard and says so for two seconds. */
-function CopyButton({ text, label, what }: { text: string; label: string; what: string }) {
+export function CopyButton({ text, label, what }: { text: string; label: string; what: string }) {
   const [state, setState] = useState<'' | 'ok' | 'fail'>('')
   const run = async () => {
     let ok = true

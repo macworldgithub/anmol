@@ -2,6 +2,7 @@
 
 pub mod activity;
 pub mod auth;
+pub mod catering;
 pub mod config;
 pub mod db;
 pub mod error;

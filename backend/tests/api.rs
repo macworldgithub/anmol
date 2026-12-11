@@ -1107,3 +1107,125 @@ async fn serviceware_counts_from_rules() {
     assert!(e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["style"].is_string());
     t.done().await;
 }
+
+#[tokio::test]
+async fn catering_amounts_from_the_excel() {
+    let t = T::new(ALI).await;
+    let items = t.get("/settings/records/menu_item").await;
+    let id_of = |name: &str| {
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["name"] == name)
+            .map(|i| i["id"].clone())
+            .unwrap_or_else(|| panic!("no menu item {name}"))
+    };
+    let style = "Appetizer - Butler Style - (X - Servers)";
+
+    // The food table is seeded from the Excel; records are checked so the calculator can read them, and only
+    // admins may change them.
+    assert!(t.get("/settings/records/food_item").await.as_array().unwrap().len() > 700);
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/settings/records/food_item",
+            Some(json!({ "name": "bad", "data": { "item": "", "portion": -1, "capacity": 0 } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    for f in ["item", "portion", "capacity"] {
+        assert!(e["error"]["fields"][f].is_string(), "{e}");
+    }
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/settings/records/food_rule",
+            Some(json!({ "name": "bad", "data": { "small_max": 0.8, "medium_max": 0.5, "round_pieces": 0 } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["medium_max"].is_string() && e["error"]["fields"]["round_pieces"].is_string());
+    let sam = t.other(SAM).await;
+    let (s, _) = sam
+        .call(
+            Method::POST,
+            "/settings/records/food_item",
+            Some(json!({ "name": "x", "data": { "item": "x", "portion": 1 } })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // Event 1009 has 200 guests (closed, so this needs the admin).
+    let (s, veg) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Vegetable Pakora"), "style": style })),
+        )
+        .await;
+    assert_eq!((s, veg["mos"].as_bool(), veg["packaging"].as_str()), (StatusCode::CREATED, Some(false), Some("tray")));
+    let (s, chicken) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "insert" })),
+        )
+        .await;
+    assert_eq!((s, chicken["packaging"].as_str()), (StatusCode::CREATED, Some("insert")));
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "boxes" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let (s, odd) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "item_id": id_of("Copy of Haleem"), "style": style })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    let r = t.get("/events/1009/catering").await;
+    assert_eq!(r["guests"], 200);
+    let lines = r["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 3, "{r}");
+    // Vegetable Pakora, butler (Excel row 233): 200 × 3.2 oz = 40 lb ÷ 7.5 = 5.33 Full Trays → 5 Full & 1 Small.
+    assert_eq!(lines[0]["pick_id"], veg["id"]);
+    assert_eq!(lines[0]["matched"], "Appetizer, Butler (Excel row 233)");
+    assert_eq!(lines[0]["lines"][0], "5 Full & 1 Small Tray");
+    // Chicken Pakora, butler (row 171): 3.3 pc × 200 = 660 pcs ÷ 100 = 6.6 FT; × 4/3 = 8.8 → 9 insert pans;
+    // meat 7 lb × 6.6 = 46.2 → 47 lb.
+    assert_eq!(lines[1]["lines"][0], "6.6 FT --> 9 Insert Pan (47 Lb) 660 Pcs");
+    // Not in the Excel or past events: listed, not calculated.
+    assert_eq!((lines[2]["pick_id"].clone(), lines[2]["found"].as_bool()), (odd["id"].clone(), Some(false)));
+    assert!(lines[2]["lines"].as_array().unwrap().is_empty());
+
+    // Made on site: the raw ingredients (besan) replace the cooked trays.
+    let (s, m) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", veg["id"]),
+            Some(json!({ "style": style, "mos": true })),
+        )
+        .await;
+    assert_eq!((s, m["mos"].as_bool()), (StatusCode::OK, Some(true)));
+    let r = t.get("/events/1009/catering").await;
+    let first = r["lines"][0]["lines"].as_array().unwrap();
+    assert!(first.iter().all(|l| !l.as_str().unwrap().contains("Full & 1 Small Tray")), "{r}");
+    assert!(first.iter().any(|l| l.as_str().unwrap().ends_with("Besan")), "{r}");
+
+    // Trying without an event; everyone may try; the input is checked. 100 × 6 oz = 600 oz ÷ 128 → 5 gallons.
+    let p = sam.get("/catering/preview?guests=100&item=Mango%20Lassi&style=Cold%20Beverage").await;
+    assert_eq!(p["lines"][0]["text"], "5 Gallon", "{p}");
+    let (s, e) = sam
+        .call(Method::GET, "/catering/preview?guests=-5", None)
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["item"].is_string());
+    t.done().await;
+}
