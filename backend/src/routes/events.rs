@@ -347,11 +347,26 @@ pub async fn insert_event(
     Ok(e)
 }
 
+/// Tripleseat refuses an On-Premise event without a room ("At least one room must be selected"), so the event
+/// form does too. Lead conversion and Copy keep working without one (the sync then holds the event back).
+fn check_room(f: &EventFields) -> AppResult<()> {
+    let mut e = crate::error::Errors::default();
+    if matches!(
+        f.event_style,
+        EventStyle::Onpremise | EventStyle::Largeparty
+    ) && f.room_ids.is_empty()
+    {
+        e.add("room_ids", "must have at least one room selected");
+    }
+    e.finish()
+}
+
 async fn create(
     State(st): State<AppState>,
     u: CurrentUser,
     Json(inp): Json<EventInput>,
 ) -> AppResult<(axum::http::StatusCode, Json<EventView>)> {
+    check_room(&inp.fields)?;
     let e = insert_event(&st, &u, inp.fields, inp.booking_name).await?;
     Ok((
         axum::http::StatusCode::CREATED,
@@ -382,6 +397,7 @@ async fn update(
         fields.booking_id = before.fields.booking_id;
     }
     fields.validate()?;
+    check_room(&fields)?;
     check_refs(&st, &fields).await?;
     learn_options(&st, &fields).await?;
     let mut after = before.clone();

@@ -21,7 +21,7 @@ const lineCls = 'border-[#e7eaec]'
 const FIELD_LABEL: Record<string, string> = {
   first_name: 'First Name', last_name: 'Last Name', email_address: 'Email', name: 'Name', event_date: 'Date', start_time: 'Start Time',
   end_time: 'End Time', guest_count: 'Guest count', guaranteed_guest_count: 'Guaranteed Guests', start_date: 'Start Date', end_date: 'End Date',
-  lost_reason_id: 'Lost Reason', setup_time: 'Setup Start Time', teardown_time: 'Teardown End Time',
+  lost_reason_id: 'Lost Reason', room_ids: 'Area(s)', setup_time: 'Setup Start Time', teardown_time: 'Teardown End Time',
 }
 const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f.replace(/\.\d+\./g, ' ').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
 

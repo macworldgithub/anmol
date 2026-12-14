@@ -277,7 +277,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                   <Row label="Postal Code"><Input name="zip_code" defaultValue={ev?.offsiteAddress?.zip_code} /></Row>
                   <Row label="Delivery instructions"><TextArea name="delivery_instructions" rows={2} defaultValue={ev?.deliveryInstructions} /></Row>
                 </> : (
-                  <Row label="Area(s)">
+                  <Row label={<>Area(s) <span className="text-[#c9302c]">*</span></>}>
                     <div className="space-y-[5px] pt-[7px]">{AREAS.map(a => <Check key={a} name="room" value={a} label={a} defaultChecked={ev ? (ev.rooms ?? [ev.room]).includes(a) : false} />)}</div>
                   </Row>
                 )}

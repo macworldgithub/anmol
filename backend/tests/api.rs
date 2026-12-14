@@ -395,7 +395,17 @@ async fn lost_reason_and_new_style_values() {
         .find(|p| p["kind"] == "lost_reason")
         .map(|p| p["id"].as_i64().unwrap())
         .unwrap();
-    let base = json!({ "name": "Style Check", "event_date": "2027-03-06", "start_time": "18:00", "event_style": "onpremise", "contact_ids": [602] });
+    let base = json!({ "name": "Style Check", "event_date": "2027-03-06", "start_time": "18:00", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2] });
+
+    // On-Premise needs a room ("Area(s)"), like Tripleseat; off-site styles don't.
+    let mut no_room = base.clone();
+    no_room["room_ids"] = json!([]);
+    let (s, v) = t.call(Method::POST, "/events", Some(no_room.clone())).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"]["fields"]["room_ids"].is_string(), "{v}");
+    no_room["event_style"] = json!("pickup");
+    let (s, v) = t.call(Method::POST, "/events", Some(no_room)).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
 
     // Lost needs a reason (on create, on edit and on a status change).
     let mut lost = base.clone();

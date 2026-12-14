@@ -98,7 +98,12 @@ export async function saveEvent(fd: FormData, id?: number) {
   }
   // Off-site styles show an address instead of the Area(s) checkboxes.
   if (f.has('address1')) { body.offsite_address = offsite(f); body.delivery_instructions = f.str('delivery_instructions') }
-  else body.room_ids = f.all('room').map(roomId).filter((r): r is number => r !== null)
+  else {
+    const rooms = f.all('room').map(roomId).filter((r): r is number => r !== null)
+    // Tripleseat refuses an On-Premise event without a room ("At least one room must be selected").
+    if (!rooms.length) throw new ApiError(422, 'validation', 'Pick at least one Area', { room_ids: 'must have at least one room selected' })
+    body.room_ids = rooms
+  }
   const cf = f.customFields('event')
   return done('events', await upsert('/events', id, body, cur => ({ custom_field_values: mergeCf(cur, cf) })))
 }
