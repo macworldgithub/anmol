@@ -72,6 +72,9 @@ function eventOrder(e: EventRow, menu: CateringReport | null): string {
 /** Opens one printable page with an Event Order for each event (the browser's Print dialog saves it as a PDF). */
 export async function downloadEventDocuments(rows: EventRow[], onProgress?: (done: number) => void) {
   const win = window.open('', '_blank')
+  // Show something in the new tab while the menus load (it can take a few seconds for many events).
+  if (win) win.location.href = URL.createObjectURL(new Blob([`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preparing Event Orders…</title></head>
+    <body style="font-family:Arial,Helvetica,sans-serif;color:#31625b;margin:40px;font-size:16px">Preparing Event Orders for ${rows.length} event${rows.length === 1 ? '' : 's'}…</body></html>`], { type: 'text/html;charset=utf-8' }))
   const menus: (CateringReport | null)[] = []
   for (let i = 0; i < rows.length; i += 6) {
     const part = await Promise.all(rows.slice(i, i + 6).map(e => get<CateringReport>(`/events/${e.id}/catering`).catch(() => null)))
