@@ -22,6 +22,7 @@ import { isFoodStyle } from '../api/settings'
 import { ServicewarePanel, type WareReport } from './EventServiceware'
 import { CateringPanel, type CateringReport } from './EventCatering'
 import { PACKAGING, type Packaging } from '../data/catering'
+import { styleMismatches } from '../data/styleOfService'
 import { customField, fmt12, me, parseDate, parseMoney, refresh } from '../api/store'
 import {
   fmtSlash, fmtStamp, toDiscussionRow, useApi,
@@ -255,7 +256,7 @@ type MenuSel = { id: number; item_id: number; name: string; quantity: number; un
 /** Menu items picked for an event (Settings > Menus > Items), with quantity and price. An item's service style
  *  (a food picklist such as "Appetizer - Butler Style - (X - Servers)") picks the Excel row for the food amounts
  *  and brings in its serviceware; both are worked out below. */
-function MenuTab({ eventId }: { eventId: number }) {
+function MenuTab({ eventId, cf }: { eventId: number; cf?: Record<string, unknown> }) {
   const [rows, reload] = useApi<MenuSel[]>(`/events/${eventId}/menu_selections`)
   const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
   const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
@@ -267,6 +268,7 @@ function MenuTab({ eventId }: { eventId: number }) {
   const total = list.reduce((t, r) => t + r.quantity * r.unit_price, 0)
   const changed = () => { reload(); reloadWare(); reloadFood() }
   const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
+  const clashes = styleMismatches(list, cf)
   const fields = (r?: MenuSel): EditField[] => [
     ...(r ? [] : [{ name: 'item', label: 'Item', type: 'select' as const, options: (items ?? []).map(i => i.name) }]),
     { name: 'style', label: 'Service style', type: 'select', value: r?.style ?? '',
@@ -293,6 +295,13 @@ function MenuTab({ eventId }: { eventId: number }) {
       <div className="mb-[10px] flex justify-end"><Button size="sm" onClick={() => setOpen('new')}><FontAwesomeIcon icon={faPlus} />Add Menu Item</Button></div>
       {open === 'new' && <InlineEdit label="New menu item" onClose={() => setOpen(null)} onSave={add} fields={fields()} />}
       {err && <p role="alert" className="mb-[8px] text-[13px] text-[#a94442]">{err}</p>}
+      {clashes.length > 0 && (
+        <div role="status" className="mb-[10px] rounded-[3px] border border-[#faebcc] bg-[#fcf8e3] px-[12px] py-[8px] text-[13px] text-[#8a6d3b]">
+          <b>Style of Service check:</b> {clashes.length === 1 ? 'one menu item uses' : `${clashes.length} menu items use`} a style the event's Style of Service doesn't list.
+          <ul className="mt-[4px] list-disc pl-[18px]">{clashes.map(c => <li key={c.item + c.course}>{c.item}: menu says <b>{c.menu}</b>, event's {c.course} says <b>{c.event.join(', ')}</b></li>)}</ul>
+          <div className="mt-[4px]">The amounts follow each menu item's style. Change the item's style or the event's Style of Service so they agree.</div>
+        </div>
+      )}
       {rows && list.length === 0 ? <p className="text-[14px]">No menu selections have been made for this event.</p> : list.length > 0 && (
         <table className="w-full text-[14px]">
           <thead><tr className="text-left">{['Item', 'Qty', 'Price', 'Total', 'Notes', ''].map(h => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
@@ -375,6 +384,12 @@ function NotFound({ what }: { what: string }) {
   return <div className="p-[30px] text-[14px]">{what} not found. <Link to="/">Back to Dashboard</Link></div>
 }
 
+/** Lead an event was converted from: "L" chip + the lead's name, linked to the lead. */
+function LeadName({ id }: { id: number }) {
+  const [lead] = useApi<{ first_name: string; last_name: string }>(`/leads/${id}`)
+  return <Link to={`/leads/${id}`}><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{lead ? `${lead.first_name} ${lead.last_name}`.trim() : `Lead #${id}`}</Link>
+}
+
 /* ---------- Event ---------- */
 export function EventDetail() {
   const { id } = useParams()
@@ -388,6 +403,7 @@ export function EventDetail() {
   const booking = BOOKINGS.find(b => b.id === e.bookingId)
   const locked = e.status === 'closed'
   const paid = rel.payments ? rel.payments.paid / 100 : 0
+  const due = e.amountDue || e.grandTotal
 
   return (
     <div>
@@ -406,9 +422,11 @@ export function EventDetail() {
             <TwoCol className="grid-cols-[471px_1fr] pt-[12px] pb-[22px] pl-[50px]" left={<Fields labelWidth={110} rows={[
               ['Event Name', e.name],
               ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
-              ['Event Id', String(65266000 + e.id)],
-              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div></>],
-              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]">show status history</Button></>],
+              ['Event Id', String(e.id)],
+              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div>
+                {(e.setup || e.teardown) && <div className="text-[13px] text-[#888]">{[e.setup && `Setup from ${e.setup}`, e.teardown && `Teardown until ${e.teardown}`].filter(Boolean).join(' · ')}</div>}</>],
+              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]" onClick={() => setTab('log')}>show status history</Button></>],
+              ...(e.status === 'lost' ? [['Lost Reason', <>{e.lostReason ?? ''}{e.lostDetails && <div className="text-[#888]">{e.lostDetails}</div>}</>] as [string, ReactNode]] : []),
             ]} />} right={<Fields labelWidth={160} rows={[['Event Style', EVENT_STYLE_LABEL[e.style]], ['Offsite Address', e.offsite ?? '']]} />} />
           </section>
 
@@ -423,35 +441,35 @@ export function EventDetail() {
                 <SectionHead>Contacts</SectionHead>
                 <TwoCol left={<Fields rows={[['Account', acc ? <NameHover kind="account" id={acc.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc.name}</NameHover> : '—']]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span>{c ? <ContactCard id={c.id} /> : <span>—</span>}</div>} />
                 <SectionHead>Additional Details</SectionHead>
-                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', ''], ['Meal Periods', ''], ['Lead Source', e.leadSource], ['Lead', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{c ? `${c.first} ${c.last}` : '—'}</>]]} />}
+                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', e.guaranteed ?? ''], ['Meal Periods', (e.meals ?? []).join(', ')], ['Lead Source', e.leadSource], ['Lead', e.leadId ? <LeadName id={e.leadId} /> : '']]} />}
                   right={<Fields labelWidth={160} rows={[['Owner', e.owner], ['Created On', e.created], ['Updated At', e.updated]]} />} />
                 <SectionHead>Financials</SectionHead>
                 <TwoCol left={<Fields rows={[
-                  ['F&B Minimum', ''], ['Rental Fee', ''], ['Forecast', ''],
-                  ['Deposit', paid ? <>{money(paid)} <span className="ml-[2px] rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold text-white">Paid</span></> : ''],
+                  ['F&B Minimum', e.fnbMin ? money(e.fnbMin) : ''], ['Rental Fee', e.rentalFee ? money(e.rentalFee) : ''], ['Forecast', ''],
+                  ['Deposit', e.deposit ? <>{money(e.deposit)}{paid >= e.deposit && <span className="ml-[6px] rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold text-white">Paid</span>}</> : ''],
                   ['Actual Amount', money(e.actual)],
                 ]} />} right={<Fields labelWidth={160} rows={[
                   ['Grand Total', money(e.grandTotal)],
-                  ['Amount Due', money(e.grandTotal)],
+                  ['Amount Due', money(due)],
                   ['', <span className="text-[#888]">-{money(paid)} Paid <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
-                  ['', <span className="text-[#888]">{money(e.grandTotal - paid)} Remaining <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
-                  ['Price Per Person', ''],
+                  ['', <span className="text-[#888]">{money(Math.max(0, due - paid))} Remaining <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
+                  ['Price Per Person', e.perPerson ? money(e.perPerson) : ''],
                 ]} />} />
                 <SectionHead>Custom Fields</SectionHead>
                 <TwoCol left={<Fields rows={[['Deposit Due Date', cfv(e, 'Deposit Due Date')]]} />} right={<Fields labelWidth={160} rows={[['Balance Due Date', cfv(e, 'Balance Due Date')]]} />} />
                 <SectionHead>Offsite/Delivery Info</SectionHead>
                 <TwoCol className="pl-[0px]" left={<Fields rows={[
-                  ['Offsite Location Name', cfv(e, 'Offsite Location Name') || e.offsite ? 'Lakeview Pavilion' : ''],
-                  ['Offsite Location Address', cfv(e, 'Offsite Location Address') || (e.offsite?.replace('\n', ', ') ?? '')],
-                  ['Offsite Location Contact', cfv(e, 'Offsite Location Contact') || e.offsite ? (c ? `${c.first} ${c.last}` : '') : ''],
+                  ['Offsite Location Name', cfv(e, 'Offsite Location Name')],
+                  ['Offsite Location Address', cfv(e, 'Offsite Location Address')],
+                  ['Offsite Location Contact', cfv(e, 'Offsite Location Contact')],
                 ]} />} right={<Fields labelWidth={160} rows={[
-                  ['Offsite Location Phone', cfv(e, 'Offsite Location Phone') || e.offsite ? (c?.phone ?? '') : ''],
-                  ['Offsite Location Email', cfv(e, 'Offsite Location Email') || e.offsite ? (c?.email ?? '') : ''],
+                  ['Offsite Location Phone', cfv(e, 'Offsite Location Phone')],
+                  ['Offsite Location Email', cfv(e, 'Offsite Location Email')],
                   ['Offsite Location Directions/Notes', cfv(e, 'Offsite Location Directions/Notes')],
                 ]} />} />
                 <SectionHead>Event Timing</SectionHead>
                 <TwoCol left={<Fields rows={[
-                  ['Exit Time', cfv(e, 'Exit Time') || (e.end?.toUpperCase() ?? '')], ['Arrival Time', cfv(e, 'Arrival Time') || e.start.toUpperCase()], ['Appetizer Time', cfv(e, 'Appetizer Time')], ['Main Course Time', cfv(e, 'Main Course Time')],
+                  ['Exit Time', cfv(e, 'Exit Time')], ['Arrival Time', cfv(e, 'Arrival Time')], ['Appetizer Time', cfv(e, 'Appetizer Time')], ['Main Course Time', cfv(e, 'Main Course Time')],
                   ['Dessert Time', cfv(e, 'Dessert Time')], ['Cold Beverage Time', cfv(e, 'Cold Beverage Time')], ['Hot Beverage Time', cfv(e, 'Hot Beverage Time')],
                 ]} />} right={<Fields labelWidth={160} rows={[
                   ['Shipping Date', cfv(e, 'Shipping Date')], ['Appetizer End', cfv(e, 'Appetizer End')], ['Main Course End', cfv(e, 'Main Course End')], ['Dessert End', cfv(e, 'Dessert End')], ['Post Dinner Time', cfv(e, 'Post Dinner Time')], ['Snack Time', cfv(e, 'Snack Time')],
@@ -465,7 +483,7 @@ export function EventDetail() {
               {tab === 'tasks' && <TasksTab rel={rel} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
-              {tab === 'menu' && <MenuTab eventId={e.id} />}
+              {tab === 'menu' && <MenuTab eventId={e.id} cf={e.cf} />}
             </div>
           </div>
         </>}

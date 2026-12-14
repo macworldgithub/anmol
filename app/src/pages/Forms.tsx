@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get } from '../api/client'
 import { useParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -9,14 +9,20 @@ import {
 } from '../components/form'
 import { BRAND } from '../brand'
 import { saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
-import { customField, fmt12, userName } from '../api/store'
+import { customField, fmt12, lookups, me, userName } from '../api/store'
 import { BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
 import { STATUS_COLOR } from '../components/ui'
 import { EVENT_STYLES, LEAD_SOURCES, REFERRED_BY, EVENT_TYPES, SETUP_TYPES, DEPOSIT_TYPES, AREAS, PHONE_TYPES, ADDRESS_TYPES, CONTACT_TYPES, STATES, COUNTRIES, SERVICE } from '../data/options'
 
 /* Option lists copied from the reference forms (generic venue settings, no client data). */
-const ME = `${BRAND.user.first} ${BRAND.user.last}`
-const OWNER_OPTS = [...OWNERS, ME].sort()
+const BRAND_ME = `${BRAND.user.first} ${BRAND.user.last}`
+/** The signed-in user's name (the default owner of a new record). */
+const myName = () => me?.name ?? BRAND_ME
+/** Every user who can own a record, from the database. */
+const ownerOpts = () => {
+  const names = lookups.users.filter(u => !u.name.endsWith(' Sales')).map(u => u.name)
+  return [...new Set(names.length ? names : [...OWNERS, BRAND_ME])].sort()
+}
 
 /** Input name and stored display value of an event custom field (Event Timing, Offsite info, Style of Service, due dates). */
 const cfName = (label: string) => { const c = customField('event', label); return c ? `cf_${c.id}` : undefined }
@@ -27,7 +33,7 @@ function cfShown(ev: EventRow | undefined, label: string): string | undefined {
 }
 const cfList = (ev: EventRow | undefined, label: string) => { const v = ev?.cf?.[label]; return Array.isArray(v) ? v.map(String) : undefined }
 const CONTACT_OPTS = () => CONTACTS.map(c => ({ value: String(c.id), label: `${c.first} ${c.last}` })).sort((a, b) => a.label.localeCompare(b.label))
-const Managers = ({ initial = [] }: { initial?: string[] }) => <AddMore label="Add a Manager" name="managers" options={OWNER_OPTS} initial={initial} btnClass="mt-[7px]" />
+const Managers = ({ initial = [] }: { initial?: string[] }) => <AddMore label="Add a Manager" name="managers" options={ownerOpts()} initial={initial} btnClass="mt-[7px]" />
 /** Stored amount for an edit form ('1234.50'); blank when zero or unknown, like an untouched field. */
 const amount = (v?: number) => (v ? v.toFixed(2) : undefined)
 const usDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${+m}/${+d}/${y}` }
@@ -49,6 +55,52 @@ function DaySideBox({ date, exclude }: { date: string; exclude?: EventRow['id'] 
         ))}</div>
       )}
     </SideBox>
+  )
+}
+
+/** Active picklist names of one kind, from the database (lost reasons, meal periods). */
+const picks = (kind: string) => lookups.picklists.filter(p => p.kind === kind && (p as { active?: boolean }).active !== false).map(p => p.name)
+
+/** One "Style of Service" list: the field's options from the database (plus any value already on the event), and
+ *  "+ Add New Value", which adds a typed value to the list and selects it. Saving keeps it as a new option. */
+function ServiceStyleField({ label, fallback, ev, canAdd }: { label: string; fallback: string[]; ev?: EventRow; canAdd: boolean }) {
+  const name = cfName(label)
+  const stored = cfList(ev, label) ?? []
+  const base = customField('event', label)?.options ?? fallback
+  const [opts, setOpts] = useState(() => [...new Set([...base, ...stored])])
+  const [adding, setAdding] = useState(false)
+  const [text, setText] = useState('')
+  const sel = useRef<HTMLSelectElement>(null)
+  const pending = useRef<string | null>(null)
+  useEffect(() => {
+    const v = pending.current
+    if (!v || !sel.current) return
+    pending.current = null
+    for (const o of Array.from(sel.current.options)) if (o.value === v) o.selected = true
+    sel.current.dispatchEvent(new Event('change', { bubbles: true }))
+  }, [opts])
+  const add = () => {
+    const v = text.trim().replace(/\s+/g, ' ')
+    if (!v) return
+    const have = opts.find(o => o.toLowerCase() === v.toLowerCase())
+    pending.current = have ?? v
+    setOpts(o => have ? [...o] : [...o, v])
+    setText(''); setAdding(false)
+  }
+  return (
+    <>
+      <MultiSelect selectRef={sel} name={name} label={label} options={opts} defaultValue={stored} />
+      {name && <input type="hidden" name={name} value="__present__" />}
+      {canAdd && (adding ? (
+        <div className="mt-[4px] mb-[8px] flex w-[282px] max-w-full gap-[5px]">
+          <input aria-label={`New ${label} value`} autoFocus value={text} onChange={e => setText(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } if (e.key === 'Escape') setAdding(false) }}
+            placeholder="New value" className="h-[30px] min-w-0 flex-1 rounded-[1px] border border-[#e5e6e7] px-[8px] text-[13px] outline-none focus:border-primary" />
+          <button type="button" onClick={add} className="h-[30px] cursor-pointer rounded-[3px] border border-primary bg-primary px-[10px] text-[12px] text-white">Add</button>
+          <button type="button" onClick={() => setAdding(false)} className="h-[30px] cursor-pointer rounded-[3px] border border-line bg-white px-[8px] text-[12px] text-primary">Cancel</button>
+        </div>
+      ) : <div><AddBtn className="mt-[3px] mb-[8px]" onClick={() => setAdding(true)}>Add New Value</AddBtn></div>)}
+    </>
   )
 }
 
@@ -74,10 +126,12 @@ function AdditionalInfo({ value }: { value?: string }) {
   )
 }
 
-function OwnerManagers({ owner = ME, roundRobin, managers }: { owner?: string; roundRobin?: boolean; managers?: string[] }) {
+function OwnerManagers({ owner, roundRobin, managers }: { owner?: string; roundRobin?: boolean; managers?: string[] }) {
+  const who = owner || myName()
+  const opts = ownerOpts().includes(who) ? ownerOpts() : [...ownerOpts(), who].sort()
   return (
     <>
-      <Row label="Owner"><Select name="owner" options={roundRobin ? OWNER_OPTS.map(o => o === owner ? `${o} (Next Time)` : o) : OWNER_OPTS} defaultValue={roundRobin ? `${owner} (Next Time)` : owner} width={282} /></Row>
+      <Row label="Owner"><Select name="owner" options={roundRobin ? opts.map(o => o === who ? `${o} (Next Time)` : o) : opts} defaultValue={roundRobin ? `${who} (Next Time)` : who} width={282} /></Row>
       <Row label="Managers"><Managers initial={managers} /></Row>
     </>
   )
@@ -151,14 +205,18 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
 /* ---------------- New / Edit Event ---------------- */
 export function EventForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
-  const ev = edit ? EVENTS.find(e => String(e.id) === id) ?? EVENTS[0] : undefined
+  const ev = edit ? EVENTS.find(e => String(e.id) === id) : undefined
   const date = ev?.date ?? TODAY
   const contact = ev ? contactName(ev.contactId) : ''
   const account = ev ? accountOfContact(ev.contactId)?.name : ''
-  const offsite = ev?.style === 'dropoff' || ev?.style === 'pickup' || ev?.style === 'catering'
-  const styleLabel = ev ? STYLE_LABEL[ev.style] : undefined
-  const timeLabel = ev?.style === 'dropoff' ? 'Drop-Off Time' : ev?.style === 'pickup' ? 'Pick-Up Time' : undefined
+  const [style, setStyle] = useState<string>(ev ? STYLE_LABEL[ev.style] : EVENT_STYLES[0])
+  const offsite = style !== EVENT_STYLES[0]
+  const timeLabel = style === 'Drop-Off Catering' ? 'Drop-Off Time' : style === 'Pick-Up Catering' ? 'Pick-Up Time' : undefined
   const [keepContact, setKeepContact] = useState(true)
+  const [status, setStatus] = useState(ev?.status)
+  const [setupShown, setSetupShown] = useState(!!(ev?.setup || ev?.teardown))
+  const [pickBooking, setPickBooking] = useState(false)
+  if (edit && !ev) return <div className="p-[30px] text-[14px]">Event not found.</div>
 
   return (
     <FormPage
@@ -181,8 +239,15 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
               left={<>
                 <Row label="Event Name"><Input name="name" autoFocus defaultValue={ev?.name} /></Row>
                 <Row label="Booking" className="mb-[10px]">
-                  <div className={ev ? 'pt-[7px] text-[14px] leading-[20px] text-link' : 'pt-[7px] text-[14px] leading-[20px] italic text-[#999]'}>{ev ? ev.name : 'Enter event name...'}</div>
-                  <EditBtn className="mt-[8px]">Edit or Reassign</EditBtn>
+                  {pickBooking ? (
+                    <select name="booking_id" aria-label="Booking" defaultValue={ev?.bookingId ? String(ev.bookingId) : ''} className="h-[34px] w-full cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary">
+                      <option value="">{ev ? 'Keep the current booking' : 'Create a new booking for this event'}</option>
+                      {[...BOOKINGS].sort((a, b) => a.name.localeCompare(b.name)).map(b => <option key={b.id} value={b.id}>{b.name}{b.date ? ` (${usDate(b.date)})` : ''}</option>)}
+                    </select>
+                  ) : <>
+                    <div className={ev ? 'pt-[7px] text-[14px] leading-[20px] text-link' : 'pt-[7px] text-[14px] leading-[20px] italic text-[#999]'}>{ev ? (BOOKINGS.find(b => b.id === ev.bookingId)?.name ?? ev.name) : 'A new booking is created with the event name'}</div>
+                    <EditBtn className="mt-[8px]" onClick={() => setPickBooking(true)}>Edit or Reassign</EditBtn>
+                  </>}
                 </Row>
                 <Row label="Date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(date)} /></Row>
                 {timeLabel ? (
@@ -190,14 +255,21 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                 ) : <>
                   <Row label="Start Time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start} /></Row>
                   <Row label="End Time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" defaultValue={ev?.end} /></Row>
-                  <Row label="" className="mt-[13px]"><AddBtn className="opacity-50">Add Setup / Teardown Time</AddBtn></Row>
                 </>}
-                <Row label="Status"><StatusRadios value={ev?.status === 'pending' ? undefined : ev?.status} /></Row>
+                {setupShown ? <>
+                  <Row label="Setup Start" help="e.g., 4pm"><AddonInput name="setup_time" addon="time" defaultValue={ev?.setup} /></Row>
+                  <Row label="Teardown End" help="e.g., 11pm"><AddonInput name="teardown_time" addon="time" defaultValue={ev?.teardown} /></Row>
+                </> : <Row label="" className="mt-[13px]"><AddBtn onClick={() => setSetupShown(true)}>Add Setup / Teardown Time</AddBtn></Row>}
+                <Row label="Status"><StatusRadios value={ev?.status === 'pending' ? undefined : ev?.status} onChange={setStatus} /></Row>
+                {status === 'lost' && <>
+                  <Row label={<>Lost Reason <span className="text-[#c9302c]">*</span></>}><Select name="lost_reason" label="Lost Reason" options={['Please select', ...picks('lost_reason')]} width={282} defaultValue={ev?.lostReason} /></Row>
+                  <Row label="Lost Reason Explanation"><TextArea name="lost_reason_details" rows={2} defaultValue={ev?.lostDetails} /></Row>
+                </>}
               </>}
               right={<>
-                <Row label="Event style"><Select name="event_style" options={EVENT_STYLES} defaultValue={styleLabel} /></Row>
+                <Row label="Event style"><Select name="event_style" options={EVENT_STYLES} defaultValue={style} onChange={setStyle} /></Row>
                 {offsite ? <>
-                  <Row label="Offsite Venue"><Select options={['Please select', 'Customer Address', 'Other Venue']} /></Row>
+                  <Row label="Offsite Venue"><Select options={['Please select']} /></Row>
                   <Row label="Street Address"><Input name="address1" defaultValue={ev?.offsiteAddress?.address1} /></Row>
                   <Row label="Address Line 2"><Input name="address2" defaultValue={ev?.offsiteAddress?.address2} /></Row>
                   <Row label="City"><Input name="city" defaultValue={ev?.offsiteAddress?.city} /></Row>
@@ -237,14 +309,14 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
           left={<>
             <Row label="Expected Guests"><Input name="guest_count" width={178} defaultValue={ev?.guests ? String(ev.guests) : undefined} /></Row>
             <Row label="Guaranteed Guests"><Input name="guaranteed_guest_count" width={178} defaultValue={ev?.guaranteed !== undefined ? String(ev.guaranteed) : undefined} /></Row>
-            <Row label="Meal Periods"><Input width={282} /></Row>
+            <Row label="Meal Periods"><MultiSelect name="meal_ids" label="Meal Periods" options={picks('meal_period')} defaultValue={ev?.meals} /></Row>
             <Row label="Type of Event"><Select name="event_type" options={EVENT_TYPES} width={282} defaultValue={ev?.eventType} /></Row>
             <Row label="Setup Type"><Select name="setup_type" options={SETUP_TYPES} width={282} defaultValue={ev?.setupType} /></Row>
           </>}
           right={<>
             <OwnerManagers owner={ev?.owner} roundRobin={!ev} managers={ev?.managers} />
             <Row label="Lead Sources">
-              <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={ev && (ev.leadSource === 'Web Lead' ? LEAD_SOURCES[5] : ev.leadSource)} /><TrashBtn /></div>
+              <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={ev && (ev.leadSource === 'Web Lead' ? LEAD_SOURCES[5] : ev.leadSource)} /><TrashBtn onClick={e => { const sel = e.currentTarget.parentElement?.querySelector('select'); if (sel) { sel.value = LEAD_SOURCES[0]; sel.dispatchEvent(new Event('change', { bubbles: true })) } }} /></div>
               <AddMore label="Add a Lead Source" name="lead_source" options={LEAD_SOURCES.filter(o => !/^Please/.test(o))} initial={(ev?.leadSources ?? []).slice(1).map(n => n === 'Web Lead' ? LEAD_SOURCES[5] : n)} width={320} btnClass="mt-[5px]" />
             </Row>
           </>}
@@ -307,8 +379,8 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
         <div><FormSection title="Style of Service" /></div>
         <div className="pt-[10px]">
           <Halves lw={259} rw={250}
-            left={<>{SERVICE.filter((_, i) => i % 2 === 0).map(([l, o]) => <Row key={l} label={l}><MultiSelect name={cfName(l)} options={o} defaultValue={cfList(ev, l)} />{cfName(l) && <input type="hidden" name={cfName(l)} value="__present__" />}{l !== 'Dessert' && <div><AddBtn className="mt-[3px] mb-[8px]">Add New Value</AddBtn></div>}</Row>)}</>}
-            right={<>{SERVICE.filter((_, i) => i % 2 === 1).map(([l, o]) => <Row key={l} label={l}><MultiSelect name={cfName(l)} options={o} defaultValue={cfList(ev, l)} />{cfName(l) && <input type="hidden" name={cfName(l)} value="__present__" />}{l !== 'Snacks' && <div><AddBtn className="mt-[3px] mb-[8px]">Add New Value</AddBtn></div>}</Row>)}</>}
+            left={<>{SERVICE.filter((_, i) => i % 2 === 0).map(([l, o]) => <Row key={l} label={l}><ServiceStyleField label={l} fallback={o} ev={ev} canAdd={l !== 'Dessert'} /></Row>)}</>}
+            right={<>{SERVICE.filter((_, i) => i % 2 === 1).map(([l, o]) => <Row key={l} label={l}><ServiceStyleField label={l} fallback={o} ev={ev} canAdd={l !== 'Snacks'} /></Row>)}</>}
           />
         </div>
 
@@ -347,7 +419,7 @@ function AddressBlock({ rec }: { rec?: DirRec }) {
       <Row label="Country"><Select name="country" options={COUNTRIES} width={386} defaultValue={a?.country || undefined} /></Row>
       <Row label="Type"><Select name="address_type" options={ADDRESS_TYPES} width={178} defaultValue={a?.address_type || undefined} /></Row>
       <Row label=""><AddBtn className="mt-[3px] mb-[6px]">Add another Address</AddBtn></Row>
-      <Row label="Owner"><Select name="owner" options={OWNER_OPTS.map(o => o === ME ? `${o} (Next Time)` : o)} defaultValue={rec?.owner ? rec.owner.name : `${ME} (Next Time)`} width={386} /></Row>
+      <Row label="Owner"><Select name="owner" options={ownerOpts().map(o => o === myName() ? `${o} (Next Time)` : o)} defaultValue={rec?.owner ? rec.owner.name : `${myName()} (Next Time)`} width={386} /></Row>
       <Row label="Managers"><Managers initial={(rec?.managing_user_ids ?? []).map(userName).filter(Boolean)} /></Row>
     </>
   )
@@ -453,7 +525,7 @@ export function BookingForm() {
             </>}
             right={<>
               <Row label="Primary Location"><Select options={[BRAND.location]} /></Row>
-              <Row label="Owner"><Select name="owner" options={OWNER_OPTS} defaultValue={b.owner} width={386} /></Row>
+              <Row label="Owner"><Select name="owner" options={ownerOpts()} defaultValue={b.owner} width={386} /></Row>
               <Row label="Lead Sources">
                 <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={438} /><TrashBtn /></div>
                 <AddMore label="Add a Lead Source" name="lead_source" options={LEAD_SOURCES.filter(o => !/^Please/.test(o))} width={438} btnClass="mt-[5px]" />

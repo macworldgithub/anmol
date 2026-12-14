@@ -30,7 +30,11 @@ export interface EventRow {
   rooms?: string[]; guaranteed?: number; eventType?: string; setupType?: string; fnbMin?: number; rentalFee?: number; deposit?: number
   amountDue?: number; perPerson?: number; paymentType?: string; description?: string; deliveryInstructions?: string
   offsiteAddress?: { address1: string; address2: string; city: string; state: string; zip_code: string }
+  leadId?: number; meals?: string[]; lostReason?: string; lostDetails?: string; setup?: string; teardown?: string
 }
+/** "Where" column: the event's area, or for an off-site event without one its style (as the live list shows it). */
+export const OFFSITE_WHERE: Partial<Record<EventStyle, string>> = { catering: 'Full-Service', pickup: 'Pick-Up', dropoff: 'Drop-Off' }
+export const whereOf = (e: Pick<EventRow, 'room' | 'style'>) => e.room || OFFSITE_WHERE[e.style] || ''
 export interface Lead {
   id: number; first: string; last: string; company?: string; email: string; phone?: string; date: string; start?: string; end?: string
   guests?: number; nature?: string; style: EventStyle; submitted: string; source: string; owner: string; comments: number; notes: number

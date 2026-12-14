@@ -13,7 +13,7 @@ import { STATUS_COLOR, type Status } from './ui'
    inputs 34px tall, 1px #e5e6e7 border, radius 1px, padding 6px 12px, 14px text #5c5f70;
    labels 14px/700 right-aligned; rows 39px apart; section titles 20px/500 #31625b. */
 
-export const inputCls = 'h-[34px] w-full rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary'
+export const inputCls = 'h-[34px] w-full max-w-full rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary'
 const lineCls = 'border-[#e7eaec]'
 
 /** Page title + bottom-docked Create/Cancel bar. */
@@ -21,6 +21,7 @@ const lineCls = 'border-[#e7eaec]'
 const FIELD_LABEL: Record<string, string> = {
   first_name: 'First Name', last_name: 'Last Name', email_address: 'Email', name: 'Name', event_date: 'Date', start_time: 'Start Time',
   end_time: 'End Time', guest_count: 'Guest count', guaranteed_guest_count: 'Guaranteed Guests', start_date: 'Start Date', end_date: 'End Date',
+  lost_reason_id: 'Lost Reason', setup_time: 'Setup Start Time', teardown_time: 'Teardown End Time',
 }
 const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f.replace(/\.\d+\./g, ' ').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
 
@@ -119,7 +120,7 @@ export function Row({ label, children, help, static: isStatic, className }: {
   const { w, pr } = useContext(Ctx)
   return (
     <div className={cx('mb-[5px] flex', className)}>
-      <label className="shrink-0 pt-[7px] pr-[15px] text-right text-[14px] leading-[20px] font-bold text-body" style={{ width: w }}>{label}</label>
+      <label className="shrink-0 pt-[7px] pr-[15px] text-right text-[14px] leading-[20px] font-bold text-body" style={{ width: w, maxWidth: '45%' }}>{label}</label>
       <div className="min-w-0 flex-1 pl-[15px]" style={{ paddingRight: pr }}>
         {isStatic ? <div className="pt-[7px] pb-[7px] text-[14px] leading-[20px]">{children}</div> : children}
         {help && <div className="mt-[4px] mb-[1px] text-[10px] leading-[14px] text-[#737373]">{help}</div>}
@@ -132,17 +133,17 @@ export function Input({ width, placeholder, defaultValue, type = 'text', autoFoc
   return <input name={name} autoFocus={autoFocus} type={type} placeholder={placeholder} defaultValue={defaultValue} className={cx(inputCls, 'placeholder:text-[#999]')} style={width ? { width } : undefined} />
 }
 
-export function Select({ options, width, defaultValue, name }: { options: string[]; width?: number; defaultValue?: string; name?: string }) {
+export function Select({ options, width, defaultValue, name, onChange, label }: { options: string[]; width?: number; defaultValue?: string; name?: string; onChange?: (v: string) => void; label?: string }) {
   return (
-    <select name={name} defaultValue={defaultValue} className={cx(inputCls, 'cursor-pointer appearance-auto px-[12px]')} style={width ? { width } : undefined}>
+    <select name={name} aria-label={label} defaultValue={defaultValue} onChange={onChange && (e => onChange(e.target.value))} className={cx(inputCls, 'cursor-pointer appearance-auto px-[12px]')} style={width ? { width } : undefined}>
       {options.map(o => <option key={o}>{o}</option>)}
     </select>
   )
 }
 
-export function MultiSelect({ options, name, defaultValue }: { options: string[]; name?: string; defaultValue?: string[] }) {
+export function MultiSelect({ options, name, defaultValue, label, selectRef }: { options: string[]; name?: string; defaultValue?: string[]; label?: string; selectRef?: React.Ref<HTMLSelectElement> }) {
   return (
-    <select name={name} multiple defaultValue={defaultValue} className="h-[100px] w-[282px] rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] py-[6px] text-[14px] text-[#999] outline-none">
+    <select ref={selectRef} name={name} aria-label={label} multiple defaultValue={defaultValue} className="h-[100px] w-[282px] max-w-full rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] py-[6px] text-[14px] text-body outline-none focus:border-primary [&_option:checked]:bg-[#d6e9e5] [&_option:checked]:text-heading">
       {options.map(o => <option key={o}>{o}</option>)}
     </select>
   )
@@ -156,7 +157,7 @@ export function TextArea({ rows = 3, defaultValue, name }: { rows?: number; defa
 export function AddonInput({ addon, width, defaultValue, placeholder, name }: { addon: 'date' | 'time' | '$' | 'blank-date'; width?: number; defaultValue?: string; placeholder?: string; name?: string }) {
   const icon: IconDefinition | null = addon === 'date' || addon === 'blank-date' ? faCalendarDays : addon === 'time' ? faClock : null
   return (
-    <div className="flex" style={width ? { width } : undefined}>
+    <div className="flex max-w-full" style={width ? { width } : undefined}>
       <span className="flex h-[34px] w-[36px] shrink-0 items-center justify-center rounded-l-[1px] border border-r-0 border-[#e5e6e7] bg-white text-[14px] text-body">
         {icon ? <FontAwesomeIcon icon={icon} className={addon === 'blank-date' ? 'text-[11px] text-[#999]' : 'text-[13px]'} /> : '$'}
       </span>
@@ -174,15 +175,15 @@ export function AddBtn({ children, className, onClick }: { children: ReactNode; 
   )
 }
 
-export function EditBtn({ children, className }: { children: ReactNode; className?: string }) {
+export function EditBtn({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <button type="button" className={cx('mt-[5px] cursor-pointer rounded-[3px] border border-line bg-white px-[5px] py-[1px] text-[12px] leading-[18px] text-primary hover:bg-[#f4f4f4]', className)}>
+    <button type="button" onClick={onClick} className={cx('mt-[5px] cursor-pointer rounded-[3px] border border-line bg-white px-[5px] py-[1px] text-[12px] leading-[18px] text-primary hover:bg-[#f4f4f4]', className)}>
       <FontAwesomeIcon icon={faPencil} className="mr-[4px] text-[11px]" />{children}
     </button>
   )
 }
 
-export function TrashBtn({ onClick }: { onClick?: () => void } = {}) {
+export function TrashBtn({ onClick }: { onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void } = {}) {
   return (
     <button type="button" aria-label="Remove" onClick={onClick} className="flex h-[34px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border border-line bg-white text-[#c9302c] hover:bg-[#f4f4f4]">
       <FontAwesomeIcon icon={faTrashCan} className="text-[13px]" />
@@ -201,13 +202,13 @@ export function Check({ label, defaultChecked, name, value }: { label: ReactNode
 
 const RADIO_STATUSES: Status[] = ['prospect', 'tentative', 'definite', 'closed', 'lost', 'waitlist']
 /** Status radio grid: radio + colored uppercase chip, two columns. */
-export function StatusRadios({ value }: { value?: Status }) {
+export function StatusRadios({ value, onChange }: { value?: Status; onChange?: (s: Status) => void }) {
   const [v, setV] = useState<Status | undefined>(value)
   return (
     <div className="grid w-[220px] grid-cols-2 gap-x-[20px] gap-y-[6px] pt-[5px]">
       {RADIO_STATUSES.map(s => (
         <label key={s} className="flex cursor-pointer items-center gap-[4px]">
-          <input type="radio" name="status" value={s} checked={v === s} onChange={() => setV(s)} className="h-[16px] w-[16px] cursor-pointer accent-primary" />
+          <input type="radio" name="status" value={s} checked={v === s} onChange={() => { setV(s); onChange?.(s) }} className="h-[16px] w-[16px] cursor-pointer accent-primary" />
           <span className="inline-block w-[70px] rounded-[1px] py-[2px] text-center text-[10px] leading-[12px] font-medium text-white uppercase" style={{ background: s === 'waitlist' ? '#1f1b4d' : STATUS_COLOR[s] }}>{s}</span>
         </label>
       ))}

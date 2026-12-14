@@ -10,7 +10,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { faClock } from '@fortawesome/free-regular-svg-icons'
 import { Avatar, Button, Dropdown, MenuItem, StatusLetter, type Status } from './ui'
-import { ACCOUNTS, CONTACTS, EVENTS, LOCATION, contactName, accountOfContact, initials, longDate, money, type EventRow } from '../data/seed'
+import { ACCOUNTS, CONTACTS, EVENTS, LOCATION, contactName, accountOfContact, initials, longDate, money, whereOf, type EventRow } from '../data/seed'
 
 /** Joins class names; later Tailwind classes override earlier conflicting ones (tailwind-merge). */
 export const cx = (...c: (string | false | undefined | null)[]) => twMerge(c.filter(Boolean).join(' '))
@@ -142,6 +142,62 @@ export function CheckList({ items }: { items: (string | { label: ReactNode; key:
   )
 }
 
+/** Checkboxes where checking narrows the list to the checked values (Advanced Filters, Custom Fields). */
+export function PickList({ items, fkey }: { items: string[]; fkey?: string }) {
+  const ctx = useContext(FilterCtx), title = useContext(SectionCtx)
+  const key = fkey ?? title
+  const on = ctx?.values[key] ?? []
+  if (!items.length) return <p className="text-[13px] text-muted">No values yet</p>
+  return (
+    <div className="space-y-[4px]">
+      {items.map(i => (
+        <label key={i} className="flex cursor-pointer items-center gap-[8px] text-[13px]">
+          <input type="checkbox" className="accent-primary" checked={on.includes(i)} onChange={e => ctx?.set(key, e.target.checked ? [...on, i] : on.filter(k => k !== i))} /> {i}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+/** One-choice filter (e.g. "Order by"); the first option is the default. */
+export function FilterSelect({ options, fkey }: { options: string[]; fkey?: string }) {
+  const ctx = useContext(FilterCtx), title = useContext(SectionCtx)
+  const key = fkey ?? title
+  return (
+    <select aria-label={key} value={ctx?.values[key]?.[0] ?? options[0]} onChange={e => ctx?.set(key, e.target.value === options[0] ? [] : [e.target.value])}
+      className="h-[30px] w-full cursor-pointer rounded-[1px] border border-line-input bg-white px-[8px] text-[13px] text-body outline-none focus:border-primary">
+      {options.map(o => <option key={o}>{o}</option>)}
+    </select>
+  )
+}
+
+/** "From / To" number boxes (stored as [min, max]). */
+export function FilterRange({ fkey, label }: { fkey: string; label: string }) {
+  const ctx = useContext(FilterCtx)
+  const [min = '', max = ''] = ctx?.values[fkey] ?? []
+  const set = (a: string, b: string) => ctx?.set(fkey, a || b ? [a, b] : [])
+  const box = 'h-[30px] w-[90px] rounded-[1px] border border-line-input px-[8px] text-[13px] outline-none focus:border-primary'
+  return (
+    <div className="flex items-center gap-[6px] text-[13px]">
+      <input aria-label={`${label} from`} inputMode="numeric" placeholder="From" value={min} onChange={e => set(e.target.value.replace(/\D/g, ''), max)} className={box} />
+      <span>to</span>
+      <input aria-label={`${label} to`} inputMode="numeric" placeholder="To" value={max} onChange={e => set(min, e.target.value.replace(/\D/g, ''))} className={box} />
+    </div>
+  )
+}
+
+/** A link ("Show", "Click to modify") that opens more filter controls under it. Starts open when one of them is in use. */
+export function Reveal({ link, keys, children }: { link: string; keys: string[]; children: ReactNode }) {
+  const ctx = useContext(FilterCtx)
+  const [open, setOpen] = useState(() => keys.some(k => (ctx?.values[k] ?? []).length > 0))
+  return (
+    <>
+      <a href="#" className="text-[13px]" onClick={e => { e.preventDefault(); setOpen(o => !o) }}>{open ? 'Hide' : link}</a>
+      {open && <div className="mt-[8px] space-y-[12px] border-l-2 border-line pl-[10px]">{children}</div>}
+    </>
+  )
+}
+
 export function StatusPill({ status }: { status: Status }) {
   return <span className="inline-block rounded-[3px] px-[8px] py-[2px] text-[10px] font-bold tracking-[0.5px] text-white uppercase" style={{ background: `var(--color-st-${status})` }}>{status}</span>
 }
@@ -204,7 +260,7 @@ export function EventsTable({ rows, className, widths }: { rows: EventRow[]; cla
                 <small className="mt-1 block"><FontAwesomeIcon icon={faClock} className="mr-1" />{e.start}{e.end && ` — ${e.end}`}</small>
               </td>
               <td className="p-2">
-                <h4 className="text-[14px] leading-[15.4px]">{e.room}</h4>
+                <h4 className="text-[14px] leading-[15.4px]">{whereOf(e)}</h4>
                 <small className="text-muted">{LOCATION}</small>
               </td>
             </tr>

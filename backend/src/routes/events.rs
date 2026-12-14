@@ -218,6 +218,61 @@ async fn check_refs(st: &AppState, f: &EventFields) -> AppResult<()> {
     if let Some(b) = f.booking_id {
         must_exist(st, "bookings", "booking_id", &[b]).await?;
     }
+    if let Some(r) = f.lost_reason_id {
+        let n = st
+            .db
+            .collection::<Document>("picklists")
+            .count_documents(doc! { "id": r, "kind": "lost_reason", "deleted_at": null })
+            .await?;
+        if n == 0 {
+            return Err(AppError::field(
+                "lost_reason_id",
+                "refers to a record that does not exist",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Values the form adds with "+ Add New Value" (Style of Service and other list fields) become options of
+/// their custom field, so the next event can pick them too (the live app does the same).
+async fn learn_options(st: &AppState, f: &EventFields) -> AppResult<()> {
+    let fields = st.db.collection::<CustomField>("custom_fields");
+    for v in &f.custom_field_values {
+        let values: Vec<String> = match &v.value {
+            serde_json::Value::Array(a) => a
+                .iter()
+                .filter_map(|x| x.as_str())
+                .map(|x| x.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|x| !x.is_empty() && x.chars().count() <= 100)
+                .collect(),
+            _ => continue,
+        };
+        if values.is_empty() {
+            continue;
+        }
+        let Some(cf) = fields
+            .find_one(doc! { "id": v.custom_field_id, "record_type": "event", "deleted_at": null })
+            .await?
+        else {
+            continue;
+        };
+        if cf.field_type != "multi_select" && cf.field_type != "select" {
+            continue;
+        }
+        let new: Vec<String> = values
+            .into_iter()
+            .filter(|x| !cf.options.iter().any(|o| o.eq_ignore_ascii_case(x)))
+            .collect();
+        if !new.is_empty() {
+            fields
+                .update_one(
+                    doc! { "id": cf.id },
+                    doc! { "$push": { "options": { "$each": new } } },
+                )
+                .await?;
+        }
+    }
     Ok(())
 }
 
@@ -232,6 +287,7 @@ pub async fn insert_event(
     }
     fields.validate()?;
     check_refs(st, &fields).await?;
+    learn_options(st, &fields).await?;
     if fields.booking_id.is_none() {
         let contact = match fields.contact_ids.first() {
             Some(c) => Some(fetch::<Contact>(st, "contacts", *c).await?),
@@ -327,6 +383,7 @@ async fn update(
     }
     fields.validate()?;
     check_refs(&st, &fields).await?;
+    learn_options(&st, &fields).await?;
     let mut after = before.clone();
     after.fields = fields;
     after.meta.touch(Some(u.id()));

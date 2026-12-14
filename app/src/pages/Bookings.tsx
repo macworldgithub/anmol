@@ -6,7 +6,7 @@ import { faPlus, faDownload } from '@fortawesome/free-solid-svg-icons'
 import { Button, PageHeader, StatusLetter, STATUS_COLOR } from '../components/ui'
 import { EmptyGrid, FiltersButton, passes, type FilterValues, ListPanel, Pager, SearchBox, Toolbar, ViewDropdown, thCls, cx, usePaged } from '../components/kit'
 import { BOOKINGS, EVENTS, LOCATION, daysFromToday, longDate, money, shortDate, type Booking } from '../data/seed'
-import { eventFilterSections } from './Events'
+import { baseEventFilterSections } from './eventFilters'
 
 function BookingsTable({ rows }: { rows: Booking[] }) {
   return (
@@ -85,7 +85,7 @@ export default function Bookings() {
         </>}
         right={<>
           <Button><FontAwesomeIcon icon={faPlus} />New Booking</Button>
-          <FiltersButton sections={eventFilterSections} page="bookings" onApply={setF} />
+          <FiltersButton sections={baseEventFilterSections()} page="bookings" onApply={setF} />
         </>}
       />
       <div className="space-y-[25px] px-[14px] pt-[10px]">

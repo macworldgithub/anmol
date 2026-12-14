@@ -27,7 +27,8 @@ export interface ApiEvent {
   actual_amount: number; grand_total: number; deposit_amount: number; food_and_beverage_min: number; rental_fee: number; amount_due: number
   price_per_person: number; payment_type: string; owned_by: number | null; selected_lead_sources: Src[]; offsite_address: (Addr & { country: string; address_type: string }) | null
   delivery_instructions: string; description: string; event_type_id: number | null; setup_type_id: number | null; ticketed_event: boolean
-  managing_user_ids: number[]; custom_field_values: CfValue[]
+  managing_user_ids: number[]; custom_field_values: CfValue[]; lead_id: number | null; meal_ids: number[]
+  lost_reason_id: number | null; lost_reason_details: string; setup_time: string | null; teardown_time: string | null
   created_at: string; updated_at: string; owner: Ref | null; rooms: Ref[]
 }
 export interface ApiBooking {
@@ -154,6 +155,8 @@ export const toEvent = (e: ApiEvent): EventRow => ({
   deliveryInstructions: e.delivery_instructions || undefined, offsiteAddress: e.offsite_address ?? undefined,
   ticketed: e.ticketed_event, managers: e.managing_user_ids.map(userName).filter(Boolean), contactIds: e.contact_ids,
   leadSources: sourceNames(e.selected_lead_sources), cf: cfByName(e.custom_field_values),
+  leadId: e.lead_id ?? undefined, meals: (e.meal_ids ?? []).map(pickName).filter(Boolean), lostReason: pickName(e.lost_reason_id) || undefined,
+  lostDetails: e.lost_reason_details || undefined, setup: e.setup_time ? fmt12(e.setup_time) : undefined, teardown: e.teardown_time ? fmt12(e.teardown_time) : undefined,
 })
 export const toBooking = (b: ApiBooking): Booking => ({
   id: b.id, name: b.name, status: b.status, accountId: b.account_id ?? 0, contactId: b.contact_id ?? 0, owner: b.owner?.name ?? '', date: b.start_date ?? '',

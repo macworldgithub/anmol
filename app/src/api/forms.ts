@@ -1,6 +1,6 @@
 // Turns the create/edit forms' inputs into API requests. Each save returns the page to open next.
 // Edits send the stored record with the form's values on top, because PUT replaces the whole form.
-import { get, post, put } from './client'
+import { ApiError, get, post, put } from './client'
 import { STYLE_KEY, lookups, parseDate, parseIntOrNull, parseMoney, parseTime, pickId, refresh, roomId, userId, type CfValue } from './store'
 
 type Rec = Record<string, unknown>
@@ -83,6 +83,19 @@ export async function saveEvent(fd: FormData, id?: number) {
   }
   const status = f.str('status')
   if (status) body.status = status
+  if (f.has('meal_ids')) body.meal_ids = f.all('meal_ids').map(n => pickId('meal_period', n)).filter((x): x is number => x !== null)
+  else body.meal_ids = []
+  // Setup / Teardown times (shown after "+ Add Setup / Teardown Time")
+  if (f.has('setup_time')) { body.setup_time = f.time('setup_time'); body.teardown_time = f.time('teardown_time') }
+  // "Edit or Reassign": another booking; blank keeps the current one (or makes a new one for a new event)
+  if (f.str('booking_id')) body.booking_id = Number(f.str('booking_id'))
+  // A lost event needs a reason, like the live form.
+  if (status === 'lost') {
+    const reason = pickId('lost_reason', f.str('lost_reason'))
+    if (reason === null) throw new ApiError(422, 'validation', 'Lost Reason is required', { lost_reason_id: "can't be blank" })
+    body.lost_reason_id = reason
+    body.lost_reason_details = f.str('lost_reason_details')
+  }
   // Off-site styles show an address instead of the Area(s) checkboxes.
   if (f.has('address1')) { body.offsite_address = offsite(f); body.delivery_instructions = f.str('delivery_instructions') }
   else body.room_ids = f.all('room').map(roomId).filter((r): r is number => r !== null)

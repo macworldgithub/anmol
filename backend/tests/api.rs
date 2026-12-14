@@ -374,6 +374,91 @@ async fn event_rules() {
 }
 
 #[tokio::test]
+async fn lost_reason_and_new_style_values() {
+    let t = T::new(SAM).await;
+    let lk = t.get("/lookups").await;
+    let field = |name: &str| {
+        lk["custom_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["record_type"] == "event" && f["name"] == name)
+            .cloned()
+            .unwrap()
+    };
+    let appetizer = field("Appetizer");
+    let fid = appetizer["id"].as_i64().unwrap();
+    let reason = lk["picklists"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["kind"] == "lost_reason")
+        .map(|p| p["id"].as_i64().unwrap())
+        .unwrap();
+    let base = json!({ "name": "Style Check", "event_date": "2027-03-06", "start_time": "18:00", "event_style": "onpremise", "contact_ids": [602] });
+
+    // Lost needs a reason (on create, on edit and on a status change).
+    let mut lost = base.clone();
+    lost["status"] = json!("lost");
+    let (s, v) = t.call(Method::POST, "/events", Some(lost.clone())).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"]["fields"]["lost_reason_id"].is_string(), "{v}");
+    lost["lost_reason_id"] = json!(999999);
+    let (s, _) = t.call(Method::POST, "/events", Some(lost.clone())).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    lost["lost_reason_id"] = json!(reason);
+    lost["lost_reason_details"] = json!("Booked another caterer");
+    let (s, v) = t.call(Method::POST, "/events", Some(lost)).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["lost_reason_id"], reason);
+
+    // A Style of Service value that is not in the list yet ("+ Add New Value") is saved and becomes an option.
+    let mut ev = base.clone();
+    ev["status"] = json!("prospect");
+    ev["custom_field_values"] =
+        json!([{ "custom_field_id": fid, "value": ["Buffet", "  Live   Tandoor  "] }]);
+    let (s, v) = t.call(Method::POST, "/events", Some(ev)).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let id = v["id"].as_i64().unwrap();
+    let opts = |lk: &Value| {
+        lk["custom_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == fid)
+            .unwrap()["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o.as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let after = opts(&t.get("/lookups").await);
+    assert_eq!(
+        after.len(),
+        appetizer["options"].as_array().unwrap().len() + 1
+    );
+    assert_eq!(after.last().unwrap(), "Live Tandoor");
+    // Saving it again (any case) doesn't add it twice; a status change to lost without a reason is refused.
+    let mut again = t.get(&format!("/events/{id}")).await;
+    again["custom_field_values"] = json!([{ "custom_field_id": fid, "value": ["live tandoor"] }]);
+    let (s, _) = t
+        .call(Method::PUT, &format!("/events/{id}"), Some(again))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(opts(&t.get("/lookups").await).len(), after.len());
+    let (s, _) = t
+        .call(
+            Method::POST,
+            &format!("/events/{id}/status"),
+            Some(json!({ "status": "lost" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    t.done().await;
+}
+
+#[tokio::test]
 async fn admin_can_edit_closed_and_directory() {
     let t = T::new(ALI).await;
     let mut ev = t.get("/events/1009").await;

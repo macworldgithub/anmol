@@ -255,6 +255,10 @@ impl EventFields {
         if self.status == Status::Pending {
             e.add("status", "is not included in the list");
         }
+        // The live form asks for a reason when an event is marked Lost.
+        if self.status == Status::Lost && self.lost_reason_id.is_none() {
+            e.add("lost_reason_id", "can't be blank");
+        }
         e.finish()
     }
 }
