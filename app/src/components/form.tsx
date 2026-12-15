@@ -2,11 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ApiError } from '../api/client'
 import { useDraft } from '../api/drafts'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faTrashCan, faCalendarDays, faPencil, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
-import { faClock } from '@fortawesome/free-regular-svg-icons'
+import { faTrashCan, faPencil, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { useNavigate } from 'react-router-dom'
 import { cx } from './kit'
+import { DateInput, TimeInput } from './pickers'
 import { STATUS_COLOR, type Status } from './ui'
 
 /* Measured from the reference create/edit forms (research/raw/21..25-*.mhtml):
@@ -177,14 +176,17 @@ export function TextArea({ rows = 3, defaultValue, name }: { rows?: number; defa
   return <textarea name={name} rows={rows} defaultValue={defaultValue} className="block w-full resize-y rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] py-[6px] text-[14px] text-body outline-none focus:border-primary" />
 }
 
-/** Input with a left addon (calendar, clock or "$"). */
-export function AddonInput({ addon, width, defaultValue, placeholder, name }: { addon: 'date' | 'time' | '$' | 'blank-date'; width?: number; defaultValue?: string; placeholder?: string; name?: string }) {
-  const icon: IconDefinition | null = addon === 'date' || addon === 'blank-date' ? faCalendarDays : addon === 'time' ? faClock : null
+/** Input with a left addon: a calendar (opens the date picker), a clock (opens the time list) or "$".
+ *  Dates: `min` greys out earlier days, `onDate` hears every change. Times: `after`/`moves` link a start and end time. */
+export function AddonInput({ addon, width, defaultValue, placeholder, name, min, onDate, after, moves }: {
+  addon: 'date' | 'time' | '$' | 'blank-date'; width?: number; defaultValue?: string; placeholder?: string; name?: string
+  min?: string; onDate?: (iso: string) => void; after?: string; moves?: string
+}) {
+  if (addon === 'time') return <TimeInput name={name} defaultValue={defaultValue} width={width} after={after} moves={moves} />
+  if (addon !== '$') return <DateInput name={name} defaultValue={defaultValue} width={width} blank={addon === 'blank-date'} min={min} onDate={onDate} />
   return (
     <div className="flex max-w-full" style={width ? { width } : undefined}>
-      <span className="flex h-[34px] w-[36px] shrink-0 items-center justify-center rounded-l-[1px] border border-r-0 border-[#e5e6e7] bg-white text-[14px] text-body">
-        {icon ? <FontAwesomeIcon icon={icon} className={addon === 'blank-date' ? 'text-[11px] text-[#999]' : 'text-[13px]'} /> : '$'}
-      </span>
+      <span className="flex h-[34px] w-[36px] shrink-0 items-center justify-center rounded-l-[1px] border border-r-0 border-[#e5e6e7] bg-white text-[14px] text-body">$</span>
       <input name={name} defaultValue={defaultValue} placeholder={placeholder} className={cx(inputCls, 'min-w-0 flex-1')} />
     </div>
   )

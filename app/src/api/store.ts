@@ -82,17 +82,24 @@ export const parseDate = (s?: string | null): string | null => {
   const v = (s ?? '').trim()
   if (!v) return null
   let m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (m) return v
-  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)
-  if (!m) return null
-  const y = m[3].length === 2 ? `20${m[3]}` : m[3]
-  return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`
+  let y: string, mo: string, d: string
+  if (m) [, y, mo, d] = m
+  else {
+    m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/)
+    if (!m) return null
+    y = m[3].length === 2 ? `20${m[3]}` : m[3]; mo = m[1]; d = m[2]
+  }
+  // a real calendar day only (13/45/2029 or 2/30/2027 is not a date)
+  const t = new Date(+y, +mo - 1, +d)
+  if (t.getFullYear() !== +y || t.getMonth() !== +mo - 1 || t.getDate() !== +d) return null
+  return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
 }
 /** '6pm', '6:30 PM', '18:30' -> '18:30' (null when empty or invalid) */
 export const parseTime = (s?: string | null): string | null => {
   const v = (s ?? '').trim().toLowerCase().replace(/\./g, '')
   if (!v) return null
-  const m = v.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?$/)
+  // the colon is optional, like the live app: '630pm' and '1830' read as 6:30pm
+  const m = v.match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/)
   if (!m) return null
   let h = +m[1]; const mi = m[2] ? +m[2] : 0
   if (m[3]) { h = h % 12; if (m[3].startsWith('p')) h += 12 }

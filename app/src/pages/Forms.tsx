@@ -10,6 +10,7 @@ import {
 import { BRAND } from '../brand'
 import { REQUIRED_EVENT_FIELDS, saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
 import { customField, fmt12, lookups, me, userName } from '../api/store'
+import { TimeInput } from '../components/pickers'
 import { BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
 import { STATUS_COLOR } from '../components/ui'
 import { EVENT_STYLES, LEAD_SOURCES, REFERRED_BY, EVENT_TYPES, SETUP_TYPES, DEPOSIT_TYPES, AREAS, PHONE_TYPES, ADDRESS_TYPES, CONTACT_TYPES, STATES, COUNTRIES, SERVICE } from '../data/options'
@@ -141,7 +142,7 @@ function OwnerManagers({ owner, roundRobin, managers }: { owner?: string; roundR
 export function LeadForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const l = edit ? LEADS.find(x => String(x.id) === id) ?? LEADS[LEADS.length - 1] : undefined
-  const date = l ? isoOf(l.date) : undefined
+  const [date, setDate] = useState(l ? isoOf(l.date) : '')
   return (
     <FormPage
       title={l ? 'Edit Lead' : 'New Lead'}
@@ -172,9 +173,9 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
             left={<>
               <Row label="Location" static>{BRAND.location}</Row>
               <Row label="Event style"><Select name="event_style" options={EVENT_STYLES} width={282} defaultValue={l && STYLE_LABEL[l.style]} /></Row>
-              <Row label="Date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={date && usDate(date)} /></Row>
-              <Row label="Start Time" help="e.g., 2pm"><AddonInput name="start_time" addon="time" defaultValue={l?.start} /></Row>
-              <Row label="End Time" help="e.g., 6pm"><AddonInput name="end_time" addon="time" defaultValue={l?.end} /></Row>
+              <Row label="Date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={l ? usDate(isoOf(l.date)) : undefined} onDate={setDate} /></Row>
+              <Row label="Start Time" help="e.g., 2pm"><AddonInput name="start_time" addon="time" moves="end_time" defaultValue={l?.start} /></Row>
+              <Row label="End Time" help="e.g., 6pm"><AddonInput name="end_time" addon="time" after="start_time" defaultValue={l?.end} /></Row>
             </>}
             right={<>
               <Row label="Nature of Event"><Input name="event_description" defaultValue={l?.nature} /></Row>
@@ -203,6 +204,39 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
 }
 
 /* ---------------- New / Edit Event ---------------- */
+/** An Event Timing custom field: a time with the half-hour list (plain text when the field isn't a time field). */
+function CfTime({ label, ev }: { label: string; ev?: EventRow }) {
+  return customField('event', label)?.field_type === 'time'
+    ? <TimeInput name={cfName(label)} width={282} addon={false} defaultValue={cfShown(ev, label)} />
+    : <Input name={cfName(label)} width={282} defaultValue={cfShown(ev, label)} />
+}
+
+/** The "?" after Forecast: the live app's help box for the field. */
+function ForecastHelp() {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', down)
+    return () => document.removeEventListener('mousedown', down)
+  }, [open])
+  return (
+    <span ref={box} className="relative inline-block">
+      <button type="button" aria-label="About Forecast" aria-expanded={open} onClick={e => { e.preventDefault(); setOpen(o => !o) }} className="cursor-pointer align-[-1px]">
+        <FontAwesomeIcon icon={faCircleQuestion} className="text-[13px] text-primary" />
+      </button>
+      {open && (
+        <span role="dialog" aria-label="Forecast" className="absolute top-[22px] left-[-20px] z-[1000] block w-[340px] rounded-[3px] border border-[#bbb] bg-white px-[20px] pt-[16px] pb-[18px] text-left text-[14px] leading-[20px] font-normal text-[#292943] shadow-[0_0_22px_rgba(136,136,136,0.6)]">
+          <button type="button" aria-label="Close" onClick={e => { e.preventDefault(); setOpen(false) }} className="absolute top-[4px] right-[10px] cursor-pointer text-[20px] leading-none text-[#9a9ca5] hover:text-body">×</button>
+          <span className="block pr-[10px]">This field shows the estimated revenue for the event, calculated automatically from settings based on the event type, guest count, and menu item categories.</span>
+          <span className="mt-[10px] block">Forecast values come directly from Advanced Location Settings and update as key event details change.</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
 /** The client's live app refuses an event without these custom fields (when the venue has them). */
 const needed = (label: string) => (REQUIRED_EVENT_FIELDS as readonly string[]).includes(label) && !!cfName(label)
 /** "Contacts *": an event needs a contact (and through it an account), like the live app. Red after a refused save. */
@@ -215,7 +249,7 @@ function ContactsTitle() {
 export function EventForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const ev = edit ? EVENTS.find(e => String(e.id) === id) : undefined
-  const date = ev?.date ?? TODAY
+  const [date, setDate] = useState(ev?.date ?? TODAY)
   const contact = ev ? contactName(ev.contactId) : ''
   const account = ev ? accountOfContact(ev.contactId)?.name : ''
   const [style, setStyle] = useState<string>(ev ? STYLE_LABEL[ev.style] : EVENT_STYLES[0])
@@ -234,7 +268,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
       onSubmitTo={ev ? `/events/${ev.id}` : '/events'}
       onSave={fd => saveEvent(fd, ev?.id)}
       footerNote={ev && <><FontAwesomeIcon icon={faPenToSquare} className="mr-[4px]" />Last updated by {ev.owner} on {ev.updated.replace(/ (\d+:\d+ [ap]m)$/, ' at $1')}</>}
-      side={<DaySideBox date={date} exclude={ev?.id} />}
+      side={date ? <DaySideBox date={date} exclude={ev?.id} /> : <SideBox title="No Events Found">Select a date and location.</SideBox>}
     >
       <div className="bg-white">
         <div className="px-[10px] pt-[5px] pb-[5px]">
@@ -258,12 +292,12 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                     <EditBtn className="mt-[8px]" onClick={() => setPickBooking(true)}>Edit or Reassign</EditBtn>
                   </>}
                 </Row>
-                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(date)} /></Row>
+                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? TODAY)} min={ev ? undefined : TODAY} onDate={setDate} /></Row>
                 {timeLabel ? (
                   <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start.toUpperCase()} /></Row>
                 ) : <>
-                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start} /></Row>
-                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" defaultValue={ev?.end} /></Row>
+                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" moves="end_time" defaultValue={ev?.start} /></Row>
+                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" after="start_time" defaultValue={ev?.end} /></Row>
                 </>}
                 {setupShown ? <>
                   <Row label="Setup Start" help="e.g., 4pm"><AddonInput name="setup_time" addon="time" defaultValue={ev?.setup} /></Row>
@@ -337,7 +371,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
             left={<>
               <Row label="F&B Minimum"><AddonInput name="food_and_beverage_min" addon="$" width={282} defaultValue={amount(ev?.fnbMin)} /></Row>
               <Row label="Rental Fee"><AddonInput name="rental_fee" addon="$" width={282} defaultValue={amount(ev?.rentalFee)} /></Row>
-              <Row label={<>Forecast <FontAwesomeIcon icon={faCircleQuestion} className="text-[13px] text-primary" /></>} static>&nbsp;</Row>
+              <Row label={<>Forecast <ForecastHelp /></>} static>&nbsp;</Row>
               <Row label="Deposit amount"><AddonInput name="deposit_amount" addon="$" width={282} defaultValue={amount(ev?.deposit)} /></Row>
               <Row label="Actual amount"><AddonInput name="actual_amount" addon="$" width={282} defaultValue={amount(ev?.actual)} /></Row>
             </>}
@@ -377,10 +411,10 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
         <div><FormSection title="Event Timing" /></div>
         <div className="pt-[10px]">
           <Halves lw={259} rw={250}
-            left={<>{['Exit Time', 'Arrival Time', 'Appetizer Time', 'Main Course Time', 'Dessert Time', 'Cold Beverage Time', 'Hot Beverage Time'].map(l => <Row key={l} label={l}><Input name={cfName(l)} width={282} defaultValue={cfShown(ev, l)} /></Row>)}</>}
+            left={<>{['Exit Time', 'Arrival Time', 'Appetizer Time', 'Main Course Time', 'Dessert Time', 'Cold Beverage Time', 'Hot Beverage Time'].map(l => <Row key={l} label={l}><CfTime label={l} ev={ev} /></Row>)}</>}
             right={<>
               <Row label="Shipping Date"><AddonInput name={cfName('Shipping Date')} addon="blank-date" width={282} defaultValue={cfShown(ev, 'Shipping Date')} /></Row>
-              {['Appetizer End', 'Main Course End', 'Dessert End', 'Post Dinner Time', 'Snack Time'].map(l => <Row key={l} label={l}><Input name={cfName(l)} width={282} defaultValue={cfShown(ev, l)} /></Row>)}
+              {['Appetizer End', 'Main Course End', 'Dessert End', 'Post Dinner Time', 'Snack Time'].map(l => <Row key={l} label={l}><CfTime label={l} ev={ev} /></Row>)}
             </>}
           />
         </div>
