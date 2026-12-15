@@ -30,7 +30,7 @@ const BadCtx = createContext<ReadonlySet<string>>(new Set())
 /** True when the last save was refused because of this field. */
 export const useBad = (field?: string) => { const bad = useContext(BadCtx); return !!field && bad.has(field) }
 /** The red star after a required field's label. */
-export const Req = () => <span className="text-[#c9302c]" aria-hidden="true"> *</span>
+export const Req = () => <span className="text-[#c9302c]" style={{ fontSize: 'calc(1em + 1px)' }} aria-hidden="true"> *</span>
 
 /** Page title + bottom-docked Create/Cancel bar. With `onSave`, submitting sends the form to the API and goes to the page it returns. */
 export function FormPage({ title, children, submit = 'Create', side, onSubmitTo, onSave, footerNote }: {
