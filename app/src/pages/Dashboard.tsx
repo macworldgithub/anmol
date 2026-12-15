@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip,
@@ -12,8 +13,9 @@ import {
   UPCOMING_EVENTS_7D, UPCOMING_EVENTS_LABELS,
 } from '../data/seed'
 import { EventsTable } from '../components/kit'
-import { money, daysFromToday } from '../data/seed'
+import { money, daysFromToday, LEADS, TODAY } from '../data/seed'
 import { DASH } from '../api/store'
+import { fmtSlash, useApi } from '../api/related'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 ChartJS.defaults.font.family = '"Inter", "Helvetica Neue", Helvetica, Arial, sans-serif'
@@ -44,10 +46,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
-function ChartPanel({ title, sub, ranges, chart, stats }: {
-  title: string; sub: string; ranges: string[]; chart: React.ReactNode; stats: React.ReactNode
+function ChartPanel({ title, sub, ranges, range, onRange, chart, stats }: {
+  title: string; sub: string; ranges: string[]; range: string; onRange: (r: string) => void; chart: React.ReactNode; stats: React.ReactNode
 }) {
-  const [range, setRange] = useState(ranges[0])
   return (
     <section className="h-[283px] border-t border-line bg-white px-[10px] pt-[15px]">
       <div className="flex items-start justify-between">
@@ -55,11 +56,12 @@ function ChartPanel({ title, sub, ranges, chart, stats }: {
           <h2 className="text-[20px] leading-[22px]">{title}</h2>
           <h3 className="mt-[5px] text-[16px] leading-[17.6px]">{sub}</h3>
         </div>
-        <Segmented options={ranges.map(r => ({ value: r, label: r }))} value={range} onChange={setRange} />
+        <Segmented options={ranges.map(r => ({ value: r, label: r }))} value={range} onChange={onRange} />
       </div>
       <div className="mt-2 flex">
-        <div className="h-[200px] w-[522px] shrink-0">{chart}</div>
-        <ul className="m-0 ml-[30px] list-none p-0 pt-[10px]">{stats}</ul>
+        {/* the chart gives way on narrower screens so the figures never run over it */}
+        <div className="h-[200px] w-[522px] min-w-[220px] shrink">{chart}</div>
+        <ul className="m-0 ml-[30px] shrink-0 list-none p-0 pt-[10px] whitespace-nowrap">{stats}</ul>
       </div>
     </section>
   )
@@ -86,7 +88,7 @@ function SalesGoal() {
 }
 
 function MiniCalendar() {
-  const [month, setMonth] = useState(new Date(2026, 11, 1))
+  const [month, setMonth] = useState(() => new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1, 1))
   const first = new Date(month.getFullYear(), month.getMonth(), 1)
   const start = new Date(first)
   start.setDate(1 - ((first.getDay() + 6) % 7)) // Monday-first grid
@@ -166,37 +168,118 @@ function EventsNext7() {
   )
 }
 
+/** Leads still waiting to be converted that came in over the last 7 days, newest first (up to 8). */
+function NewLeads() {
+  const from = new Date(TODAY + 'T12:00:00Z'); from.setUTCDate(from.getUTCDate() - 7)
+  const since = from.toISOString().slice(0, 10)
+  const rows = LEADS.filter(l => (l.status ?? 'open') === 'open' && toIso(l.submitted) >= since).slice(0, 8)
+  return (
+    <SectionPanel title="New Leads">
+      {rows.length === 0 ? <p className="my-[5px] text-[14px]">No new leads</p> : (
+        <ul className="divide-y divide-line">
+          {rows.map(l => (
+            <li key={l.id} className="flex justify-between py-[7px] text-[14px]">
+              <Link to={`/leads/${l.id}`} className="font-medium text-heading">{l.first} {l.last}</Link>
+              <span className="text-[12px] text-muted">{l.eventDate ? `Event ${fmtSlash(l.eventDate)} · ` : ''}Submitted {l.submitted}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionPanel>
+  )
+}
+/** '12/8/2026 4:16 pm' (the list's Submitted text) -> '2026-12-08' */
+const toIso = (s: string) => { const m = /^(\d+)\/(\d+)\/(\d{4})/.exec(s); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : '' }
+
+interface TaskRow { id: number; body: string; due_date: string | null; priority: string; overdue: boolean; subject: { id: number; name: string } | null; subject_type: string | null }
+const PRIORITY = { High: 0, Medium: 1, Low: 2 } as Record<string, number>
+/** "My Tasks due this Week" and "My Overdue Tasks": the signed-in user's open tasks. */
+function MyTasks() {
+  const nav = useNavigate()
+  const [group, setGroup] = useState('none')
+  const [open] = useApi<{ results: TaskRow[] }>('/tasks?view=outstanding&per_page=100')
+  const [late] = useApi<{ results: TaskRow[] }>('/tasks?view=overdue&per_page=100')
+  const weekEnd = new Date(TODAY + 'T12:00:00Z'); weekEnd.setUTCDate(weekEnd.getUTCDate() + 6)
+  const end = weekEnd.toISOString().slice(0, 10)
+  const order = (l: TaskRow[]) => group === 'none' ? l : [...l].sort((a, b) => (PRIORITY[a.priority] - PRIORITY[b.priority]) * (group === 'high' ? 1 : -1))
+  const thisWeek = order((open?.results ?? []).filter(t => t.due_date && t.due_date <= end))
+  const overdue = order(late?.results ?? [])
+  const list = (rows: TaskRow[], empty: string, loaded: boolean): ReactNode => !loaded ? <p className="p-[10px] text-[14px] text-muted">Loading…</p>
+    : rows.length === 0 ? <p className="p-[10px] text-[14px]">{empty}</p>
+    : <ul className="divide-y divide-line px-[10px]">{rows.map(t => (
+      <li key={t.id} className="flex justify-between gap-[10px] py-[7px] text-[14px]">
+        <span>{t.body}{t.subject && t.subject_type && <Link to={`/${t.subject_type}s/${t.subject.id}`} className="ml-[6px] text-[12px]">{t.subject.name}</Link>}</span>
+        <span className={`shrink-0 text-[12px] ${t.overdue ? 'text-[#ed5565]' : 'text-muted'}`}>{t.priority} · {fmtSlash(t.due_date)}</span>
+      </li>
+    ))}</ul>
+  return (
+    <section className="border-t border-line bg-white">
+      <div className="flex justify-end gap-[10px] border-b border-line p-[5px_15px]">
+        <select aria-label="Group tasks" value={group} onChange={e => setGroup(e.target.value)} className={`${selectCls} h-[30px] w-[134px]`}><option value="none">No Grouping</option><option value="high">Priority: High–Low</option><option value="low">Priority: Low–High</option></select>
+        <Button size="sm" onClick={() => nav('/tasks')}><FontAwesomeIcon icon={faCheck} /> Add Task</Button>
+      </div>
+      <div className="grid grid-cols-2">
+        <div>
+          <h2 className="border-b border-line px-[15px] py-[11px] text-[20px] leading-[22px]">My Tasks <small className="text-[13px] text-[#777]">due this Week</small></h2>
+          {list(thisWeek, 'No Tasks due this Week!', !!open)}
+        </div>
+        <div>
+          <h2 className="border-b border-line px-[15px] py-[11px] text-[20px] leading-[22px]">My Overdue Tasks</h2>
+          {list(overdue, 'No Overdue Tasks!', !!late)}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+type Series = { labels: string[]; counts: number[] }
+interface DashRange {
+  incoming_leads: { series: Series; total: number; events_from_leads: number; forecasted_revenue: number }
+  upcoming_events: { series: Series; total: number; expected_revenue: number }
+}
+const RANGE_KEY: Record<string, string> = { 'Last 7 Days': '7d', 'Last 30 Days': '30d', 'Last 6 Months': '6m', 'Next 7 Days': '7d', 'Next 30 Days': '30d', 'Next 6 Months': '6m' }
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
+
 export default function Dashboard() {
+  const [leadsRange, setLeadsRange] = useState('Last 7 Days')
+  const [eventsRange, setEventsRange] = useState('Next 7 Days')
+  const lk = RANGE_KEY[leadsRange], ek = RANGE_KEY[eventsRange]
+  // the 7-day figures come with every page load; other ranges are asked for when picked
+  const [other] = useApi<DashRange>(lk !== '7d' || ek !== '7d' ? `/dashboard?leads_range=${lk}&events_range=${ek}` : null)
+  const leads = lk !== '7d' && other ? { labels: other.incoming_leads.series.labels, counts: other.incoming_leads.series.counts, fromLeads: other.incoming_leads.events_from_leads, forecast: other.incoming_leads.forecasted_revenue / 100 }
+    : { labels: INCOMING_LEADS_LABELS, counts: INCOMING_LEADS_7D, fromLeads: DASH.eventsFromLeads, forecast: DASH.leadForecast }
+  const events = ek !== '7d' && other ? { labels: other.upcoming_events.series.labels, counts: other.upcoming_events.series.counts, revenue: other.upcoming_events.expected_revenue / 100 }
+    : { labels: UPCOMING_EVENTS_LABELS, counts: UPCOMING_EVENTS_7D, revenue: DASH.eventsRevenue }
   return (
     <div className="pb-[40px]">
       <PageHeader title="Dashboard" />
       <div className="grid grid-cols-2 gap-[26px] px-[15px]">
         <ChartPanel
-          title="Incoming Leads" sub="for the last 7 days" ranges={['Last 7 Days', 'Last 30 Days', 'Last 6 Months']}
-          chart={<AreaChart labels={INCOMING_LEADS_LABELS} data={INCOMING_LEADS_7D} line="#d08b5b" fill="rgba(208,139,91,0.55)" />}
+          title="Incoming Leads" sub={`for the ${leadsRange.toLowerCase()}`} ranges={['Last 7 Days', 'Last 30 Days', 'Last 6 Months']} range={leadsRange} onRange={setLeadsRange}
+          chart={<AreaChart labels={leads.labels} data={leads.counts} line="#d08b5b" fill="rgba(208,139,91,0.55)" />}
           stats={<>
-            <Stat value={`${INCOMING_LEADS_7D.reduce((a, b) => a + b, 0)} Leads`} label="Created in this period" />
-            <Stat value={`${DASH.eventsFromLeads} Events`} label="Resulting from Leads" />
-            <Stat value={money(DASH.leadForecast)} label="Forecasted Revenue from Leads" />
+            <Stat value={`${sum(leads.counts)} Leads`} label="Created in this period" />
+            <Stat value={`${leads.fromLeads} Events`} label="Resulting from Leads" />
+            <Stat value={money(leads.forecast)} label="Forecasted Revenue from Leads" />
           </>}
         />
         <ChartPanel
-          title="Upcoming Events" sub="for the next 7 days" ranges={['Next 7 Days', 'Next 30 Days', 'Next 6 Months']}
-          chart={<AreaChart labels={UPCOMING_EVENTS_LABELS} data={UPCOMING_EVENTS_7D} line="#98ac63" fill="rgba(152,172,99,0.6)" />}
+          title="Upcoming Events" sub={`for the ${eventsRange.toLowerCase()}`} ranges={['Next 7 Days', 'Next 30 Days', 'Next 6 Months']} range={eventsRange} onRange={setEventsRange}
+          chart={<AreaChart labels={events.labels} data={events.counts} line="#98ac63" fill="rgba(152,172,99,0.6)" />}
           stats={<>
-            <Stat value={`${UPCOMING_EVENTS_7D.reduce((a, b) => a + b, 0)} Events`} label="Definite/Closed Status" />
-            <Stat value={money(DASH.eventsRevenue)} label="Expected Revenue from Events" />
+            <Stat value={`${sum(events.counts)} Events`} label="Definite/Closed Status" />
+            <Stat value={money(events.revenue)} label="Expected Revenue from Events" />
           </>}
         />
       </div>
 
       <div className="mt-[27px] mb-[10px] pr-[9px] pl-[15px] text-right">
-        <a href="#" className="text-[14px]">Show Customizable Panel <FontAwesomeIcon icon={faCaretRight} /></a>
+        <span className="cursor-default text-[14px] text-muted" title="Customizing the dashboard is not part of EventDesk yet">Show Customizable Panel <FontAwesomeIcon icon={faCaretRight} /></span>
       </div>
 
       <div className="grid grid-cols-[1fr_534px] gap-[30px] px-[15px]">
         <div>
-          <SectionPanel title="New Leads"><p className="my-[5px] text-[14px]">No new leads</p></SectionPanel>
+          <NewLeads />
         </div>
         <div>
           <SalesGoal />
@@ -207,25 +290,10 @@ export default function Dashboard() {
       <div className="mt-[25px] space-y-[25px] px-[15px]">
         <SectionPanel title="New Direct Book Events"><p className="my-[5px] text-[14px]">There are no Direct Book events.</p></SectionPanel>
         <EventsNext7 />
-        <section className="border-t border-line bg-white">
-          <div className="flex justify-end gap-[10px] border-b border-line p-[5px_15px]">
-            <select className={`${selectCls} h-[30px] w-[134px]`}><option>No Grouping</option><option>Priority: High–Low</option><option>Priority: Low–High</option></select>
-            <Button size="sm"><FontAwesomeIcon icon={faCheck} /> Add Task</Button>
-          </div>
-          <div className="grid grid-cols-2">
-            <div>
-              <h2 className="border-b border-line px-[15px] py-[11px] text-[20px] leading-[22px]">My Tasks <small className="text-[13px] text-[#777]">due this Week</small></h2>
-              <p className="p-[10px] text-[14px]">No Tasks due this Week!</p>
-            </div>
-            <div>
-              <h2 className="border-b border-line px-[15px] py-[11px] text-[20px] leading-[22px]">My Overdue Tasks</h2>
-              <p className="p-[10px] text-[14px]">No Overdue Tasks!</p>
-            </div>
-          </div>
-        </section>
+        <MyTasks />
       </div>
       <div className="mt-[60px] px-[20px]">
-        <Button variant="white" size="sm" className="text-primary">Break Time? <FontAwesomeIcon icon={faFaceSmile} /></Button>
+        <Button variant="white" size="sm" className="text-primary" title="Stretch, breathe, grab some water. Back in five!" onClick={() => alert('Break time! Stretch, breathe, grab some water. Back in five.')}>Break Time? <FontAwesomeIcon icon={faFaceSmile} /></Button>
       </div>
     </div>
   )

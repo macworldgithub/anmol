@@ -241,11 +241,8 @@ async fn create_user(
     u.require_settings_admin()?;
     check_user(&i.fields)?;
     let pw = i.password.clone().unwrap_or_default();
-    if pw.chars().count() < 10 {
-        return Err(AppError::field(
-            "password",
-            "is too short (minimum is 10 characters)",
-        ));
+    if let Some(m) = crate::auth::password_problem(&pw) {
+        return Err(AppError::field("password", m));
     }
     i.fields.email = i.fields.email.trim().to_lowercase();
     if st
@@ -299,6 +296,15 @@ async fn update_user(
 ) -> AppResult<Json<User>> {
     u.require_settings_admin()?;
     check_user(&i.fields)?;
+    // checked before anything is saved, so a refused password leaves the user unchanged
+    if let Some(m) = i
+        .password
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .and_then(crate::auth::password_problem)
+    {
+        return Err(AppError::field("password", m));
+    }
     i.fields.email = i.fields.email.trim().to_lowercase();
     if st
         .db
@@ -323,12 +329,6 @@ async fn update_user(
     after.meta.touch(Some(u.id()));
     replace(&st, "users", id, &after).await?;
     if let Some(pw) = i.password.filter(|p| !p.is_empty()) {
-        if pw.chars().count() < 10 {
-            return Err(AppError::field(
-                "password",
-                "is too short (minimum is 10 characters)",
-            ));
-        }
         st.db
             .collection::<Document>("credentials")
             .update_one(

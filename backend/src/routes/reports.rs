@@ -45,6 +45,8 @@ const REPORTS: &[&str] = &[
     "events",
     "bookings",
     "payments",
+    "event_payments",
+    "booking_payments",
     "leads_by_source",
     "leads",
     "accounts",
@@ -217,6 +219,118 @@ async fn build(st: &AppState, report: &str, q: &ListQuery) -> AppResult<Table> {
                     })
                     .collect(),
                 totals: serde_json::json!({ "count": ps.len(), "amount": dollars(ps.iter().map(|p| p.fields.amount).sum()) }),
+            }
+        }
+        // Balances per event or per booking: total, paid, outstanding. `view` = outstanding (something still owed),
+        // overdue (owed and the date has passed), paid (nothing owed and something paid) or all.
+        "event_payments" | "booking_payments" => {
+            let view = q.view.as_deref().unwrap_or("all");
+            if !["all", "outstanding", "overdue", "paid"].contains(&view) {
+                return Err(AppError::BadRequest(format!("Unknown view: {view}")));
+            }
+            let today = st.today();
+            let mut evf = with("event_date");
+            evf.insert("status", doc! { "$ne": "lost" });
+            let evs: Vec<Event> = if report == "event_payments" {
+                find_all(&st.db, "events", evf, doc! { "event_date": 1, "id": 1 }).await?
+            } else {
+                find_all(
+                    &st.db,
+                    "events",
+                    doc! { "deleted_at": null, "status": { "$ne": "lost" } },
+                    doc! {},
+                )
+                .await?
+            };
+            let ps: Vec<Payment> =
+                find_all(&st.db, "payments", doc! { "deleted_at": null }, doc! {}).await?;
+            let paid_on = |kind: Kind, id: i64| -> i64 {
+                ps.iter()
+                    .filter(|p| p.payable_type == kind && p.payable_id == id)
+                    .map(|p| p.fields.amount)
+                    .sum()
+            };
+            // (name, date, status, total, paid, link)
+            let mut lines: Vec<(String, String, String, i64, i64, String)> = vec![];
+            if report == "event_payments" {
+                for e in &evs {
+                    let paid = paid_on(Kind::Event, e.id);
+                    lines.push((
+                        e.fields.name.clone(),
+                        e.fields.event_date.clone(),
+                        format!("{:?}", e.fields.status),
+                        e.fields.grand_total,
+                        paid,
+                        format!("/events/{}", e.id),
+                    ));
+                }
+            } else {
+                let bs: Vec<Booking> = find_all(
+                    &st.db,
+                    "bookings",
+                    with("start_date"),
+                    doc! { "start_date": 1, "id": 1 },
+                )
+                .await?;
+                for b in &bs {
+                    let mine: Vec<&Event> = evs
+                        .iter()
+                        .filter(|e| e.fields.booking_id == Some(b.id))
+                        .collect();
+                    let total: i64 = mine.iter().map(|e| e.fields.grand_total).sum();
+                    let paid = paid_on(Kind::Booking, b.id)
+                        + mine.iter().map(|e| paid_on(Kind::Event, e.id)).sum::<i64>();
+                    lines.push((
+                        b.fields.name.clone(),
+                        b.fields.start_date.clone().unwrap_or_default(),
+                        format!("{:?}", b.fields.status),
+                        total,
+                        paid,
+                        format!("/bookings/{}", b.id),
+                    ));
+                }
+            }
+            lines.retain(|(_, date, _, total, paid, _)| {
+                let owed = total - paid;
+                match view {
+                    "outstanding" => owed > 0,
+                    "overdue" => owed > 0 && !date.is_empty() && date.as_str() < today.as_str(),
+                    "paid" => owed <= 0 && *paid > 0,
+                    _ => true,
+                }
+            });
+            let (t, p) = (
+                lines.iter().map(|l| l.3).sum::<i64>(),
+                lines.iter().map(|l| l.4).sum::<i64>(),
+            );
+            Table {
+                report: report.into(),
+                columns: vec![
+                    if report == "event_payments" {
+                        "Event"
+                    } else {
+                        "Booking"
+                    },
+                    "Date",
+                    "Status",
+                    "Grand Total",
+                    "Paid",
+                    "Outstanding",
+                ],
+                rows: lines
+                    .iter()
+                    .map(|(name, date, status, total, paid, _)| {
+                        vec![
+                            name.clone().into(),
+                            date.clone().into(),
+                            status.clone().into(),
+                            dollars(*total),
+                            dollars(*paid),
+                            dollars((total - paid).max(0)),
+                        ]
+                    })
+                    .collect(),
+                totals: serde_json::json!({ "count": lines.len(), "grand_total": dollars(t), "paid": dollars(p), "outstanding": dollars(lines.iter().map(|l| (l.3 - l.4).max(0)).sum()) }),
             }
         }
         "leads" | "leads_by_source" => {

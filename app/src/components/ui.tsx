@@ -62,7 +62,7 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
     : 'bg-white text-body border-line-input hover:bg-[#f4f4f4]'
   const s = size === 'md' ? 'h-[34px] px-3 text-[14px]' : size === 'sm' ? 'px-[10px] py-[5px] text-[12px] leading-[18px]' : 'px-[5px] py-[1px] text-[12px] leading-[18px]'
   return (
-    <button className={cx('inline-flex cursor-pointer items-center gap-[6px] rounded-[3px] border whitespace-nowrap', v, s, className)} {...rest}>
+    <button className={cx('inline-flex cursor-pointer items-center gap-[6px] rounded-[3px] border whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-65', v, s, className)} {...rest}>
       {children}
     </button>
   )

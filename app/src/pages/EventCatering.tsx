@@ -58,7 +58,7 @@ export function CateringPanel({ report }: { report: CateringReport | null }) {
     <section aria-label="Catering amounts" className="mt-[25px] border-t border-line pt-[15px]">
       <div className="mb-[6px] flex items-center justify-between gap-[10px]">
         <h3 className="text-[18px]">Catering amounts</h3>
-        {ready.length > 0 && <CopyButton text={all} label="Copy all" what="catering amounts" />}
+        {guests > 0 && ready.length > 0 && <CopyButton text={all} label="Copy all" what="catering amounts" />}
       </div>
       <p className="mb-[10px] text-[13px] text-muted">
         Worked out from the guest count with the Excel's portions and tray sizes, exactly as written there, and
@@ -66,7 +66,7 @@ export function CateringPanel({ report }: { report: CateringReport | null }) {
         Alternate (Long) Description in Tripleseat.
       </p>
       {guests === 0 && <Notice tone="warning" className="mb-[10px]">This event has no guest count yet, so nothing can be calculated.</Notice>}
-      {lines.length === 0 ? <p className="text-[14px]">Add a menu item to see how much to send.</p> : <CateringLines report={report} />}
+      {lines.length === 0 ? <p className="text-[14px]">Add a menu item to see how much to send.</p> : guests > 0 && <CateringLines report={report} />}
     </section>
   )
 }

@@ -147,31 +147,39 @@ export async function saveBooking(fd: FormData, id: number) {
   return done('bookings', await upsert('/bookings', id, body))
 }
 
+/** Values of inputs repeated by "+ Add another …" rows, row by row (blank strings kept so the rows line up). */
+const rowsOf = (fd: FormData, keys: string[]) => {
+  const cols = keys.map(k => fd.getAll(k).map(v => (typeof v === 'string' ? v.trim() : '')))
+  return (cols[0] ?? []).map((_, i) => Object.fromEntries(keys.map((k, j) => [k, PLACEHOLDERS.has(cols[j][i] ?? '') ? '' : cols[j][i] ?? ''])))
+}
+const ADDRESS_KEYS = ['address1', 'address2', 'city', 'state', 'zip_code', 'country', 'address_type']
+
 /** The Website/Address/Owner block shared by the contact and account forms. */
-function addressBlock(f: ReturnType<typeof reader>): Rec {
-  const address = { address1: f.str('address1'), address2: f.str('address2'), city: f.str('city'), state: f.str('state'), zip_code: f.str('zip_code'), country: f.str('country'), address_type: f.str('address_type') }
+function addressBlock(fd: FormData, f: ReturnType<typeof reader>): Rec {
   return {
-    websites: f.str('website') ? [{ url: f.str('website') }] : [],
-    addresses: address.address1 || address.city || address.zip_code ? [address] : [],
+    websites: rowsOf(fd, ['website']).filter(w => w.website).map(w => ({ url: w.website })),
+    addresses: rowsOf(fd, ADDRESS_KEYS).filter(a => a.address1 || a.address2 || a.city || a.zip_code),
     owned_by: f.owner(), managing_user_ids: f.managers(), description: f.str('description'),
   }
 }
-const phones = (f: ReturnType<typeof reader>) =>
-  f.str('phone_number') ? [{ number: f.str('phone_number'), extension: f.str('phone_number_extension'), phone_number_type: f.str('phone_number_type') || 'Main' }] : []
+const phones = (fd: FormData) => rowsOf(fd, ['phone_number', 'phone_number_extension', 'phone_number_type']).filter(p => p.phone_number)
+  .map(p => ({ number: p.phone_number, extension: p.phone_number_extension, phone_number_type: p.phone_number_type || 'Main' }))
 
 export async function saveContact(fd: FormData, id?: number) {
   const f = reader(fd)
   const body: Rec = {
     first_name: f.str('first_name'), last_name: f.str('last_name'), title: f.str('title'), primary: f.bool('primary'), contact_type: f.str('contact_type'),
-    phone_numbers: phones(f), email_addresses: f.str('email_address') ? [{ address: f.str('email_address') }] : [], email_opt_in: f.bool('email_opt_in'),
+    phone_numbers: phones(fd), email_addresses: rowsOf(fd, ['email_address']).filter(m => m.email_address).map(m => ({ address: m.email_address })), email_opt_in: f.bool('email_opt_in'),
     twitter_account: f.str('twitter_account'), facebook_account: f.str('facebook_account'), instagram_account: f.str('instagram_account'),
-    linkedin_account: f.str('linkedin_account'), ...addressBlock(f),
+    linkedin_account: f.str('linkedin_account'), ...addressBlock(fd, f),
+    // "Change Account": only sent when the form has one picked, so an edit keeps the stored account otherwise
+    ...(fd.has('account_id') ? { account_id: Number(fd.get('account_id')) } : {}),
   }
   return done('contacts', await upsert('/contacts', id, body))
 }
 
 export async function saveAccount(fd: FormData, id?: number) {
   const f = reader(fd)
-  const body: Rec = { name: f.str('name'), phone_numbers: phones(f), ...addressBlock(f) }
+  const body: Rec = { name: f.str('name'), phone_numbers: phones(fd), ...addressBlock(fd, f) }
   return done('accounts', await upsert('/accounts', id, body))
 }

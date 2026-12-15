@@ -2,7 +2,7 @@
 // (details, Style of Service, timing and the menu with the calculated amounts) that the browser saves as a PDF.
 import { get } from '../api/client'
 import { customField, fmt12 } from '../api/store'
-import { EVENT_STYLE_LABEL, LOCATION, accountOfContact, contactName, longDate, money, whereOf, type EventRow } from '../data/seed'
+import { EVENT_STYLE_LABEL, LOCATION, TODAY, accountOfContact, contactName, longDate, money, whereOf, type EventRow } from '../data/seed'
 import type { CateringReport } from './EventCatering'
 
 export const SERVICE_FIELDS = ['Appetizer', 'Main Course', 'Dessert', 'Cold Beverages', 'Hot Beverages', 'Snacks']
@@ -30,7 +30,8 @@ function save(name: string, type: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const stamp = () => new Date().toISOString().slice(0, 10)
+/** The venue's date (as on every other page), not the UTC date. */
+const stamp = () => TODAY
 
 /** Every event in the list as one CSV row (UTF-8 with a BOM so Excel shows accents and symbols correctly). */
 export function exportEventsCsv(rows: EventRow[]) {

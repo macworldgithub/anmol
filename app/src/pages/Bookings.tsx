@@ -67,7 +67,7 @@ export default function Bookings() {
     .filter(b => b.name.toLowerCase().includes(q.toLowerCase()))
     .filter(b => passes(f, 'Status', b.status) && passes(f, 'Owners', b.owner))
     .filter(b => view !== 'upcoming' || daysFromToday(b.date) >= 0)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id) // soonest first, like the Events list
   const today = rows.filter(b => daysFromToday(b.date) === 0)
   const next7 = rows.filter(b => { const d = daysFromToday(b.date); return d > 0 && d <= 7 })
   const laterAll = rows.filter(b => daysFromToday(b.date) > 7)

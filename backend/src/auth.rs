@@ -52,6 +52,30 @@ pub fn hash_password(pw: &str) -> AppResult<String> {
         .map_err(|e| AppError::Internal(anyhow::anyhow!("hash: {e}")))
 }
 
+/// The password rule the forms state (as on Tripleseat): 12-32 characters and at least two of upper case letters,
+/// lower case letters, numbers and symbols. Returns the field message when `pw` breaks it.
+pub fn password_problem(pw: &str) -> Option<&'static str> {
+    let n = pw.chars().count();
+    if n < 12 {
+        return Some("is too short (minimum is 12 characters)");
+    }
+    if n > 32 {
+        return Some("is too long (maximum is 32 characters)");
+    }
+    let kinds = [
+        pw.chars().any(|c| c.is_uppercase()),
+        pw.chars().any(|c| c.is_lowercase()),
+        pw.chars().any(|c| c.is_ascii_digit()),
+        pw.chars().any(|c| !c.is_alphanumeric()),
+    ];
+    if kinds.iter().filter(|k| **k).count() < 2 {
+        return Some(
+            "must include at least two types of characters (upper case letters, lower case letters, numbers, or symbols)",
+        );
+    }
+    None
+}
+
 pub fn verify_password(pw: &str, hash: &str) -> bool {
     PasswordHash::new(hash)
         .is_ok_and(|h| Argon2::default().verify_password(pw.as_bytes(), &h).is_ok())

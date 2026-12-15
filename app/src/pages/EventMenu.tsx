@@ -2,6 +2,7 @@
 // Qty. / Description / Price / Total lines, "Add from Menu" (picklist items with their prices) and "Add Freehand".
 // Below it, the catering amounts and serviceware worked out from the Food lines.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronDown, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { cx } from '../components/kit'
@@ -45,6 +46,10 @@ const ICON_BTN = 'inline-flex h-[27px] w-[27px] cursor-pointer items-center just
 /** Columns of a line: [spacer] Qty. Description Price Total [actions]. */
 const GRID = 'grid grid-cols-[40px_100px_minmax(0,1fr)_110px_120px_70px] items-start'
 const price2 = (cents: number) => (cents / 100).toFixed(2)
+/** A price as typed: "12", "12.50", "$1,200.00"; letters or a minus sign are not a price. */
+const isMoney = (s: string) => /^\$?\s*(\d{1,3}(,\d{3})+|\d+)?(\.\d{1,2})?$/.test(s.trim()) && /\d/.test(s)
+const PRICE_ERR = 'Price must be an amount such as 12 or 12.50'
+
 /** Tripleseat's line discount in cents: '' 0; "10%" of the total; "5" = $5.00 once, or per unit ("Per Item"). */
 const discountOf = (value: string, total: number, qty: number | null, kind: DiscountType): number | undefined => {
   const v = value.trim()
@@ -276,11 +281,13 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, opts, onChanged,
   // An empty Price box is Tripleseat's "no price": the Total box opens for a typed total instead.
   const commitPrice = () => {
     if (blank) { if (!line.price_blank) void save({ price_blank: true, unit_price: 0, total_price: null }); return }
+    if (!isMoney(price)) { setErr(PRICE_ERR); return }
     const c = parseMoney(price)
     setPrice(price2(c))
     if (line.price_blank || c !== line.unit_price) void save({ price_blank: false, unit_price: c, total_price: null })
   }
   const commitTotal = () => {
+    if (total.trim() && !isMoney(total)) { setErr(PRICE_ERR); return }
     const c = total.trim() ? parseMoney(total) : null
     if (c != null) setTotal(price2(c))
     if (c !== line.total_price) void save({ total_price: c })
@@ -433,6 +440,7 @@ function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; on
     if (busy.current || !name.trim()) return
     const q = parseQty(qty)
     if (q === undefined) { setErr(QTY_ERR); return }
+    if ((!blank && !isMoney(price)) || (blank && total.trim() && !isMoney(total))) { setErr(PRICE_ERR); return }
     busy.current = true; setErr('')
     try {
       await post(`/events/${eventId}/menu_selections`, {
@@ -582,7 +590,8 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
               })}
             </div>
           )}
-          {!loading && !lists.some(l => l.items.some(hit)) && <p className="my-[10px] text-center text-[14px]">No items match your search.</p>}
+          {!loading && !lists.some(l => l.items.some(hit)) && <p className="my-[10px] text-center text-[14px]">{lists.some(l => l.items.length)
+            ? 'No items match your search.' : <>There are no picklist items yet. Add them in <Link to="/settings/picklist_categories">Settings › Picklists</Link>.</>}</p>}
         </div>
         {err && <p role="alert" className="border-t border-black/[0.08] px-[16px] py-[8px] text-[13px] text-[#a94442]">{err}</p>}
         <footer className="flex gap-[6px] border-t border-black/[0.08] px-[6px] py-[5px]">

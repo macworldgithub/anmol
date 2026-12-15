@@ -5,7 +5,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCalendarDays, faCaretDown, faChevronLeft, faChevronRight, faFileExcel, faPencil, faBan, faComment, faEye, faFileLines } from '@fortawesome/free-solid-svg-icons'
 import { Button, STATUS_COLOR } from '../components/ui'
 import { CheckList, FiltersButton, passes, type FilterValues, SearchBox, STYLE_FILTERS, StatusPill, ViewDropdown, cx } from '../components/kit'
-import { BLOCKED, EVENTS, HOLIDAYS, OWNERS, STATUSES, TODAY, EVENT_STYLE_LABEL } from '../data/seed'
+import { BLOCKED, EVENTS, HOLIDAYS, LOCATION, OWNERS, STATUSES, TODAY, EVENT_STYLE_LABEL } from '../data/seed'
+import { roomNames } from './eventFilters'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 type Mode = 'month' | 'week' | 'day' | 'timeline'
@@ -41,7 +42,7 @@ export default function Calendar() {
   const ws = weekStart(cursor); const we = new Date(ws); we.setDate(ws.getDate() + 6)
   const [f, setF] = useState<FilterValues>({})
   const events = EVENTS.filter(e => e.name.toLowerCase().includes(q.toLowerCase()))
-    .filter(e => passes(f, 'Status', e.status) && passes(f, 'Event Style', EVENT_STYLE_LABEL[e.style]) && passes(f, 'Owners', e.owner) && passes(f, 'Locations & Rooms', e.room) && (styles === 'all' || (styles === 'catering') === (e.style !== 'onpremise' && e.style !== 'largeparty')))
+    .filter(e => passes(f, 'Status', e.status) && passes(f, 'Event Style', EVENT_STYLE_LABEL[e.style]) && passes(f, 'Owners', e.owner) && passes(f, 'Locations & Rooms', e.room) && passes(f, 'Locations & Rooms', LOCATION) && (styles === 'all' || (styles === 'catering') === (e.style !== 'onpremise' && e.style !== 'largeparty')))
 
   return (
     <div className="min-h-[calc(100vh-54px)] bg-white px-[10px] pt-[5px] pb-[20px]">
@@ -56,7 +57,7 @@ export default function Calendar() {
           <FiltersButton page="calendar" onApply={setF} sections={[
             { title: 'Favorites', body: <a href="#" className="text-[13px]">Save current filters as…</a> },
             { title: 'Status', body: <CheckList items={STATUSES.map(s => ({ key: s, label: <StatusPill status={s} /> }))} /> },
-            { title: 'Locations & Rooms', body: <CheckList items={['Anmol', 'Banquets', 'Clubs', 'Dining Room (Food Tastings)', 'Drop-Off', 'Hotel', 'In House', 'Pick-Up']} /> },
+            { title: 'Locations & Rooms', body: <CheckList items={[LOCATION, ...roomNames()]} /> },
             { title: 'Owners', body: <CheckList items={OWNERS} /> },
             { title: 'Event Style', body: <CheckList items={STYLE_FILTERS} /> },
             { title: 'Color By', body: <div className="space-y-[4px] text-[13px]">{['Room', 'Location', 'Status', 'Event Style'].map(c => <label key={c} className="flex items-center gap-[8px]"><input type="radio" name="colorby" defaultChecked={c === 'Status'} className="accent-primary" />{c}</label>)}</div> },

@@ -9,11 +9,11 @@ import {
 } from '../components/form'
 import { BRAND } from '../brand'
 import { REQUIRED_EVENT_FIELDS, saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
-import { customField, fmt12, lookups, me, userName } from '../api/store'
+import { customField, fmt12, lookups, me, userName, type ApiCustomField } from '../api/store'
 import { TimeInput } from '../components/pickers'
-import { BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
+import { ACCOUNTS, BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
 import { STATUS_COLOR } from '../components/ui'
-import { EVENT_STYLES, LEAD_SOURCES, REFERRED_BY, EVENT_TYPES, SETUP_TYPES, DEPOSIT_TYPES, AREAS, PHONE_TYPES, ADDRESS_TYPES, CONTACT_TYPES, STATES, COUNTRIES, SERVICE } from '../data/options'
+import { EVENT_STYLES, LEAD_SOURCES, REFERRED_BY, EVENT_TYPES, SETUP_TYPES, DEPOSIT_TYPES, AREAS, PHONE_TYPES, ADDRESS_TYPES, CONTACT_TYPES, STATES, COUNTRIES, SERVICE, LAID_OUT_EVENT_CFS } from '../data/options'
 
 /* Option lists copied from the reference forms (generic venue settings, no client data). */
 const BRAND_ME = `${BRAND.user.first} ${BRAND.user.last}`
@@ -107,7 +107,7 @@ function ServiceStyleField({ label, fallback, ev, canAdd }: { label: string; fal
 
 /** A stored contact/account for its edit form (null while loading). */
 type DirRec = {
-  name?: string; first_name?: string; last_name?: string; title?: string; primary?: boolean; contact_type?: string; email_opt_in?: boolean; description?: string
+  name?: string; first_name?: string; last_name?: string; account_id?: number | null; title?: string; primary?: boolean; contact_type?: string; email_opt_in?: boolean; description?: string
   phone_numbers?: { number: string; extension: string; phone_number_type: string }[]; email_addresses?: { address: string }[]; websites?: { url: string }[]
   addresses?: { address1: string; address2: string; city: string; state: string; zip_code: string; country: string; address_type: string }[]
   managing_user_ids?: number[]; twitter_account?: string; facebook_account?: string; instagram_account?: string; linkedin_account?: string; owner?: { name: string } | null
@@ -213,6 +213,28 @@ function CfTime({ label, ev }: { label: string; ev?: EventRow }) {
     : <Input name={cfName(label)} width={282} defaultValue={cfShown(ev, label)} />
 }
 
+/** Fields added later in Settings > Custom Fields show under "Custom Fields" with an input for their type. */
+const extraCfs = () => lookups.custom_fields.filter(c => c.record_type === 'event' && !LAID_OUT_EVENT_CFS.has(c.name))
+/** Area(s): the venue's rooms from Settings > Locations, in their order (not the pick-up/drop-off/full-service pseudo areas). */
+const areaOpts = () => { const r = lookups.rooms.filter(x => !x.pseudo).map(x => x.name); return r.length ? r : AREAS }
+
+function CfInput({ c, ev }: { c: ApiCustomField; ev?: EventRow }) {
+  const name = `cf_${c.id}`, v = ev?.cf?.[c.name]
+  const s = typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : ''
+  switch (c.field_type) {
+    case 'date': return <AddonInput name={name} addon="blank-date" width={282} defaultValue={s ? usDate(s) : undefined} />
+    case 'time': return <TimeInput name={name} width={282} addon={false} caps defaultValue={s ? fmt12(s) : undefined} />
+    case 'textarea': case 'rich_text': return <TextArea name={name} rows={2} defaultValue={s} />
+    case 'select': return <Select name={name} label={c.name} options={['', ...c.options]} width={282} defaultValue={s || undefined} />
+    case 'multi_select': {
+      const on = Array.isArray(v) ? v.map(String) : []
+      return <div className="space-y-[5px] pt-[7px]"><input type="hidden" name={name} value="__present__" />{c.options.map(o => <Check key={o} name={name} value={o} label={o} defaultChecked={on.includes(o)} />)}</div>
+    }
+    case 'checkbox': return <div className="pt-[7px]"><input type="hidden" name={name} value="__present__" /><Check name={name} value="Yes" label="" defaultChecked={!!s && s !== 'false' && s !== 'No'} /></div>
+    default: return <Input name={name} width={282} defaultValue={s} />
+  }
+}
+
 /** The "?" after Forecast: the live app's help box for the field. */
 function ForecastHelp() {
   const [open, setOpen] = useState(false)
@@ -312,12 +334,9 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                 </Row>
                 <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? qDate ?? TODAY)} onDate={setDate} /></Row>
                 <div onInput={timesIn} onChange={timesIn}>
-                {timeLabel ? (
-                  <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" caps defaultValue={ev?.start} /></Row>
-                ) : <>
-                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" moves="end_time" caps defaultValue={ev?.start} /></Row>
-                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" after="start_time" caps defaultValue={ev?.end} /></Row>
-                </>}
+                {/* one Start Time row for every style (Pick-Up/Drop-Off only rename it), so a typed time survives a style change */}
+                <Row label={timeLabel ?? 'Start Time'} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" moves={timeLabel ? undefined : 'end_time'} caps defaultValue={ev?.start} /></Row>
+                {!timeLabel && <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" after="start_time" caps defaultValue={ev?.end} /></Row>}
                 {setupShown ? <>
                   <Row label="Setup Start" help="e.g., 4pm"><AddonInput name="setup_time" addon="time" defaultValue={ev?.setup} /></Row>
                   <Row label="Teardown End" help="e.g., 11pm"><AddonInput name="teardown_time" addon="time" defaultValue={ev?.teardown} /></Row>
@@ -341,7 +360,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                   <Row label="Delivery instructions"><TextArea name="delivery_instructions" rows={2} defaultValue={ev?.deliveryInstructions} /></Row>
                 </> : (
                   <Row label="Area(s)" required field="room_ids">
-                    <div className="space-y-[5px] pt-[7px]">{AREAS.map(a => <Check key={a} name="room" value={a} label={a} defaultChecked={ev ? (ev.rooms ?? [ev.room]).includes(a) : false} />)}</div>
+                    <div className="space-y-[5px] pt-[7px]">{areaOpts().map(a => <Check key={a} name="room" value={a} label={a} defaultChecked={ev ? (ev.rooms ?? [ev.room]).includes(a) : false} />)}</div>
                   </Row>
                 )}
               </>}
@@ -407,8 +426,14 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
         <div><FormSection title="Custom Fields" /></div>
         <div className="pt-[10px]">
           <Halves lw={259} rw={156}
-            left={<Row label="Deposit Due Date"><AddonInput name={cfName('Deposit Due Date')} addon="blank-date" width={282} defaultValue={cfShown(ev, 'Deposit Due Date')} /></Row>}
-            right={<Row label="Balance Due Date"><AddonInput name={cfName('Balance Due Date')} addon="blank-date" width={282} defaultValue={cfShown(ev, 'Balance Due Date')} /></Row>}
+            left={<>
+              <Row label="Deposit Due Date"><AddonInput name={cfName('Deposit Due Date')} addon="blank-date" width={282} defaultValue={cfShown(ev, 'Deposit Due Date')} /></Row>
+              {extraCfs().filter((_, i) => i % 2 === 1).map(c => <Row key={c.id} label={c.name}><CfInput c={c} ev={ev} /></Row>)}
+            </>}
+            right={<>
+              <Row label="Balance Due Date"><AddonInput name={cfName('Balance Due Date')} addon="blank-date" width={282} defaultValue={cfShown(ev, 'Balance Due Date')} /></Row>
+              {extraCfs().filter((_, i) => i % 2 === 0).map(c => <Row key={c.id} label={c.name}><CfInput c={c} ev={ev} /></Row>)}
+            </>}
           />
         </div>
 
@@ -464,27 +489,95 @@ function WideCard({ title, children }: { title: string; children: ReactNode }) {
     </div>
   )
 }
-const TrashRight = ({ children }: { children: ReactNode }) => <div className="flex justify-between gap-[10px]">{children}<TrashBtn /></div>
+const TrashRight = ({ children, onTrash }: { children: ReactNode; onTrash?: () => void }) => <div className="flex justify-between gap-[10px]">{children}<TrashBtn onClick={onTrash} /></div>
+
+/** "+ Add another …": the same inputs repeated, read back in order with FormData.getAll. The trash button removes a
+ *  row; on the last row it clears it instead. */
+let rowKey = 0
+function Repeat<T>({ initial, add, addClass, addWrap, children }: {
+  initial: T[]; add: string; addClass?: string; addWrap?: (btn: ReactNode) => ReactNode; children: (v: T | undefined, remove: () => void, i: number) => ReactNode
+}) {
+  const [rows, setRows] = useState(() => (initial.length ? initial : [undefined]).map(v => ({ key: rowKey++, v })))
+  const remove = (k: number) => setRows(r => r.length > 1 ? r.filter(x => x.key !== k) : [{ key: rowKey++, v: undefined }])
+  return (
+    <>
+      {rows.map((r, i) => <div key={r.key} className={i > 0 ? 'mt-[10px]' : undefined}>{children(r.v, () => remove(r.key), i)}</div>)}
+      {(addWrap ?? (b => b))(<AddBtn className={addClass} onClick={() => setRows(r => [...r, { key: rowKey++, v: undefined }])}>{add}</AddBtn>)}
+    </>
+  )
+}
+type Phone = { number: string; extension: string; phone_number_type: string }
+type Address = { address1: string; address2: string; city: string; state: string; zip_code: string; country: string; address_type: string }
+
+function PhoneRows({ initial }: { initial?: Phone[] }) {
+  return (
+    <Repeat initial={initial ?? []} add="Add another Phone Number" addClass="mt-[12px]">
+      {(ph, remove) => <>
+        <Input name="phone_number" defaultValue={ph?.number} />
+        <div className="mt-[5px] flex gap-[5px]"><Input name="phone_number_extension" width={100} placeholder="Ext" defaultValue={ph?.extension} /><Select name="phone_number_type" options={PHONE_TYPES} width={100} defaultValue={ph?.phone_number_type || undefined} /><div className="ml-auto"><TrashBtn onClick={remove} /></div></div>
+      </>}
+    </Repeat>
+  )
+}
 
 function AddressBlock({ rec }: { rec?: DirRec }) {
-  const a = rec?.addresses?.[0]
   return (
     <>
       <Row label="Website">
-        <TrashRight><Input name="website" width={386} defaultValue={rec?.websites?.[0]?.url} /></TrashRight>
-        <AddBtn className="mt-[12px]">Add another Website</AddBtn>
+        <Repeat initial={rec?.websites ?? []} add="Add another Website" addClass="mt-[12px]">
+          {(w, remove) => <TrashRight onTrash={remove}><Input name="website" width={386} defaultValue={w?.url} /></TrashRight>}
+        </Repeat>
       </Row>
-      <Row label="Address 1"><TrashRight><Input name="address1" width={438} defaultValue={a?.address1} /></TrashRight></Row>
-      <Row label="Address 2" className="pt-[5px]"><Input name="address2" width={438} defaultValue={a?.address2} /></Row>
-      <Row label="City"><Input name="city" width={386} defaultValue={a?.city} /></Row>
-      <Row label="State"><Select name="state" options={STATES} width={386} defaultValue={a?.state || undefined} /></Row>
-      <Row label="Zip"><Input name="zip_code" width={178} defaultValue={a?.zip_code} /></Row>
-      <Row label="Country"><Select name="country" options={COUNTRIES} width={386} defaultValue={a?.country || undefined} /></Row>
-      <Row label="Type"><Select name="address_type" options={ADDRESS_TYPES} width={178} defaultValue={a?.address_type || undefined} /></Row>
-      <Row label=""><AddBtn className="mt-[3px] mb-[6px]">Add another Address</AddBtn></Row>
+      <Repeat<Address> initial={rec?.addresses ?? []} add="Add another Address" addClass="mt-[3px] mb-[6px]" addWrap={b => <Row label="">{b}</Row>}>
+        {(a, remove, i) => <div className={i > 0 ? 'border-t border-[#e7eaec] pt-[10px]' : undefined}>
+          <Row label="Address 1"><TrashRight onTrash={remove}><Input name="address1" width={438} defaultValue={a?.address1} /></TrashRight></Row>
+          <Row label="Address 2" className="pt-[5px]"><Input name="address2" width={438} defaultValue={a?.address2} /></Row>
+          <Row label="City"><Input name="city" width={386} defaultValue={a?.city} /></Row>
+          <Row label="State"><Select name="state" options={STATES} width={386} defaultValue={a?.state || undefined} /></Row>
+          <Row label="Zip"><Input name="zip_code" width={178} defaultValue={a?.zip_code} /></Row>
+          <Row label="Country"><Select name="country" options={COUNTRIES} width={386} defaultValue={a?.country || undefined} /></Row>
+          <Row label="Type"><Select name="address_type" options={ADDRESS_TYPES} width={178} defaultValue={a?.address_type || undefined} /></Row>
+        </div>}
+      </Repeat>
       <Row label="Owner"><Select name="owner" options={ownerOpts()} defaultValue={rec?.owner ? rec.owner.name : myName()} width={386} /></Row>
       <Row label="Managers"><Managers initial={(rec?.managing_user_ids ?? []).map(userName).filter(Boolean)} /></Row>
     </>
+  )
+}
+
+/** The contact's account: shown by name; "Change Account" searches the accounts. With none picked, a new contact gets
+ *  an account named after the person (as on Tripleseat). */
+function AccountPicker({ initial }: { initial?: number | null }) {
+  const [id, setId] = useState<number | null>(initial ?? null)
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const current = ACCOUNTS.find(a => a.id === id)
+  const hits = q.trim().length ? ACCOUNTS.filter(a => a.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 8) : []
+  return (
+    <div className="mb-[25px] bg-white px-[25px] pt-[25px] pb-[25px]">
+      <h2 className="text-[20px] leading-[22px] text-primary">Account</h2>
+      {id !== null && <input type="hidden" name="account_id" value={id} />}
+      <p className="mt-[8px] text-[14px]">{current ? current.name : 'No account selected'}</p>
+      {open ? (
+        <div className="mt-[8px] w-[438px]">
+          <input aria-label="Search accounts" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search accounts by name..."
+            onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Escape') setOpen(false) }}
+            className="h-[34px] w-full rounded-[1px] border border-[#e5e6e7] px-[12px] text-[14px] outline-none focus:border-primary" />
+          <div className="border border-t-0 border-[#e5e6e7] bg-white">
+            {hits.map(a => <button key={a.id} type="button" onClick={() => { setId(a.id); setOpen(false); setQ('') }} className="block w-full cursor-pointer px-[12px] py-[6px] text-left text-[14px] hover:bg-[#f4f4f4]">{a.name}</button>)}
+            {q.trim() && !hits.length && <p className="px-[12px] py-[6px] text-[13px] text-muted">No accounts match.</p>}
+          </div>
+          <div className="mt-[6px] flex gap-[6px]">
+            {id !== null && <button type="button" onClick={() => { setId(null); setOpen(false) }} className="cursor-pointer text-[12px] text-primary">Remove account</button>}
+            <button type="button" onClick={() => setOpen(false)} className="cursor-pointer text-[12px] text-primary">Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="mt-[8px] cursor-pointer rounded-[3px] border border-line bg-white px-[10px] py-[5px] text-[12px] text-primary hover:bg-[#f4f4f4]">
+          <FontAwesomeIcon icon={faUsers} className="mr-[5px] text-[11px]" />Change Account
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -492,17 +585,11 @@ export function ContactForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const rec = useRecord(edit ? `/contacts/${id}` : undefined)
   if (edit && !rec) return null
-  const r = rec ?? undefined, ph = r?.phone_numbers?.[0]
+  const r = rec ?? undefined
   const social = { Twitter: r?.twitter_account, Facebook: r?.facebook_account, Instagram: r?.instagram_account, LinkedIn: r?.linkedin_account } as Record<string, string | undefined>
   return (
     <FormPage title={r ? `Editing ${`${r.first_name} ${r.last_name}`.trim()}` : 'New Contact'} submit={r ? 'Update' : 'Create'} onSubmitTo="/contacts" onSave={fd => saveContact(fd, r ? Number(id) : undefined)}>
-      <div className="mb-[25px] bg-white px-[25px] pt-[25px] pb-[25px]">
-        <h2 className="text-[20px] leading-[22px] text-primary">Account</h2>
-        <p className="mt-[8px] text-[14px]">No account selected</p>
-        <button type="button" className="mt-[8px] cursor-pointer rounded-[3px] border border-line bg-white px-[10px] py-[5px] text-[12px] text-primary hover:bg-[#f4f4f4]">
-          <FontAwesomeIcon icon={faUsers} className="mr-[5px] text-[11px]" />Change Account
-        </button>
-      </div>
+      <AccountPicker initial={r?.account_id} />
       <WideCard title="Contact Details">
         <Halves lw={208} rw={205}
           left={<>
@@ -511,11 +598,7 @@ export function ContactForm({ edit = false }: { edit?: boolean }) {
             <Row label="Title"><Input name="title" defaultValue={r?.title} /></Row>
             <Row label=""><div className="pt-[7px] pb-[3px]"><Check name="primary" label="Is Primary Contact for Account?" defaultChecked={r?.primary} /></div></Row>
             <Row label="Contact Type"><Select name="contact_type" options={CONTACT_TYPES} defaultValue={r?.contact_type || undefined} /></Row>
-            <Row label="Phone">
-              <Input name="phone_number" defaultValue={ph?.number} />
-              <div className="mt-[5px] flex gap-[5px]"><Input name="phone_number_extension" width={100} placeholder="Ext" defaultValue={ph?.extension} /><Select name="phone_number_type" options={PHONE_TYPES} width={100} defaultValue={ph?.phone_number_type || undefined} /><div className="ml-auto"><TrashBtn /></div></div>
-              <AddBtn className="mt-[12px]">Add another Phone Number</AddBtn>
-            </Row>
+            <Row label="Phone"><PhoneRows initial={r?.phone_numbers} /></Row>
             <div className="mx-[20px] mt-[6px] mb-[10px] border-b border-[#e7eaec] pb-[2px] text-[16px] leading-[20px] font-medium text-heading">Social Media</div>
             {[['Twitter', 'http://twitter.com/'], ['Facebook', 'http://facebook.com/'], ['Instagram', 'http://instagram.com/'], ['LinkedIn', 'http://linkedin.com/in/']].map(([l, pre]) => (
               <Row key={l} label={l}><div className="flex items-center gap-[4px]"><span className="text-[14px]">{pre}</span><Input name={`${l.toLowerCase()}_account`} width={200} defaultValue={social[l]} /></div></Row>
@@ -523,8 +606,9 @@ export function ContactForm({ edit = false }: { edit?: boolean }) {
           </>}
           right={<>
             <Row label="Email">
-              <TrashRight><Input name="email_address" width={490} defaultValue={r?.email_addresses?.[0]?.address} /></TrashRight>
-              <AddBtn className="mt-[12px]">Add another Email</AddBtn>
+              <Repeat initial={r?.email_addresses ?? []} add="Add another Email" addClass="mt-[12px]">
+                {(m, remove) => <TrashRight onTrash={remove}><Input name="email_address" width={490} defaultValue={m?.address} /></TrashRight>}
+              </Repeat>
             </Row>
             <Row label=""><div className="pt-[12px] pb-[0px]"><Check name="email_opt_in" label="Opt in for Mass Emails (e.g., newsletters)?" defaultChecked={r?.email_opt_in} /></div></Row>
             <AddressBlock rec={r} />
@@ -541,18 +625,14 @@ export function AccountForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const rec = useRecord(edit ? `/accounts/${id}` : undefined)
   if (edit && !rec) return null
-  const r = rec ?? undefined, ph = r?.phone_numbers?.[0]
+  const r = rec ?? undefined
   return (
     <FormPage title={r ? `Editing ${r.name}` : 'New Account'} submit={r ? 'Update' : 'Create'} onSubmitTo="/accounts" onSave={fd => saveAccount(fd, r ? Number(id) : undefined)}>
       <WideCard title="Account Details">
         <Halves lw={208} rw={205}
           left={<>
             <Row label="Name"><Input name="name" autoFocus defaultValue={r?.name} /></Row>
-            <Row label="Phone">
-              <Input name="phone_number" defaultValue={ph?.number} />
-              <div className="mt-[5px] flex gap-[5px]"><Input name="phone_number_extension" width={100} placeholder="Ext" defaultValue={ph?.extension} /><Select name="phone_number_type" options={PHONE_TYPES} width={100} defaultValue={ph?.phone_number_type || undefined} /><div className="ml-auto"><TrashBtn /></div></div>
-              <AddBtn className="mt-[12px]">Add another Phone Number</AddBtn>
-            </Row>
+            <Row label="Phone"><PhoneRows initial={r?.phone_numbers} /></Row>
           </>}
           right={<AddressBlock rec={r} />}
         />

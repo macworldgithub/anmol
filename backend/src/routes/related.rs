@@ -607,7 +607,7 @@ async fn recent_views(
 ) -> AppResult<Json<Vec<RecentItem>>> {
     let opts = mongodb::options::FindOptions::builder()
         .sort(doc! { "viewed_at": -1 })
-        .limit(7)
+        .limit(30)
         .build();
     let rv: Vec<RecentView> = futures::TryStreamExt::try_collect(
         st.db
@@ -617,17 +617,24 @@ async fn recent_views(
             .await?,
     )
     .await?;
-    Ok(Json(
-        rv.into_iter()
-            .map(|r| RecentItem {
-                letter: r.kind.letter(),
-                kind: r.kind,
-                id: r.record_id,
-                to: format!("/{}/{}", r.kind.collection(), r.record_id),
-                name: r.name,
-            })
-            .collect(),
-    ))
+    // Deleted records drop out of the list; a renamed one shows its current name.
+    let mut out = vec![];
+    for r in rv {
+        if out.len() == 7 {
+            break;
+        }
+        let Ok(name) = subject_exists(&st, r.kind, r.record_id).await else {
+            continue;
+        };
+        out.push(RecentItem {
+            letter: r.kind.letter(),
+            kind: r.kind,
+            id: r.record_id,
+            to: format!("/{}/{}", r.kind.collection(), r.record_id),
+            name: if name.is_empty() { r.name } else { name },
+        });
+    }
+    Ok(Json(out))
 }
 
 /// Small summary for the hover card shown over names in lists.
@@ -729,24 +736,44 @@ async fn search(
         return Ok(Json(vec![]));
     }
     let rx = crate::db::contains(q);
-    let person = [
+    // A person matches on first name, last name, "first last" (each word in order) or email; phone numbers match too.
+    let mut person = vec![
         doc! { "first_name": rx.clone() },
         doc! { "last_name": rx.clone() },
     ];
+    if let Some((first, last)) = q.split_once(char::is_whitespace) {
+        person.push(doc! { "first_name": crate::db::contains(first.trim()), "last_name": crate::db::contains(last.trim()) });
+    }
+    let with = |mut extra: Vec<Document>| {
+        let mut v = person.clone();
+        v.append(&mut extra);
+        doc! { "$or": v }
+    };
     let specs: [(Kind, Document, &str); 5] = [
         (Kind::Event, doc! { "name": rx.clone() }, "event_date"),
         (Kind::Booking, doc! { "name": rx.clone() }, "start_date"),
         (
             Kind::Lead,
-            doc! { "$or": [person[0].clone(), person[1].clone(), doc! { "email_address": rx.clone() }] },
+            with(vec![
+                doc! { "email_address": rx.clone() },
+                doc! { "phone_number": rx.clone() },
+                doc! { "company": rx.clone() },
+            ]),
             "event_date",
         ),
         (
             Kind::Contact,
-            doc! { "$or": [person[0].clone(), person[1].clone(), doc! { "email_addresses.address": rx.clone() }] },
+            with(vec![
+                doc! { "email_addresses.address": rx.clone() },
+                doc! { "phone_numbers.number": rx.clone() },
+            ]),
             "title",
         ),
-        (Kind::Account, doc! { "name": rx.clone() }, "market_segment"),
+        (
+            Kind::Account,
+            doc! { "$or": [ { "name": rx.clone() }, { "phone_numbers.number": rx.clone() } ] },
+            "market_segment",
+        ),
     ];
     let mut out = vec![];
     for (k, mut f, detail) in specs {

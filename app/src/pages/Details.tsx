@@ -18,8 +18,10 @@ import {
 import { BRAND } from '../brand'
 import { ApiError, del, post } from '../api/client'
 import { MenuSelections } from './EventMenu'
-import { customField, fmt12, fmtShortStamp, me, parseDate, parseMoney, refresh } from '../api/store'
+import { customField, fmt12, fmtShortStamp, lookups, me, parseDate, parseMoney, refresh } from '../api/store'
+import { LAID_OUT_EVENT_CFS } from '../data/options'
 import { DateInput } from '../components/pickers'
+import { LeadActionDialog, type LeadDialog } from './leadActions'
 import {
   fmtSlash, fmtStamp, toDiscussionRow, useApi,
   type ApiActivity, type ApiDiscussion, type ApiDocument, type ApiNote, type ApiPayment, type ApiPayments, type ApiTaskRow, type Subject,
@@ -224,20 +226,20 @@ function DocsTab({ rel, total, due }: { rel: Related; total: number; due: number
       <div className="border border-line">
         <div className="flex items-start justify-between px-[10px] py-[10px]">
           <div><h3 className="text-[18px] text-primary">{BRAND.name} Template: 42436568</h3><small className="text-[11px] text-heading">Grand Total: {money(total)}&nbsp;&nbsp;&nbsp; Amount Due: {money(due)}</small></div>
-          <Button size="sm"><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button>
+          <Button size="sm" disabled title={`Template options are not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button>
         </div>
         {docs.map(d => (
           <div key={d.id} className="flex items-center justify-between border-t border-line bg-[#f9f9f9] px-[10px] py-[10px]">
             <div className="flex items-center gap-[4px]">
               <FontAwesomeIcon icon={faFilePdfRegular} className="text-primary" />
               <span className="text-[17px] text-heading">{d.name}</span>
-              <a href="#" className="text-[14px]"><FontAwesomeIcon icon={faPaperclip} /> PDF</a>
+              <span className="cursor-default text-[14px] text-muted" title={`PDF copies of documents are not part of ${BRAND.name} yet; use Print`}><FontAwesomeIcon icon={faPaperclip} /> PDF</span>
               {d.signed && <Chip tone="teal"><FontAwesomeIcon icon={faCheck} />Signed</Chip>}
               {d.versions > 0 && <Chip tone="teal"><FontAwesomeIcon icon={faBoxArchive} />{d.versions} Version</Chip>}
             </div>
             <div className="flex gap-[5px]">
               {DOC_SHAREABLE.has(d.name) && <Button variant="white" size="sm" className="border-line" onClick={() => void post(`/documents/${d.id}/share`).then(rel.reload.docs)}>{d.shared ? <><FontAwesomeIcon icon={faXmark} />Unshare</> : <><FontAwesomeIcon icon={faShare} />Share</>}</Button>}
-              <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEnvelope} />Link</Button>
+              <Button variant="white" size="sm" className="border-line" disabled title={`Emailing a document link is not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faEnvelope} />Link</Button>
               <Dropdown align="right" trigger={() => <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEllipsis} /></Button>}>
                 <MenuItem onClick={() => { if (confirm(`Delete ${d.name}?`)) void del(`/documents/${d.id}`).then(rel.reload.docs) }}>Delete</MenuItem>
               </Dropdown>
@@ -286,6 +288,9 @@ function cfv(e: EventRow, label: string): string {
   if (typeof v !== 'string' || !v) return ''
   return c?.field_type === 'time' ? fmt12(v).toUpperCase() : c?.field_type === 'date' ? fmtSlash(v) : v
 }
+
+/** A detail row only when the record has a value (Tripleseat leaves empty optional fields out). */
+const opt = (label: string, v?: string): [string, ReactNode][] => (v ? [[label, v]] : [])
 
 const DetailGrid = ({ main, side }: { main: ReactNode; side: ReactNode }) => (
   <div className="grid grid-cols-[1fr_392px] gap-[30px] px-[15px] pb-[40px]"><div className="min-w-0">{main}</div><div>{side}</div></div>
@@ -381,6 +386,7 @@ function EventActionDialog({ e, what, onClose }: { e: EventRow; what: EventDialo
   )
 }
 
+const NO_BOOKING = { 'Add new Event to this Booking': 'This event has no booking', 'Copy this Event to this Booking': 'This event has no booking' }
 const NOT_IN_EVENTDESK = {
   'Show on public calendar': 'EventDesk has no public calendar yet',
   'Guest Portal': 'The Guest Portal is not part of EventDesk yet',
@@ -412,6 +418,7 @@ export function EventDetail() {
   const acc = c ? accountById(c.accountId) : undefined
   const booking = BOOKINGS.find(b => b.id === e.bookingId)
   const locked = e.status === 'closed'
+  const extraCfs = lookups.custom_fields.filter(c => c.record_type === 'event' && !LAID_OUT_EVENT_CFS.has(c.name))
   const paid = rel.payments ? rel.payments.paid / 100 : 0
   const due = e.amountDue || e.grandTotal
 
@@ -429,7 +436,7 @@ export function EventDetail() {
       <DetailGrid
         main={<>
           <section className="mt-[10px] bg-white p-[10px]">
-            <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} onAction={onAction} unavailable={NOT_IN_EVENTDESK}
+            <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} onAction={onAction} unavailable={e.bookingId ? NOT_IN_EVENTDESK : { ...NOT_IN_EVENTDESK, ...NO_BOOKING }}
               actions={['Share', 'Show on public calendar', 'Guest Portal', 'Guest Portal Links', 'Add Task', '-', 'Copy', '-', 'Booking Actions:', 'Add new Event to this Booking', 'Copy this Event to this Booking', '-', 'Delete']} /></div>
             <TwoCol className="grid-cols-[471px_1fr] pt-[12px] pb-[22px] pl-[50px]" left={<Fields labelWidth={110} rows={[
               ['Event Name', e.name],
@@ -466,12 +473,13 @@ export function EventDetail() {
                 ]} />} right={<Fields labelWidth={160} rows={[
                   ['Grand Total', money(e.grandTotal)],
                   ['Amount Due', money(due)],
-                  ['', <span className="text-[#888]">-{money(paid)} Paid <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
+                  ['', <span className="text-[#888]">{paid > 0.005 ? `-${money(paid)}` : money(0)} Paid <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
                   ['', <span className="text-[#888]">{money(Math.max(0, due - paid))} Remaining <FontAwesomeIcon icon={faCircleQuestion} className="ml-[2px] text-[14px] text-primary" /></span>],
                   ['Price Per Person', e.perPerson ? money(e.perPerson) : ''],
                 ]} />} />
                 <SectionHead>Custom Fields</SectionHead>
-                <TwoCol left={<Fields rows={[['Deposit Due Date', cfv(e, 'Deposit Due Date')]]} />} right={<Fields labelWidth={160} rows={[['Balance Due Date', cfv(e, 'Balance Due Date')]]} />} />
+                <TwoCol left={<Fields rows={[['Deposit Due Date', cfv(e, 'Deposit Due Date')], ...extraCfs.filter((_, i) => i % 2 === 1).map(c => [c.name, cfv(e, c.name)] as [string, ReactNode])]} />}
+                  right={<Fields labelWidth={160} rows={[['Balance Due Date', cfv(e, 'Balance Due Date')], ...extraCfs.filter((_, i) => i % 2 === 0).map(c => [c.name, cfv(e, c.name)] as [string, ReactNode])]} />} />
                 <SectionHead>Offsite/Delivery Info</SectionHead>
                 <TwoCol className="pl-[0px]" left={<Fields rows={[
                   ['Offsite Location Name', cfv(e, 'Offsite Location Name')],
@@ -521,7 +529,15 @@ export function BookingDetail() {
   const b = BOOKINGS.find(x => String(x.id) === id)
   const [tab, setTab] = useState('details')
   const rel = useRelated(b ? { kind: 'bookings', id: b.id } : null)
+  const nav = useNavigate()
+  const remove = useDelete(`/bookings/${id}`, 'this booking and its events', '/bookings')
   if (!b) return <NotFound what="Booking" />
+  const onAction = async (a: string) => {
+    if (a === 'Delete') return remove()
+    if (a === 'Copy' && confirm(`Make a copy of ${b.name}? The copy starts as Prospect.`)) {
+      try { const c = await post<{ id: number }>(`/bookings/${b.id}/copy`); await refresh(); nav(`/bookings/${c.id}`) } catch (x) { alert(x instanceof Error ? x.message : String(x)) }
+    }
+  }
   const evs = EVENTS.filter(e => e.bookingId === b.id)
   const acc = accountById(b.accountId)
   return (
@@ -535,7 +551,7 @@ export function BookingDetail() {
             <FontAwesomeIcon icon={faUser} className="mr-[4px] ml-[12px]" />{b.owner}
           </p>
         </div>
-        <div className="pt-[8px] pr-[12px]"><EditActions editTo={`/bookings/${b.id}/edit`} actions={['Guest Portal', 'Guest Portal Links', 'Copy', '-', 'Delete']} /></div>
+        <div className="pt-[8px] pr-[12px]"><EditActions editTo={`/bookings/${b.id}/edit`} onAction={a => void onAction(a)} unavailable={NOT_IN_EVENTDESK} actions={['Guest Portal', 'Guest Portal Links', 'Copy', '-', 'Delete']} /></div>
       </div>
       <div className="px-[35px] pt-[4px]">
         <PillTabs value={tab} onChange={setTab} tabs={[
@@ -571,10 +587,20 @@ export function LeadDetail() {
   const { id } = useParams()
   const l = LEADS.find(x => String(x.id) === id)
   const [tab, setTab] = useState('discussion')
+  const [startAdding, setStartAdding] = useState(false)
+  const [dialog, setDialog] = useState<LeadDialog | null>(null)
   const rel = useRelated(l ? { kind: 'leads', id: l.id } : null)
   if (!l) return <NotFound what="Lead" />
-  const sameDay = EVENTS.filter(e => e.date === isoOf(l.date))
-  const dateLabel = new Date(isoOf(l.date) + 'T12:00:00').toLocaleDateString('en-US')
+  const iso = l.eventDate ?? (l.date ? isoOf(l.date) : '')
+  const sameDay = iso ? EVENTS.filter(e => e.date === iso) : []
+  const dateLabel = iso ? fmtSlash(iso) : ''
+  const open = (l.status ?? 'open') === 'open'
+  const convContact = CONTACTS.find(c => c.id === l.convertedContactId)
+  const convEvent = EVENTS.find(e => e.id === l.convertedEventId)
+  const onAction = (a: string) => {
+    if (a === 'Turn Down') setDialog('turn_down')
+    else if (a === 'Add Task') { setTab('tasks'); setStartAdding(true) }
+  }
   return (
     <div>
       <div className="border-b border-line px-[15px] pt-[12px] pb-[2px]">
@@ -584,9 +610,12 @@ export function LeadDetail() {
       <DetailGrid
         main={<>
         <section className="mt-[10px] bg-white p-[10px] pb-[30px]">
-          <InfoAlert className="py-[15px]">This lead can be converted to booking, event or contact.<div className="mt-[10px]"><Button><FontAwesomeIcon icon={faShare} />Convert this Lead</Button></div></InfoAlert>
-          <SectionHead className="border-0 px-0" right={<EditActions editTo={`/leads/${l.id}/edit`} actions={['Turn Down', 'Guest Portal', 'Add Task']} />}>Personal Details</SectionHead>
-          <TwoCol className="pt-[10px]" left={<Fields rows={[['Name', `${l.first} ${l.last}`], ['Company', l.company ?? '']]} />} right={<Fields labelWidth={160} rows={[['Email', l.email], ['Email Opt-in?', 'No'], ['Phone', l.phone ?? '']]} />} />
+          {open ? <InfoAlert className="py-[15px]">This lead can be converted to booking, event or contact.<div className="mt-[10px]"><Button onClick={() => setDialog('convert')}><FontAwesomeIcon icon={faShare} />Convert this Lead</Button></div></InfoAlert>
+            : <InfoAlert className="py-[15px]">{l.status === 'turned_down' ? <>This lead was turned down.{l.turnedDownReason && <> Reason: {l.turnedDownReason}</>}</>
+              : <>This lead was converted{l.convertedEventId ? <> to the event <Link to={`/events/${l.convertedEventId}`}>{convEvent?.name ?? `#${l.convertedEventId}`}</Link></> : null}
+                {l.convertedContactId ? <>{l.convertedEventId ? ' and' : ' to'} the contact <Link to={`/contacts/${l.convertedContactId}`}>{convContact ? `${convContact.first} ${convContact.last}` : `#${l.convertedContactId}`}</Link></> : null}.</>}</InfoAlert>}
+          <SectionHead className="border-0 px-0" right={<EditActions editTo={`/leads/${l.id}/edit`} onAction={onAction} unavailable={{ ...NOT_IN_EVENTDESK, ...(open ? {} : { 'Turn Down': 'Only leads that are not converted can be turned down' }) }} actions={['Turn Down', 'Guest Portal', 'Add Task']} />}>Personal Details</SectionHead>
+          <TwoCol className="pt-[10px]" left={<Fields rows={[['Name', `${l.first} ${l.last}`], ['Company', l.company ?? '']]} />} right={<Fields labelWidth={160} rows={[['Email', l.email], ['Email Opt-in?', l.optIn ? 'Yes' : 'No'], ['Phone', l.phone ?? '']]} />} />
           <SectionHead className="-mx-[10px] mt-[10px]">Event Details</SectionHead>
           <TwoCol left={<Fields rows={[['Location', <><FontAwesomeIcon icon={faLocationDot} className="mr-[4px]" />{LOCATION}</>], ['When', <>{l.date}{l.start && <div><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{l.start} — {l.end}</div>}</>], ['Event Style', EVENT_STYLE_LABEL[l.style]]]} />}
             right={<Fields labelWidth={160} rows={[['Contact Preference', l.preference], ['Number of People', l.guests ?? ''], ['Nature of Event', l.nature ?? '']]} />} />
@@ -598,17 +627,18 @@ export function LeadDetail() {
             <PillTabs value={tab} onChange={setTab} tabs={[{ key: 'discussion', label: 'Discussion', count: rel.discussions ? rel.discussions.reduce((n, d) => n + d.message_count, 0) : l.comments }, { key: 'tasks', label: 'Tasks', count: rel.tasks?.length ?? 0 }, { key: 'notes', label: 'Notes', count: rel.notes?.length ?? l.notes }, { key: 'log', label: 'Log' }]} />
             <div className="bg-white">
               {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
-              {tab === 'tasks' && <TasksTab rel={rel} />}
+              {tab === 'tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
             </div>
-        </section></>}
+        </section>
+        {dialog && <LeadActionDialog lead={l} what={dialog} onClose={() => setDialog(null)} />}</>}
         side={<>
           <AttachedFiles on={{ kind: 'leads', id: l.id }} />
           <section className="mt-[40px] border-t border-line bg-white p-[10px]">
-            <h2 className="border-b border-line px-[5px] pt-[10px] pb-[12px] text-[20px] leading-[22px]">Events for {dateLabel}</h2>
+            <h2 className="border-b border-line px-[5px] pt-[10px] pb-[12px] text-[20px] leading-[22px]">{dateLabel ? `Events for ${dateLabel}` : 'Events'}</h2>
             <div className="space-y-[2px] pt-[10px]">
-              {sameDay.length === 0 && <p className="text-[14px]">No events on this date.</p>}
+              {sameDay.length === 0 && <p className="text-[14px]">{dateLabel ? 'No events on this date.' : 'This lead has no event date.'}</p>}
               {sameDay.map(e => (
                 <Link key={e.id} to={`/events/${e.id}`} className="block p-[4px_5px] text-[11px] leading-[18px] text-white hover:no-underline" style={{ background: STATUS_COLOR[e.status] }}>
                   <div className="flex justify-between font-bold"><span>{e.name}</span><span className="font-normal"><FontAwesomeIcon icon={faClock} className="mr-[3px]" />{e.start}</span></div>
@@ -625,24 +655,38 @@ export function LeadDetail() {
 }
 
 /* ---------- Contact ---------- */
-function GearMenu({ items, editTo }: { items: string[]; editTo?: string }) {
+function GearMenu({ items, editTo, onAction, unavailable = {} }: { items: string[]; editTo?: string; onAction?: (a: string) => void; unavailable?: Record<string, string> }) {
   const nav = useNavigate()
   return (
     <div className="flex gap-[5px]">
       <Button onClick={() => editTo && nav(editTo)}><FontAwesomeIcon icon={faPen} className="text-[12px]" />Edit</Button>
-      <Dropdown align="right" trigger={() => <Button><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} className="text-[11px]" /></Button>}>
-        {items.map(i => <MenuItem key={i}>{i}</MenuItem>)}
+      <Dropdown align="right" trigger={() => <Button aria-label="More actions"><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} className="text-[11px]" /></Button>}>
+        {items.map(i => <MenuItem key={i} disabled={i in unavailable} title={unavailable[i]} onClick={() => onAction?.(i)} className={i === 'Delete' ? 'text-[#a94442]' : undefined}>{i}</MenuItem>)}
       </Dropdown>
     </div>
   )
 }
 
-function RelatedTabs({ on, tabs, contactIds, evWidths }: { on: On; tabs: string[]; contactIds: number[]; evWidths?: [number, number, number, number] }) {
+/** Confirms, deletes the record through the API, reloads the lists and opens the list page. Refusals (e.g. a contact
+ *  that is on events) are shown as the server words them. */
+function useDelete(path: string, what: string, listTo: string) {
+  const nav = useNavigate()
+  return async () => {
+    if (!confirm(`Delete ${what}? It is removed from ${BRAND.name} only, not from Tripleseat.`)) return
+    try { await del(path); await refresh(); nav(listTo) } catch (x) { alert(x instanceof Error ? x.message : String(x)) }
+  }
+}
+const MERGE_UNAVAILABLE = { Merge: `Merging accounts is not part of ${BRAND.name} yet` }
+
+function RelatedTabs({ on, tabs, contactIds, evWidths, tab: shown, onTab, startAdding }: {
+  on: On; tabs: string[]; contactIds: number[]; evWidths?: [number, number, number, number]; tab?: string; onTab?: (t: string) => void; startAdding?: boolean
+}) {
   const rel = useRelated(on)
   const evs = EVENTS.filter(e => contactIds.includes(e.contactId))
   const bks = BOOKINGS.filter(b => contactIds.includes(b.contactId))
-  const counts: Record<string, number | undefined> = { Events: evs.length, Bookings: bks.length, Contacts: contactIds.length }
-  const [tab, setTab] = useState(tabs[0])
+  const counts: Record<string, number | undefined> = { Events: evs.length, Bookings: bks.length, Contacts: contactIds.length, Tasks: rel.tasks?.length, Notes: rel.notes?.length }
+  const [own, setOwn] = useState(tabs[0])
+  const tab = shown ?? own, setTab = onTab ?? setOwn
   const pg = usePaged(evs, 6)
   return (
     <div className="mt-[25px]">
@@ -658,7 +702,7 @@ function RelatedTabs({ on, tabs, contactIds, evWidths }: { on: On; tabs: string[
         )}
         {tab === 'Contacts' && <div className="grid grid-cols-2 gap-[15px] p-[15px]">{contactIds.map(id => <ContactCard key={id} id={id} />)}</div>}
         {tab === 'Discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
-        {tab === 'Tasks' && <TasksTab rel={rel} />}
+        {tab === 'Tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
         {tab === 'Notes' && <NotesTab rel={rel} />}
         {tab === 'Log' && <LogTab rel={rel} />}
       </div>
@@ -669,20 +713,37 @@ function RelatedTabs({ on, tabs, contactIds, evWidths }: { on: On; tabs: string[
 export function ContactDetail() {
   const { id } = useParams()
   const c = CONTACTS.find(x => String(x.id) === id)
+  const [tab, setTab] = useState('Events')
+  const [adding, setAdding] = useState(false)
+  const remove = useDelete(`/contacts/${id}`, 'this contact', '/contacts')
   if (!c) return <NotFound what="Contact" />
   const acc = accountById(c.accountId)
   const name = `${c.first} ${c.last}`
+  const onAction = (a: string) => { if (a === 'Add Task') { setTab('Tasks'); setAdding(true) } else if (a === 'Delete') void remove() }
+  const fromLead = LEADS.find(l => l.convertedContactId === c.id)
+  const phones = c.phones?.length ? c.phones : [c.phone]
+  const emails = c.emails?.length ? c.emails : [c.email]
   return (
     <div>
       <h1 className="flex items-center gap-[6px] px-[15px] pt-[8px] pb-[30px] text-[30px] leading-[33px]"><Avatar initials={initials(name)} size={50} fontSize={20} />{name}</h1>
       <DetailGrid
         main={<>
           <section className="border-t border-line bg-white p-[10px] pb-[20px]">
-            <SectionHead className="border-0 px-0 pt-[5px]" right={<GearMenu items={['Add Task', 'Delete']} editTo={`/contacts/${c.id}/edit`} />}>Contact Details</SectionHead>
-            <TwoCol className="pt-[10px] pb-[12px] pl-0" left={<Fields labelWidth={160} rows={[['Name', name], ['Account', <Link to={`/accounts/${acc?.id}`} >{acc?.name}</Link>], ['Sources', <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{name}<Chip tone="mint">{c.source}</Chip></>], ['Main', c.phone]]} />}
-              right={<Fields labelWidth={160} rows={[['Email', <a href="#">{c.email}</a>], ['Email Opt-in?', 'No'], ['Owner', c.owner]]} />} />
+            <SectionHead className="border-0 px-0 pt-[5px]" right={<GearMenu items={['Add Task', 'Delete']} editTo={`/contacts/${c.id}/edit`} onAction={onAction} />}>Contact Details</SectionHead>
+            <TwoCol className="pt-[10px] pb-[12px] pl-0" left={<Fields labelWidth={160} rows={[
+              ['Name', name], ...opt('Title', c.title), ['Account', acc ? <Link to={`/accounts/${acc.id}`}>{acc.name}</Link> : ''], ...opt('Contact Type', c.type),
+              // the lead the contact came from; a contact made by hand has none
+              ['Sources', fromLead || c.source ? <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{fromLead ? <Link to={`/leads/${fromLead.id}`}>{name}</Link> : name}{c.source && <Chip tone="mint">{c.source}</Chip>}</> : ''],
+              ...phones.map((p, i) => [i ? 'Phone' : 'Main', p] as [string, ReactNode]),
+            ]} />}
+              right={<Fields labelWidth={160} rows={[
+                ...emails.map((m, i) => [i ? 'Other Email' : 'Email', <a href={`mailto:${m}`}>{m}</a>] as [string, ReactNode]), ['Email Opt-in?', c.optIn ? 'Yes' : 'No'], ['Owner', c.owner],
+                ...(c.websites ?? []).map(w => ['Website', <a href={/^https?:/i.test(w) ? w : `http://${w}`} target="_blank" rel="noopener">{w}</a>] as [string, ReactNode]),
+                ...(c.addresses ?? []).map(a => ['Address', <span className="whitespace-pre-line">{a}</span>] as [string, ReactNode]),
+              ]} />} />
+            {c.description && <div className="pr-[15px]"><Fields labelWidth={160} rows={[['Additional Information', <span className="whitespace-pre-line">{c.description}</span>]]} /></div>}
           </section>
-          <RelatedTabs on={{ kind: 'contacts', id: c.id }} tabs={['Events', 'Bookings', 'Discussion', 'Tasks', 'Notes', 'Log']} contactIds={[c.id]} evWidths={[53, 423, 268, 198]} />
+          <RelatedTabs on={{ kind: 'contacts', id: c.id }} tabs={['Events', 'Bookings', 'Discussion', 'Tasks', 'Notes', 'Log']} contactIds={[c.id]} evWidths={[53, 423, 268, 198]} tab={tab} onTab={t => { setTab(t); setAdding(false) }} startAdding={adding} />
         </>}
         side={<AttachedFiles upload={false} />}
       />
@@ -695,7 +756,11 @@ export function ContactDetail() {
 export function AccountDetail() {
   const { id } = useParams()
   const a = ACCOUNTS.find(x => String(x.id) === id)
+  const [tab, setTab] = useState('Events')
+  const [adding, setAdding] = useState(false)
+  const remove = useDelete(`/accounts/${id}`, 'this account', '/accounts')
   if (!a) return <NotFound what="Account" />
+  const onAction = (x: string) => { if (x === 'Add Task') { setTab('Tasks'); setAdding(true) } else if (x === 'Delete') void remove() }
   const primary = contactById(a.contactIds[0])
   const evCount = EVENTS.filter(e => a.contactIds.includes(e.contactId)).length
   return (
@@ -713,11 +778,16 @@ export function AccountDetail() {
       <DetailGrid
         main={<>
           <section className="mt-[10px] border-t border-line bg-white pb-[20px]">
-            <SectionHead className="px-[10px] pb-[2px]" right={<GearMenu items={['Add Task', 'Merge', 'Delete']} editTo={`/accounts/${a.id}/edit`} />}>Account Details</SectionHead>
-            <TwoCol className="pt-[5px] pb-[12px] pl-[10px]" left={<Fields labelWidth={160} rows={[['Name', a.name], ['Market Segment', a.segment ?? ''], ['Sources', primary ? <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span><span className="text-[12px]">{primary.first} {primary.last}</span></> : '']]} />}
+            <SectionHead className="px-[10px] pb-[2px]" right={<GearMenu items={['Add Task', 'Merge', 'Delete']} editTo={`/accounts/${a.id}/edit`} onAction={onAction} unavailable={MERGE_UNAVAILABLE} />}>Account Details</SectionHead>
+            <TwoCol className="pt-[5px] pb-[12px] pl-[10px]" left={<Fields labelWidth={160} rows={[
+              ['Name', a.name], ['Market Segment', a.segment ?? ''], ['Sources', primary ? <><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span><span className="text-[12px]">{primary.first} {primary.last}</span></> : ''],
+              ...(a.phones ?? []).map((p, i) => [i ? 'Phone' : 'Main', p] as [string, ReactNode]),
+              ...(a.addresses ?? []).map(x => ['Address', <span className="whitespace-pre-line">{x}</span>] as [string, ReactNode]),
+            ]} />}
               right={<Fields labelWidth={160} rows={[['Website', a.website ?? ''], ['Owner', a.owner], ['# Primary Events', evCount], [<>YTD Revenue <Help /></>, money(a.ytd)], [<>All Time Revenue <Help /></>, money(a.allTime)], [<>Forecasted Revenue <Help /></>, money(a.forecast)]]} />} />
+            {a.description && <div className="px-[10px]"><Fields labelWidth={160} rows={[['Additional Information', <span className="whitespace-pre-line">{a.description}</span>]]} /></div>}
           </section>
-          <RelatedTabs on={{ kind: 'accounts', id: a.id }} tabs={['Events', 'Bookings', 'Contacts', 'Notes', 'Tasks', 'Log']} contactIds={a.contactIds} evWidths={[60, 464, 302, 226]} />
+          <RelatedTabs on={{ kind: 'accounts', id: a.id }} tabs={['Events', 'Bookings', 'Contacts', 'Notes', 'Tasks', 'Log']} contactIds={a.contactIds} evWidths={[60, 464, 302, 226]} tab={tab} onTab={t => { setTab(t); setAdding(false) }} startAdding={adding} />
         </>}
         side={<AttachedFiles upload={false} />}
       />

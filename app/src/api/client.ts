@@ -31,12 +31,29 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   }
   if (res.status === 204) return undefined as T
   const text = await res.text()
-  const data = text ? JSON.parse(text) : undefined
+  let data
+  try { data = text ? JSON.parse(text) : undefined } catch {
+    // Not JSON: the server refused the request body itself (e.g. letters in a number field) or a proxy answered.
+    if (!res.ok) throw plainError(res.status, text)
+    throw new ApiError(res.status, 'bad_response', 'The server sent an unexpected answer. Please try again.')
+  }
   if (!res.ok) {
     const e = data?.error ?? {}
     throw new ApiError(res.status, e.code ?? 'error', e.message ?? res.statusText, e.fields ?? {})
   }
   return data as T
+}
+
+/** "Failed to deserialize the JSON body into the target type: guest_count: invalid type: string "abc", expected i64 at line 1"
+ *  becomes the field message "guest count is not a number", like the server's own validation messages. */
+function plainError(status: number, text: string): ApiError {
+  const m = /target type: ([A-Za-z_][\w.[\]]*): (.*?)(?: at line \d+ column \d+)?$/.exec(text.trim())
+  if (m) {
+    const field = m[1].replace(/\[\d+\]/g, '').split('.').pop() ?? m[1]
+    const msg = /expected (i\d+|u\d+|f\d+|an integer|a number)/.test(m[2]) ? 'is not a number' : /expected a (date|time)|invalid (date|time)/i.test(m[2]) ? 'is not valid' : 'is not valid'
+    return new ApiError(status, 'invalid', 'Please check the following issue(s)', { [field]: msg })
+  }
+  return new ApiError(status, 'error', status >= 500 ? 'Something went wrong on the server. Please try again.' : text.slice(0, 200) || `Request failed (${status})`)
 }
 
 export const get = <T,>(p: string) => api<T>(p)

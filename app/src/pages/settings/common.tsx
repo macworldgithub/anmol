@@ -5,6 +5,7 @@ import { faGear, faXmark, faTrashCan, faUpDownLeftRight, faCaretDown } from '@fo
 import { cx } from '../../components/kit'
 import { Dropdown, MenuItem } from '../../components/ui'
 import { errText } from '../../api/settings'
+import { ApiError } from '../../api/client'
 
 /** Every settings subpage: route, label, group. Used by the Settings index and the gear drawer. */
 export const SETTINGS_NAV: [string, [string, string][]][] = [
@@ -193,7 +194,12 @@ export function InlineEdit({ label, fields, onSave, onClose, extra, className }:
     const v: Record<string, string> = {}
     for (const f of fields) v[f.name] = f.type === 'checkbox' ? (fd.get(f.name) ? 'on' : '') : String(fd.get(f.name) ?? '')
     setBusy(true); setErr('')
-    try { await onSave(v); onClose() } catch (x) { setErr(errText(x)) } finally { setBusy(false) }
+    try { await onSave(v); onClose() } catch (x) {
+      // field errors use the form's own labels ("Guests per server… must be greater than 0", not "every must…")
+      const label = (k: string) => fields.find(f => f.name === k)?.label.replace(/\s*\(.*\)$/, '')
+      setErr(x instanceof ApiError && Object.keys(x.fields).length && Object.keys(x.fields).every(label)
+        ? Object.entries(x.fields).map(([k, m]) => `${label(k)} ${m}`).join('; ') : errText(x))
+    } finally { setBusy(false) }
   }
   return (
     <form onSubmit={submit} aria-label={label} className={cx('my-[10px] border border-line bg-[#f9f9f9] p-[10px] text-left text-[14px] font-normal', className)}>

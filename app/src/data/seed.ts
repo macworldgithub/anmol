@@ -18,8 +18,14 @@ export const STATUSES: Status[] = ['pending', 'prospect', 'tentative', 'definite
 
 export const OWNERS = ['Ali Raza', 'Ayesha Noor', 'Bilal Ahmed', 'Hassan Ali', 'Maria Khan', 'Sana Iqbal', 'Usman Tariq']
 
-export interface Account { id: number; name: string; contactIds: number[]; website?: string; owner: string; segment?: string; ytd: number; allTime: number; forecast: number }
-export interface Contact { id: number; first: string; last: string; accountId: number; email: string; phone: string; owner: string; source: string; star?: boolean }
+export interface Account {
+  id: number; name: string; contactIds: number[]; website?: string; owner: string; segment?: string; ytd: number; allTime: number; forecast: number
+  phones?: string[]; addresses?: string[]; description?: string
+}
+export interface Contact {
+  id: number; first: string; last: string; accountId: number; email: string; phone: string; owner: string; source: string; star?: boolean
+  optIn?: boolean; title?: string; type?: string; description?: string; emails?: string[]; phones?: string[]; websites?: string[]; addresses?: string[]
+}
 export interface Booking { id: number; name: string; status: Status; accountId: number; contactId: number; owner: string; date: string; deposit: number; actual: number; grandTotal: number; created: string; updated: string; endDate?: string; bookingDeposit?: number; description?: string }
 export interface EventRow {
   id: number; bookingId: number; name: string; status: Status; contactId: number; date: string; start: string; end?: string
@@ -39,6 +45,8 @@ export interface Lead {
   id: number; first: string; last: string; company?: string; email: string; phone?: string; date: string; start?: string; end?: string
   guests?: number; nature?: string; style: EventStyle; submitted: string; source: string; owner: string; comments: number; notes: number
   form: string; referredBy?: string; info?: string; preference: string
+  /** open, converted_contact, converted_booking or turned_down */
+  status?: string; optIn?: boolean; eventDate?: string; turnedDownReason?: string; convertedContactId?: number; convertedEventId?: number; convertedBookingId?: number
 }
 export interface Task { id: number; title: string; due: string; priority: 'High' | 'Medium' | 'Low'; assignee: string; related: string; done: boolean }
 

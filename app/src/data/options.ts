@@ -26,6 +26,14 @@ export const SERVICE: [string, string[]][] = [
   ['Snacks', ['Buffet', 'Buffet- Displayed', 'Passed/Butler', 'Action Station', 'Self Serve Station', 'Drop Off', 'Family Style', 'Platted']],
 ]
 
+/** Event custom fields the forms and the event page lay out by name (the client's fields). */
+export const LAID_OUT_EVENT_CFS = new Set([
+  'Deposit Due Date', 'Balance Due Date', 'Exit Time', 'Arrival Time', 'Appetizer Time', 'Main Course Time', 'Dessert Time', 'Cold Beverage Time',
+  'Hot Beverage Time', 'Shipping Date', 'Appetizer End', 'Main Course End', 'Dessert End', 'Post Dinner Time', 'Snack Time', 'Offsite Location Name',
+  'Offsite Location Address', 'Offsite Location Contact', 'Offsite Location Phone', 'Offsite Location Email', 'Offsite Location Directions/Notes',
+  ...SERVICE.map(([l]) => l),
+])
+
 export const ROOMS = ['Hotel', 'Banquets', 'Clubs', 'In House', 'Outdoors', 'Raw Banquets', 'Dining Room (Food Tastings)']
 
 export const TITLES = ['Event Coordinator', 'General Manager', 'Sales Associate', 'Accounting Supervisor', 'Email Marketing', 'Sales Team', 'President', 'Event Coordinator - In Training']

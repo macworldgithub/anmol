@@ -255,8 +255,8 @@ async fn change_password(
     if !auth::verify_password(&p.current_password, &hash) {
         e.add("current_password", "is incorrect");
     }
-    if p.password.chars().count() < 10 {
-        e.add("password", "is too short (minimum is 10 characters)");
+    if let Some(m) = auth::password_problem(&p.password) {
+        e.add("password", m);
     }
     if p.password != p.password_confirmation {
         e.add("password_confirmation", "doesn't match Password");

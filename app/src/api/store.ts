@@ -41,13 +41,17 @@ export interface ApiLead {
   start_time: string | null; end_time: string | null; guest_count: number | null; event_description: string; event_style: EventStyle
   submitted_at: string; selected_lead_sources: Src[]; referral_source_id: number | null; owned_by: number | null; contact_preference: string
   additional_information: string; lead_form_id: number | null; status: string; notes_count: number; comments_count: number; owner: Ref | null; lead_form: Ref | null
+  email_opt_in: boolean; turned_down_reason: string; converted_contact_id: number | null; converted_booking_id: number | null; converted_event_id: number | null
 }
 export interface ApiContact {
-  id: number; first_name: string; last_name: string; account_id: number | null; email_addresses: { address: string }[]; phone_numbers: { number: string }[]
+  id: number; first_name: string; last_name: string; account_id: number | null; email_addresses: { address: string }[]
   owned_by: number | null; lead_source: string; starred: boolean; owner: Ref | null
+  email_opt_in: boolean; title: string; contact_type: string; description: string; websites: { url: string }[]
+  phone_numbers: { number: string; extension?: string; phone_number_type?: string }[]; addresses: (Addr & { country: string; address_type: string })[]
 }
 export interface ApiAccount {
   id: number; name: string; websites: { url: string }[]; market_segment: string; owner: Ref | null; contacts: Ref[]
+  phone_numbers: { number: string; extension?: string; phone_number_type?: string }[]; addresses: (Addr & { country: string; address_type: string })[]; description: string
   revenue: { ytd_revenue: number; all_time_revenue: number; forecasted_revenue: number }
 }
 
@@ -185,14 +189,22 @@ export const toLead = (l: ApiLead): Lead => {
     nature: l.event_description || undefined, style: l.event_style, submitted: fmtShortStamp(l.submitted_at), source: sourceName(l.selected_lead_sources),
     owner: l.owner?.name ?? '', comments: l.comments_count, notes: l.notes_count, form: l.lead_form?.name ?? '', referredBy: pickName(l.referral_source_id) || undefined,
     info: l.additional_information || undefined, preference: l.contact_preference,
+    status: l.status, optIn: !!l.email_opt_in, eventDate: l.event_date ?? undefined, turnedDownReason: l.turned_down_reason || undefined,
+    convertedContactId: l.converted_contact_id ?? undefined, convertedEventId: l.converted_event_id ?? undefined, convertedBookingId: l.converted_booking_id ?? undefined,
   }
 }
+const phoneText = (p: { number: string; extension?: string }) => p.number ? `${p.number}${p.extension ? ` x${p.extension}` : ''}` : ''
+const addrText = (a: Addr & { country?: string }) => [a.address1, a.address2, [a.city, [a.state, a.zip_code].filter(Boolean).join(' ')].filter(Boolean).join(', '), a.country].filter(Boolean).join('\n')
 export const toContact = (c: ApiContact): Contact => ({
   id: c.id, first: c.first_name, last: c.last_name, accountId: c.account_id ?? 0, email: c.email_addresses[0]?.address ?? '', phone: c.phone_numbers[0]?.number ?? '',
   owner: c.owner?.name ?? '', source: c.lead_source, star: c.starred || undefined,
+  optIn: !!c.email_opt_in, title: c.title || undefined, type: c.contact_type || undefined, description: c.description || undefined,
+  emails: (c.email_addresses ?? []).map(e => e.address).filter(Boolean), phones: (c.phone_numbers ?? []).map(phoneText).filter(Boolean),
+  websites: (c.websites ?? []).map(w => w.url).filter(Boolean), addresses: (c.addresses ?? []).map(addrText).filter(Boolean),
 })
 export const toAccount = (a: ApiAccount): Account => ({
   id: a.id, name: a.name, contactIds: a.contacts.map(c => c.id), website: a.websites[0]?.url, owner: a.owner?.name ?? '', segment: a.market_segment || undefined,
+  phones: (a.phone_numbers ?? []).map(phoneText).filter(Boolean), addresses: (a.addresses ?? []).map(addrText).filter(Boolean), description: a.description || undefined,
   ytd: a.revenue.ytd_revenue / 100, allTime: a.revenue.all_time_revenue / 100, forecast: a.revenue.forecasted_revenue / 100,
 })
 
@@ -211,7 +223,7 @@ export async function refresh() {
     get<Lookups>('/lookups'),
     all<ApiEvent>('/events?view=all'),
     all<ApiBooking>('/bookings?view=all'),
-    all<ApiLead>('/leads?view=not_converted'),
+    all<ApiLead>('/leads?view=all'),
     all<ApiContact>('/contacts?view=all'),
     all<ApiAccount>('/accounts?view=all&with_revenue=true'),
     get<{ type: string; name: string; to: string }[]>('/recent_views'),

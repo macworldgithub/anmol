@@ -15,8 +15,11 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
   const noun = isC ? 'Contacts' : 'Accounts'
 
   const recent = view === 'recent' && !applied
-  const contacts = CONTACTS.filter(c => `${c.first} ${c.last} ${c.email}`.toLowerCase().includes(applied.toLowerCase())).slice(0, recent ? 20 : undefined)
-  const accounts = ACCOUNTS.filter(a => a.name.toLowerCase().includes(applied.toLowerCase())).slice(0, recent ? 16 : undefined)
+  // names and emails match as typed; phone numbers match on their digits ("555-0118" finds "(312) 555-0118")
+  const needle = applied.trim().toLowerCase(), digits = needle.replace(/\D/g, '')
+  const hit = (text: string, phones: string[] = []) => text.toLowerCase().includes(needle) || (digits.length >= 3 && phones.some(p => p.replace(/\D/g, '').includes(digits)))
+  const contacts = CONTACTS.filter(c => hit(`${c.first} ${c.last} ${(c.emails?.length ? c.emails : [c.email]).join(' ')}`, c.phones?.length ? c.phones : [c.phone])).slice(0, recent ? 20 : undefined)
+  const accounts = ACCOUNTS.filter(a => hit(a.name, a.phones)).slice(0, recent ? 16 : undefined)
 
   return (
     <div className="px-[15px] pb-[30px]">
@@ -26,7 +29,7 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
       <div className="border border-t-0 border-line bg-white p-[20px]">
         <ViewDropdown value={view} onChange={setView} options={[{ value: 'recent', label: `Recent ${noun}` }, { value: 'mine', label: `My ${noun}` }, { value: 'all', label: `All ${noun}` }]} />
         <form className="mt-[30px]" onSubmit={e => { e.preventDefault(); setApplied(q) }}>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${noun}...`} className="h-[34px] w-[520px] border border-[#e5e6e7] px-3 text-[14px] outline-none focus:border-primary" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${noun}...`} className="h-[34px] w-[520px] max-w-full border border-[#e5e6e7] px-3 text-[14px] outline-none focus:border-primary" />
           <div className="mt-[10px] flex gap-[4px]">
             <Button type="submit">Search</Button>
             <Button type="button" variant="white" className="border-line"><FontAwesomeIcon icon={faFilter} className="text-[12px]" />Filters</Button>
@@ -43,9 +46,9 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
             {contacts.map(c => {
               const acc = accountById(c.accountId)
               return (
-                <div key={c.id} className="flex h-[170px] gap-[20px] border border-line p-[20px_20px_20px_70px]">
+                <div key={c.id} className="flex h-[170px] min-w-0 gap-[20px] border border-line p-[20px] 2xl:pl-[70px]">
                   <Avatar initials={initials(`${c.first} ${c.last}`)} size={50} fontSize={20} />
-                  <div className="pl-[48px]">
+                  <div className="min-w-0 break-words 2xl:pl-[48px]">
                     <Link to={`/contacts/${c.id}`} className="block h-[20px] text-[16px] leading-[20px] font-semibold text-heading">{c.first} {c.last}{c.star && <FontAwesomeIcon icon={faStar} className="ml-[4px] text-[14px]" />}</Link>
                     <Link to={`/accounts/${acc?.id}`} className="mt-[10px] block text-[14px] leading-[20px] font-bold">{acc?.name}</Link>
                     <div className="text-[14px] leading-[20px]">{c.email}</div>
@@ -59,8 +62,8 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
           <table className="mx-[10px] mt-[16px] mb-[40px] w-[calc(100%-20px)] table-fixed border-collapse">
             <thead>
               <tr className="text-left text-[14px] font-bold text-heading">
-                <th className="w-[809px] border-b border-line px-[8px] py-[7px]">Name</th>
-                <th className="w-[320px] border-b border-line py-[7px]">Contact</th>
+                <th className="w-[55%] border-b border-line px-[8px] py-[7px]">Name</th>
+                <th className="w-[20%] border-b border-line py-[7px]">Contact</th>
                 <th className="border-b border-line py-[7px]">Website</th>
               </tr>
             </thead>

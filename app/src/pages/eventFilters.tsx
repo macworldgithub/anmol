@@ -18,7 +18,7 @@ const ownerNames = () => {
   return [...new Set(names.length ? names : OWNERS)].sort()
 }
 /** Areas plus the off-site "rooms" the list shows (Pick-Up, Drop-Off, Full-Service). */
-const roomNames = () => {
+export const roomNames = () => {
   const names = lookups.rooms.map(r => r.name)
   return [...new Set([...(names.length ? names : ['Banquets', 'Clubs', 'Dining Room (Food Tastings)', 'Hotel', 'In House']), 'Pick-Up', 'Drop-Off', 'Full-Service'])]
 }

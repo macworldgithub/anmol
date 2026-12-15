@@ -72,7 +72,7 @@ function MyAccount() {
   const pr = p.preferences
   const [msg, setMsg] = useState<{ ok: boolean; lines: string[] } | null>(null)
   const [key, setKey] = useState(0)
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     const fd = new FormData(e.currentTarget), s = (k: string) => String(fd.get(k) ?? '').trim()
     const next: ProfileData = {
@@ -85,6 +85,9 @@ function MyAccount() {
         event_parts: fd.getAll('event_parts').map(String), booking_parts: fd.getAll('booking_parts').map(String), lead_parts: fd.getAll('lead_parts').map(String),
       },
     }
+    // a phone number is digits with the usual separators; letters mean a typo
+    if (s('phone') && !/^\+?[\d\s().-]{7,}$/.test(s('phone'))) { setMsg({ ok: false, lines: ['Phone number must be a phone number, such as (312) 555-0118'] }); return }
+    if (s('phone_ext') && !/^\d+$/.test(s('phone_ext'))) { setMsg({ ok: false, lines: ['Phone extension must be digits only'] }); return }
     setMsg(null)
     try {
       const saved = await put<ProfileData>('/profile', next)

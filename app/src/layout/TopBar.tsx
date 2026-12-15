@@ -7,6 +7,7 @@ import { BRAND } from '../brand'
 import { logout } from '../api/session'
 import { post } from '../api/client'
 import { IcArrowToLine, IcBubbleLines } from './navIcons'
+import { GlobalSearch } from './GlobalSearch'
 
 const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-transparent text-icon hover:bg-icon-hover'
 
@@ -36,8 +37,8 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
         </Dropdown>
 
         <Dropdown trigger={() => <button className={iconBtn} aria-label="Notifications"><FontAwesomeIcon icon={faBell} className="text-[16px]" /></button>}>
-          <MenuItem>Settings</MenuItem>
-          <MenuItem>Mute</MenuItem>
+          <MenuItem onClick={() => nav('/settings/notifications')}>Settings</MenuItem>
+          <MenuItem disabled title={`Muting notifications is not part of ${BRAND.name} yet`}>Mute</MenuItem>
           <MenuItem onClick={() => { void post('/notifications/mark_all_read') }}>Mark All as Read</MenuItem>
           <div className="my-[5px] h-px bg-[#e5e5e5]" />
           <MenuItem onClick={() => nav('/notification_center')}>View all notifications</MenuItem>
@@ -48,14 +49,9 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           <MenuItem onClick={() => nav('/discussion_center')}>View all Discussions</MenuItem>
         </Dropdown>
 
-        <button className={iconBtn} aria-label="Help"><FontAwesomeIcon icon={faCircleQuestion} className="text-[16px]" /></button>
+        <button className={`${iconBtn} cursor-default`} aria-label="Help" title={`A help center is not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faCircleQuestion} className="text-[16px]" /></button>
 
-        <label className="sr-only" htmlFor="search_input">Search</label>
-        <input
-          id="search_input"
-          placeholder={`Search ${BRAND.name}`}
-          className="h-[30px] w-[301px] rounded-[4px] border border-[#dddfe2] bg-white px-2 text-[14px] text-[#262624] outline-none placeholder:text-[#8a8a8a] focus:border-primary"
-        />
+        <GlobalSearch />
       </div>
 
       <div className="flex flex-none items-center gap-3">
