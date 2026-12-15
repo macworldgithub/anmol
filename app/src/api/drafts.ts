@@ -41,6 +41,8 @@ export function restore(f: HTMLFormElement, fields: Field[]): number {
       return
     }
     if (el instanceof HTMLSelectElement && el.multiple) { const v = String(s[1]).split('\u0001'); Array.from(el.options).forEach(o => { o.selected = v.includes(o.value) }) }
+    // a choice the list no longer has (e.g. a renamed owner) keeps the form's own default instead of a blank box
+    else if (el instanceof HTMLSelectElement && !Array.from(el.options).some(o => o.value === String(s[1]))) return
     else el.value = String(s[1])
     el.dispatchEvent(new Event('input', { bubbles: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
@@ -64,7 +66,7 @@ export function useDraft(ref: RefObject<HTMLFormElement | null>, enabled: boolea
     const s = JSON.stringify(fields)
     if (s === baseline.current) { void del(`/draft_recovery?key=${encodeURIComponent(key.current)}`).catch(() => {}); return }
     void put('/draft_recovery', { key: key.current, data: { fields } }).catch(() => {})
-  }, [ref])
+  }, [])
 
   useEffect(() => {
     const f = ref.current
