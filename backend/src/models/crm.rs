@@ -212,6 +212,10 @@ pub struct EventFields {
 
 impl EventFields {
     pub fn validate(&self) -> crate::error::AppResult<()> {
+        self.errors().finish()
+    }
+    /// The field errors `validate` reports, for callers that add their own checks.
+    pub fn errors(&self) -> Errors {
         let mut e = Errors::default();
         e.blank("name", &self.name);
         e.max_len("name", &self.name, 255);
@@ -259,7 +263,7 @@ impl EventFields {
         if self.status == Status::Lost && self.lost_reason_id.is_none() {
             e.add("lost_reason_id", "can't be blank");
         }
-        e.finish()
+        e
     }
 }
 

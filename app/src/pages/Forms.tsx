@@ -4,11 +4,11 @@ import { useParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleQuestion, faUsers, faPenToSquare, faClock, faStar, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 import {
-  AddBtn, AddMore, AddonInput, Check, EditBtn, FormCard, FormPage, FormSection, Halves, Input, MultiSelect, Row, Select,
-  SideBox, StatusRadios, TextArea, Toggle, TrashBtn,
+  AddBtn, AddMore, AddonInput, Check, EditBtn, FormCard, FormPage, FormSection, Halves, Input, MultiSelect, Req, Row, Select,
+  SideBox, StatusRadios, TextArea, Toggle, TrashBtn, useBad,
 } from '../components/form'
 import { BRAND } from '../brand'
-import { saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
+import { REQUIRED_EVENT_FIELDS, saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
 import { customField, fmt12, lookups, me, userName } from '../api/store'
 import { BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
 import { STATUS_COLOR } from '../components/ui'
@@ -203,6 +203,15 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
 }
 
 /* ---------------- New / Edit Event ---------------- */
+/** The client's live app refuses an event without these custom fields (when the venue has them). */
+const needed = (label: string) => (REQUIRED_EVENT_FIELDS as readonly string[]).includes(label) && !!cfName(label)
+/** "Contacts *": an event needs a contact (and through it an account), like the live app. Red after a refused save. */
+function ContactsTitle() {
+  const noContact = useBad('contact_ids'), noAccount = useBad('account')
+  const bad = noContact || noAccount
+  return <h2 className={`text-[20px] leading-[22px] ${bad ? 'text-[#a94442]' : 'text-primary'}`}>Contacts<Req /></h2>
+}
+
 export function EventForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const ev = edit ? EVENTS.find(e => String(e.id) === id) : undefined
@@ -237,8 +246,8 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
           <div className="pt-[10px]">
             <Halves lw={156} rw={156}
               left={<>
-                <Row label="Event Name"><Input name="name" autoFocus defaultValue={ev?.name} /></Row>
-                <Row label="Booking" className="mb-[10px]">
+                <Row label="Event Name" required field="name"><Input name="name" autoFocus defaultValue={ev?.name} /></Row>
+                <Row label="Booking" className="mb-[10px]" field="booking_id">
                   {pickBooking ? (
                     <select name="booking_id" aria-label="Booking" defaultValue={ev?.bookingId ? String(ev.bookingId) : ''} className="h-[34px] w-full cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary">
                       <option value="">{ev ? 'Keep the current booking' : 'Create a new booking for this event'}</option>
@@ -249,12 +258,12 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                     <EditBtn className="mt-[8px]" onClick={() => setPickBooking(true)}>Edit or Reassign</EditBtn>
                   </>}
                 </Row>
-                <Row label="Date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(date)} /></Row>
+                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(date)} /></Row>
                 {timeLabel ? (
-                  <Row label={timeLabel} help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start.toUpperCase()} /></Row>
+                  <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start.toUpperCase()} /></Row>
                 ) : <>
-                  <Row label="Start Time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start} /></Row>
-                  <Row label="End Time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" defaultValue={ev?.end} /></Row>
+                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start} /></Row>
+                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" defaultValue={ev?.end} /></Row>
                 </>}
                 {setupShown ? <>
                   <Row label="Setup Start" help="e.g., 4pm"><AddonInput name="setup_time" addon="time" defaultValue={ev?.setup} /></Row>
@@ -262,7 +271,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                 </> : <Row label="" className="mt-[13px]"><AddBtn onClick={() => setSetupShown(true)}>Add Setup / Teardown Time</AddBtn></Row>}
                 <Row label="Status"><StatusRadios value={ev?.status === 'pending' ? undefined : ev?.status} onChange={setStatus} /></Row>
                 {status === 'lost' && <>
-                  <Row label={<>Lost Reason <span className="text-[#c9302c]">*</span></>}><Select name="lost_reason" label="Lost Reason" options={['Please select', ...picks('lost_reason')]} width={282} defaultValue={ev?.lostReason} /></Row>
+                  <Row label="Lost Reason" required field="lost_reason_id"><Select name="lost_reason" label="Lost Reason" options={['Please select', ...picks('lost_reason')]} width={282} defaultValue={ev?.lostReason} /></Row>
                   <Row label="Lost Reason Explanation"><TextArea name="lost_reason_details" rows={2} defaultValue={ev?.lostDetails} /></Row>
                 </>}
               </>}
@@ -270,14 +279,14 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                 <Row label="Event style"><Select name="event_style" options={EVENT_STYLES} defaultValue={style} onChange={setStyle} /></Row>
                 {offsite ? <>
                   <Row label="Offsite Venue"><Select options={['Please select']} /></Row>
-                  <Row label="Street Address"><Input name="address1" defaultValue={ev?.offsiteAddress?.address1} /></Row>
+                  <Row label="Street Address" field="Offsite Location Address"><Input name="address1" defaultValue={ev?.offsiteAddress?.address1} /></Row>
                   <Row label="Address Line 2"><Input name="address2" defaultValue={ev?.offsiteAddress?.address2} /></Row>
                   <Row label="City"><Input name="city" defaultValue={ev?.offsiteAddress?.city} /></Row>
                   <Row label="State/Province"><Input name="state" defaultValue={ev?.offsiteAddress?.state} /></Row>
                   <Row label="Postal Code"><Input name="zip_code" defaultValue={ev?.offsiteAddress?.zip_code} /></Row>
                   <Row label="Delivery instructions"><TextArea name="delivery_instructions" rows={2} defaultValue={ev?.deliveryInstructions} /></Row>
                 </> : (
-                  <Row label={<>Area(s) <span className="text-[#c9302c]">*</span></>}>
+                  <Row label="Area(s)" required field="room_ids">
                     <div className="space-y-[5px] pt-[7px]">{AREAS.map(a => <Check key={a} name="room" value={a} label={a} defaultChecked={ev ? (ev.rooms ?? [ev.room]).includes(a) : false} />)}</div>
                   </Row>
                 )}
@@ -285,7 +294,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
             />
           </div>
           <div className="flex items-center gap-[10px] px-[5px] pt-[5px] pb-[10px]">
-            <h2 className="text-[20px] leading-[22px] text-primary">Contacts</h2>
+            <ContactsTitle />
             <span className="text-[10px] italic text-body">Click on a contact for details or to change the primary</span>
           </div>
           <div className="-mx-[10px] border-t border-[#e7eaec]" />
@@ -353,12 +362,12 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
         <div className="pt-[10px]">
           <Halves lw={259} rw={250}
             left={<>
-              <Row label="Offsite Location Name"><Input name={cfName('Offsite Location Name')} width={282} defaultValue={cfShown(ev, 'Offsite Location Name')} /></Row>
-              <Row label="Offsite Location Address"><Input name={cfName('Offsite Location Address')} width={282} defaultValue={cfShown(ev, 'Offsite Location Address')} /></Row>
-              <Row label="Offsite Location Contact"><Input name={cfName('Offsite Location Contact')} width={282} defaultValue={cfShown(ev, 'Offsite Location Contact')} /></Row>
+              <Row label="Offsite Location Name" required={needed('Offsite Location Name')} field="Offsite Location Name"><Input name={cfName('Offsite Location Name')} width={282} defaultValue={cfShown(ev, 'Offsite Location Name')} /></Row>
+              <Row label="Offsite Location Address" required={needed('Offsite Location Address')} field="Offsite Location Address"><Input name={cfName('Offsite Location Address')} width={282} defaultValue={cfShown(ev, 'Offsite Location Address')} /></Row>
+              <Row label="Offsite Location Contact" required={needed('Offsite Location Contact')} field="Offsite Location Contact"><Input name={cfName('Offsite Location Contact')} width={282} defaultValue={cfShown(ev, 'Offsite Location Contact')} /></Row>
             </>}
             right={<>
-              <Row label="Offsite Location Phone"><Input name={cfName('Offsite Location Phone')} width={282} defaultValue={cfShown(ev, 'Offsite Location Phone')} /></Row>
+              <Row label="Offsite Location Phone" required={needed('Offsite Location Phone')} field="Offsite Location Phone"><Input name={cfName('Offsite Location Phone')} width={282} defaultValue={cfShown(ev, 'Offsite Location Phone')} /></Row>
               <Row label="Offsite Location Email"><Input name={cfName('Offsite Location Email')} width={282} defaultValue={cfShown(ev, 'Offsite Location Email')} /></Row>
               <Row label="Offsite Location Directions/Notes"><Input name={cfName('Offsite Location Directions/Notes')} width={282} defaultValue={cfShown(ev, 'Offsite Location Directions/Notes')} /></Row>
             </>}

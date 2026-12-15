@@ -347,16 +347,77 @@ pub async fn insert_event(
     Ok(e)
 }
 
-/// Tripleseat refuses an On-Premise event without a room ("At least one room must be selected"), so the event
-/// form does too. Lead conversion and Copy keep working without one (the sync then holds the event back).
-fn check_room(f: &EventFields) -> AppResult<()> {
-    let mut e = crate::error::Errors::default();
+/// Custom fields the client's Tripleseat requires on every event ("... must be filled out"), when the venue has them.
+const REQUIRED_EVENT_FIELDS: [&str; 4] = [
+    "Offsite Location Name",
+    "Offsite Location Address",
+    "Offsite Location Contact",
+    "Offsite Location Phone",
+];
+
+/// Everything Tripleseat refuses an event for, checked by the event form (create and edit) so an incomplete event is
+/// never saved: name, date, times, a room for On-Premise ("At least one room must be selected"), the required
+/// Offsite Location fields, a contact and the contact's account. Lead conversion and Copy don't check; the sync then
+/// holds such an event back until it is fixed.
+async fn check_form(st: &AppState, f: &EventFields) -> AppResult<()> {
+    let mut e = f.errors();
+    let blank = |v: &Option<String>| v.as_deref().is_none_or(|t| t.trim().is_empty());
+    if blank(&f.start_time) {
+        e.add("start_time", "can't be blank");
+    }
+    // Pick-Up and Drop-Off have one time only
+    if !matches!(f.event_style, EventStyle::Pickup | EventStyle::Dropoff) && blank(&f.end_time) {
+        e.add("end_time", "can't be blank");
+    }
     if matches!(
         f.event_style,
         EventStyle::Onpremise | EventStyle::Largeparty
     ) && f.room_ids.is_empty()
     {
         e.add("room_ids", "must have at least one room selected");
+    }
+    let required: Vec<CustomField> = find_all(
+        &st.db,
+        "custom_fields",
+        doc! { "record_type": "event", "name": { "$in": REQUIRED_EVENT_FIELDS.to_vec() }, "retired": { "$ne": true }, "deleted_at": null },
+        doc! { "position": 1 },
+    )
+    .await?;
+    let has_street = f
+        .offsite_address
+        .as_ref()
+        .is_some_and(|a| !a.address1.trim().is_empty());
+    for c in required {
+        let filled = f
+            .custom_field_values
+            .iter()
+            .filter(|v| v.custom_field_id == c.id)
+            .any(|v| match &v.value {
+                serde_json::Value::String(s) => !s.trim().is_empty(),
+                serde_json::Value::Array(a) => !a.is_empty(),
+                serde_json::Value::Null => false,
+                _ => true,
+            });
+        // the off-site Street Address also counts as the location address (the sync copies it there)
+        if !filled && !(c.name == "Offsite Location Address" && has_street) {
+            e.add(&c.name, "must be filled out");
+        }
+    }
+    match f.contact_ids.first() {
+        None => {
+            e.add("account", "must be selected");
+            e.add("contact_ids", "must be selected");
+        }
+        Some(&id) => {
+            let c: Option<Contact> = st
+                .db
+                .collection("contacts")
+                .find_one(doc! { "id": id, "deleted_at": null })
+                .await?;
+            if c.is_some_and(|c| c.fields.account_id.is_none()) {
+                e.add("account", "must be selected");
+            }
+        }
     }
     e.finish()
 }
@@ -366,7 +427,7 @@ async fn create(
     u: CurrentUser,
     Json(inp): Json<EventInput>,
 ) -> AppResult<(axum::http::StatusCode, Json<EventView>)> {
-    check_room(&inp.fields)?;
+    check_form(&st, &inp.fields).await?;
     let e = insert_event(&st, &u, inp.fields, inp.booking_name).await?;
     Ok((
         axum::http::StatusCode::CREATED,
@@ -396,8 +457,7 @@ async fn update(
     if fields.booking_id.is_none() {
         fields.booking_id = before.fields.booking_id;
     }
-    fields.validate()?;
-    check_room(&fields)?;
+    check_form(&st, &fields).await?;
     check_refs(&st, &fields).await?;
     learn_options(&st, &fields).await?;
     let mut after = before.clone();

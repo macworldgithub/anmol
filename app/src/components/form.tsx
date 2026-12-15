@@ -3,7 +3,7 @@ import { ApiError } from '../api/client'
 import { useDraft } from '../api/drafts'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faTrashCan, faCalendarDays, faPencil } from '@fortawesome/free-solid-svg-icons'
+import { faTrashCan, faCalendarDays, faPencil, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { faClock } from '@fortawesome/free-regular-svg-icons'
 import { useNavigate } from 'react-router-dom'
 import { cx } from './kit'
@@ -22,8 +22,16 @@ const FIELD_LABEL: Record<string, string> = {
   first_name: 'First Name', last_name: 'Last Name', email_address: 'Email', name: 'Name', event_date: 'Date', start_time: 'Start Time',
   end_time: 'End Time', guest_count: 'Guest count', guaranteed_guest_count: 'Guaranteed Guests', start_date: 'Start Date', end_date: 'End Date',
   lost_reason_id: 'Lost Reason', room_ids: 'Area(s)', setup_time: 'Setup Start Time', teardown_time: 'Teardown End Time',
+  contact_ids: 'Contact', account: 'Account', booking_id: 'Booking',
 }
 const fieldLabel = (f: string) => FIELD_LABEL[f] ?? f.replace(/\.\d+\./g, ' ').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
+
+/** Fields named in the last refused save (API field names, or a custom field's label); their rows turn red. */
+const BadCtx = createContext<ReadonlySet<string>>(new Set())
+/** True when the last save was refused because of this field. */
+export const useBad = (field?: string) => { const bad = useContext(BadCtx); return !!field && bad.has(field) }
+/** The red star after a required field's label. */
+export const Req = () => <span className="text-[#c9302c]" aria-hidden="true"> *</span>
 
 /** Page title + bottom-docked Create/Cancel bar. With `onSave`, submitting sends the form to the API and goes to the page it returns. */
 export function FormPage({ title, children, submit = 'Create', side, onSubmitTo, onSave, footerNote }: {
@@ -32,6 +40,8 @@ export function FormPage({ title, children, submit = 'Create', side, onSubmitTo,
 }) {
   const nav = useNavigate()
   const [errors, setErrors] = useState<string[]>([])
+  const [bad, setBad] = useState<ReadonlySet<string>>(new Set())
+  const [isField, setIsField] = useState(false)
   const [busy, setBusy] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const draft = useDraft(formRef, !!onSave)
@@ -39,7 +49,7 @@ export function FormPage({ title, children, submit = 'Create', side, onSubmitTo,
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!onSave) { nav(onSubmitTo); return }
-    setBusy(true); setErrors([])
+    setBusy(true); setErrors([]); setBad(new Set())
     try {
       const to = await onSave(new FormData(e.currentTarget))
       await draft.discard()
@@ -47,6 +57,8 @@ export function FormPage({ title, children, submit = 'Create', side, onSubmitTo,
     } catch (err) {
       const f = err instanceof ApiError ? Object.entries(err.fields) : []
       setErrors(f.length ? f.map(([k, m]) => `${fieldLabel(k)} ${m}`) : [err instanceof Error ? err.message : String(err)])
+      setIsField(f.length > 0)
+      setBad(new Set(f.map(([k]) => k)))
       window.scrollTo({ top: 0 })
     } finally { setBusy(false) }
   }
@@ -59,18 +71,27 @@ export function FormPage({ title, children, submit = 'Create', side, onSubmitTo,
           <button type="button" className="cursor-pointer underline" onClick={() => { void draft.discard().then(() => window.location.reload()) }}>Discard changes</button>
         </div>
       )}
-      {errors.length > 0 && (
+      {errors.length > 0 && (isField ? (
+        /* Same box as the live app: "Please check the following issue(s):" with one line per field. */
+        <div role="alert" className="-mt-[14px] mb-[20px] rounded-[3px] border border-[#ebccd1] bg-[#f2dede] px-[15px] pt-[12px] pb-[12px] text-[#a94442]">
+          <h3 className="flex items-center gap-[8px] text-[22px] leading-[28px] font-medium"><FontAwesomeIcon icon={faTriangleExclamation} className="text-[20px]" />Please check the following issue(s):</h3>
+          <p className="mt-[8px] text-[14px] leading-[20px]">There were problems with the following fields:</p>
+          <ul className="mt-[8px] list-disc pl-[20px] text-[14px] leading-[22px] text-[#333]">{errors.map(m => <li key={m}>{m}</li>)}</ul>
+        </div>
+      ) : (
         <div role="alert" className="-mt-[14px] mb-[20px] rounded-[3px] border border-[#ebccd1] bg-[#f2dede] px-[15px] py-[10px] text-[14px] text-[#a94442]">
-          <strong>{errors.length === 1 ? 'There was a problem saving:' : `${errors.length} problems need fixing:`}</strong>
+          <strong>There was a problem saving:</strong>
           <ul className="mt-[4px] list-disc pl-[20px]">{errors.map(m => <li key={m}>{m}</li>)}</ul>
         </div>
-      )}
-      {side ? (
-        <div className="grid grid-cols-[1fr_398px] items-start gap-[30px]">
-          <div className="min-w-0">{children}</div>
-          {side}
-        </div>
-      ) : children}
+      ))}
+      <BadCtx.Provider value={bad}>
+        {side ? (
+          <div className="grid grid-cols-[1fr_398px] items-start gap-[30px]">
+            <div className="min-w-0">{children}</div>
+            {side}
+          </div>
+        ) : children}
+      </BadCtx.Provider>
       <div className="fixed right-0 bottom-0 z-[900] flex h-[55px] items-center gap-[5px] border-t border-line bg-white px-[20px]" style={{ left: 'var(--shell-left, 210px)' }}>
         <button type="submit" disabled={busy} className="h-[34px] disabled:opacity-60 cursor-pointer rounded-[3px] border border-primary bg-primary px-[12px] text-[14px] text-white hover:bg-primary-hover">{submit}</button>
         <button type="button" onClick={() => { void draft.discard().then(() => nav(-1)) }} className="h-[34px] cursor-pointer rounded-[3px] border border-line bg-white px-[12px] text-[14px] text-primary hover:bg-[#f4f4f4]">Cancel</button>
@@ -114,14 +135,17 @@ export function Halves({ left, right, lw = 156, rw = 156 }: { left: ReactNode; r
   )
 }
 
-export function Row({ label, children, help, static: isStatic, className }: {
-  label?: ReactNode; children: ReactNode; help?: ReactNode; static?: boolean; className?: string
+/** A labelled form row. `required` adds the red star; `field` (the API field name, or a custom field's label) turns the
+ *  row red when the last save was refused because of it. */
+export function Row({ label, children, help, static: isStatic, className, required, field }: {
+  label?: ReactNode; children: ReactNode; help?: ReactNode; static?: boolean; className?: string; required?: boolean; field?: string
 }) {
   const { w, pr } = useContext(Ctx)
+  const bad = useBad(field)
   return (
     <div className={cx('mb-[5px] flex', className)}>
-      <label className="shrink-0 pt-[7px] pr-[15px] text-right text-[14px] leading-[20px] font-bold text-body" style={{ width: w, maxWidth: '45%' }}>{label}</label>
-      <div className="min-w-0 flex-1 pl-[15px]" style={{ paddingRight: pr }}>
+      <label className={cx('shrink-0 pt-[7px] pr-[15px] text-right text-[14px] leading-[20px] font-bold', bad ? 'text-[#a94442]' : 'text-body')} style={{ width: w, maxWidth: '45%' }}>{label}{required && <Req />}</label>
+      <div className={cx('min-w-0 flex-1 pl-[15px]', bad && '[&_input]:!border-[#a94442] [&_select]:!border-[#a94442] [&_span]:!border-[#a94442] [&_label]:!text-[#a94442]')} style={{ paddingRight: pr }}>
         {isStatic ? <div className="pt-[7px] pb-[7px] text-[14px] leading-[20px]">{children}</div> : children}
         {help && <div className="mt-[4px] mb-[1px] text-[10px] leading-[14px] text-[#737373]">{help}</div>}
       </div>

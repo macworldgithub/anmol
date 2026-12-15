@@ -152,6 +152,27 @@ impl T {
         assert_eq!(s, StatusCode::OK, "GET {p}: {v}");
         v
     }
+    /// Values for the Offsite Location fields the event form requires (like the client's Tripleseat).
+    async fn offsite_info(&self) -> Vec<Value> {
+        let lk = self.get("/lookups").await;
+        [
+            "Offsite Location Name",
+            "Offsite Location Address",
+            "Offsite Location Contact",
+            "Offsite Location Phone",
+        ]
+        .iter()
+        .map(|n| {
+            let f = lk["custom_fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|f| f["record_type"] == "event" && f["name"] == *n)
+                .unwrap();
+            json!({ "custom_field_id": f["id"], "value": format!("Test {n}") })
+        })
+        .collect()
+    }
     /// Another signed-in user on the same app and database.
     async fn other(&self, email: &str) -> T {
         let mut o = T {
@@ -312,9 +333,10 @@ async fn lead_lifecycle_is_stored() {
 #[tokio::test]
 async fn event_rules() {
     let t = T::new(SAM).await;
+    let info = t.offsite_info().await;
     // New event without a booking creates one.
     let (s, e) = t
-        .call(Method::POST, "/events", Some(json!({ "name": "Test Dinner", "event_date": "2027-02-14", "start_time": "18:00", "end_time": "22:00", "status": "prospect", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2], "guest_count": 80, "actual_amount": 450000, "grand_total": 480000 })))
+        .call(Method::POST, "/events", Some(json!({ "name": "Test Dinner", "event_date": "2027-02-14", "start_time": "18:00", "end_time": "22:00", "status": "prospect", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2], "guest_count": 80, "actual_amount": 450000, "grand_total": 480000, "custom_field_values": info })))
         .await;
     assert_eq!(s, StatusCode::CREATED, "{e}");
     let bid = e["booking"]["id"].as_i64().unwrap();
@@ -347,10 +369,14 @@ async fn event_rules() {
         .call(
             Method::POST,
             "/events",
-            Some(json!({ "name": "X", "event_date": "2027-02-14", "contact_ids": [999999] })),
+            Some(json!({ "name": "X", "event_date": "2027-02-14", "start_time": "18:00", "end_time": "22:00", "room_ids": [2], "contact_ids": [999999], "custom_field_values": info })),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        v["error"]["fields"]["contact_ids"], "refers to a record that does not exist",
+        "{v}"
+    );
     // Closed events are locked for non-admins (event 1009 is closed).
     let ev = t.get("/events/1009").await;
     let (s, _) = t.call(Method::PUT, "/events/1009", Some(ev.clone())).await;
@@ -367,7 +393,7 @@ async fn event_rules() {
     let p = t.get(&format!("/events/{id}/payments")).await;
     assert_eq!(p["total_outstanding"], 380000);
     // Room conflict: same room, overlapping time.
-    let (_, e2) = t.call(Method::POST, "/events", Some(json!({ "name": "Clash", "event_date": "2027-02-14", "start_time": "20:00", "end_time": "23:00", "event_style": "onpremise", "room_ids": [2] }))).await;
+    let (_, e2) = t.call(Method::POST, "/events", Some(json!({ "name": "Clash", "event_date": "2027-02-14", "start_time": "20:00", "end_time": "23:00", "event_style": "onpremise", "room_ids": [2], "contact_ids": [602], "custom_field_values": info }))).await;
     let c = t.get(&format!("/events/{}/conflicts", e2["id"])).await;
     assert_eq!(c[0]["id"], id);
     t.done().await;
@@ -395,7 +421,8 @@ async fn lost_reason_and_new_style_values() {
         .find(|p| p["kind"] == "lost_reason")
         .map(|p| p["id"].as_i64().unwrap())
         .unwrap();
-    let base = json!({ "name": "Style Check", "event_date": "2027-03-06", "start_time": "18:00", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2] });
+    let info = t.offsite_info().await;
+    let base = json!({ "name": "Style Check", "event_date": "2027-03-06", "start_time": "18:00", "end_time": "22:00", "event_style": "onpremise", "contact_ids": [602], "room_ids": [2], "custom_field_values": info });
 
     // On-Premise needs a room ("Area(s)"), like Tripleseat; off-site styles don't.
     let mut no_room = base.clone();
@@ -425,8 +452,10 @@ async fn lost_reason_and_new_style_values() {
     // A Style of Service value that is not in the list yet ("+ Add New Value") is saved and becomes an option.
     let mut ev = base.clone();
     ev["status"] = json!("prospect");
-    ev["custom_field_values"] =
-        json!([{ "custom_field_id": fid, "value": ["Buffet", "  Live   Tandoor  "] }]);
+    ev["custom_field_values"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "custom_field_id": fid, "value": ["Buffet", "  Live   Tandoor  "] }));
     let (s, v) = t.call(Method::POST, "/events", Some(ev)).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let id = v["id"].as_i64().unwrap();
@@ -451,7 +480,9 @@ async fn lost_reason_and_new_style_values() {
     assert_eq!(after.last().unwrap(), "Live Tandoor");
     // Saving it again (any case) doesn't add it twice; a status change to lost without a reason is refused.
     let mut again = t.get(&format!("/events/{id}")).await;
-    again["custom_field_values"] = json!([{ "custom_field_id": fid, "value": ["live tandoor"] }]);
+    let mut values = info.clone();
+    values.push(json!({ "custom_field_id": fid, "value": ["live tandoor"] }));
+    again["custom_field_values"] = json!(values);
     let (s, _) = t
         .call(Method::PUT, &format!("/events/{id}"), Some(again))
         .await;
@@ -468,11 +499,97 @@ async fn lost_reason_and_new_style_values() {
     t.done().await;
 }
 
+/// The event form refuses what the client's Tripleseat refuses ("Please check the following issue(s)"), all at once.
+#[tokio::test]
+async fn event_form_required_fields() {
+    let t = T::new(SAM).await;
+    let info = t.offsite_info().await;
+    let (s, v) = t
+        .call(
+            Method::POST,
+            "/events",
+            Some(json!({ "name": " ", "event_date": "", "event_style": "onpremise" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let f = &v["error"]["fields"];
+    for k in [
+        "name",
+        "event_date",
+        "start_time",
+        "end_time",
+        "room_ids",
+        "account",
+        "contact_ids",
+        "Offsite Location Name",
+        "Offsite Location Address",
+        "Offsite Location Contact",
+        "Offsite Location Phone",
+    ] {
+        assert!(f[k].is_string(), "{k} missing in {v}");
+    }
+    assert_eq!(f["Offsite Location Phone"], "must be filled out");
+    assert_eq!(f["contact_ids"], "must be selected");
+
+    // A contact without an account (older records; new contacts always get one): "Account must be selected".
+    let (s, c) = t
+        .call(
+            Method::POST,
+            "/contacts",
+            Some(json!({ "first_name": "No", "last_name": "Account" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{c}");
+    t.st.db
+        .collection::<bson::Document>("contacts")
+        .update_one(
+            bson::doc! { "id": c["id"].as_i64().unwrap() },
+            bson::doc! { "$set": { "account_id": null } },
+        )
+        .await
+        .unwrap();
+    let full = json!({ "name": "Req Check", "event_date": "2027-04-10", "start_time": "18:00", "end_time": "22:00", "event_style": "onpremise", "room_ids": [2], "contact_ids": [c["id"]], "custom_field_values": info });
+    let (s, v) = t.call(Method::POST, "/events", Some(full.clone())).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"]["fields"]["account"], "must be selected", "{v}");
+    assert!(v["error"]["fields"]["contact_ids"].is_null(), "{v}");
+
+    // Drop-Off: one time, no room; the off-site Street Address counts as the location address.
+    let mut drop = full.clone();
+    drop["contact_ids"] = json!([602]);
+    drop["event_style"] = json!("dropoff");
+    drop["room_ids"] = json!([]);
+    drop["end_time"] = Value::Null;
+    drop["offsite_address"] = json!({ "address1": "1 Test St", "address2": "", "city": "Testville", "state": "", "zip_code": "", "country": "", "address_type": "" });
+    drop["custom_field_values"] = json!(
+        info.iter()
+            .filter(|x| x["value"] != "Test Offsite Location Address")
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+    let (s, v) = t.call(Method::POST, "/events", Some(drop.clone())).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+
+    // An edit is checked too: clearing a required field is refused.
+    let mut ed = t.get(&format!("/events/{}", v["id"])).await;
+    ed["custom_field_values"] = json!([]);
+    let (s, v) = t
+        .call(Method::PUT, &format!("/events/{}", ed["id"]), Some(ed))
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        v["error"]["fields"]["Offsite Location Name"], "must be filled out",
+        "{v}"
+    );
+    t.done().await;
+}
+
 #[tokio::test]
 async fn admin_can_edit_closed_and_directory() {
     let t = T::new(ALI).await;
     let mut ev = t.get("/events/1009").await;
     ev["guest_count"] = json!(210);
+    ev["custom_field_values"] = json!(t.offsite_info().await);
     let (s, v) = t.call(Method::PUT, "/events/1009", Some(ev)).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let mut c = t.get("/contacts/602").await;

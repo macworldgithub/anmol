@@ -1,7 +1,8 @@
 // Turns the create/edit forms' inputs into API requests. Each save returns the page to open next.
 // Edits send the stored record with the form's values on top, because PUT replaces the whole form.
 import { ApiError, get, post, put } from './client'
-import { STYLE_KEY, lookups, parseDate, parseIntOrNull, parseMoney, parseTime, pickId, refresh, roomId, userId, type CfValue } from './store'
+import { STYLE_KEY, customField, lookups, parseDate, parseIntOrNull, parseMoney, parseTime, pickId, refresh, roomId, userId, type CfValue } from './store'
+import { contactById } from '../data/seed'
 
 type Rec = Record<string, unknown>
 const PLACEHOLDERS = new Set(['Please Select', 'Please select', 'Select an option', ''])
@@ -68,6 +69,40 @@ function offsite(f: ReturnType<typeof reader>) {
   return a.address1 || a.city || a.zip_code ? a : null
 }
 
+/** Custom fields the client's live app requires on every event ("… must be filled out"), when the venue has them. */
+export const REQUIRED_EVENT_FIELDS = ['Offsite Location Name', 'Offsite Location Address', 'Offsite Location Contact', 'Offsite Location Phone'] as const
+
+/** Everything the live app would refuse this event for, in its order and words (field -> message); empty when it can be
+ *  saved. Checked before sending, so every problem shows at once and nothing is saved until all are fixed. */
+function eventProblems(f: ReturnType<typeof reader>, body: Rec, cf: CfValue[], isNew: boolean): Record<string, string> {
+  const out: Record<string, string> = {}
+  const blank = "can't be blank"
+  if (!body.name) out.name = blank
+  if (!body.event_date) out.event_date = blank
+  if (!body.start_time) out.start_time = blank
+  // Pick-Up and Drop-Off show one time only
+  if (f.has('end_time') && !body.end_time) out.end_time = blank
+  if (body.status === 'lost' && body.lost_reason_id == null) out.lost_reason_id = blank
+  // Tripleseat: "At least one room must be selected" for On-Premise events
+  if (!f.has('address1') && !(body.room_ids as number[]).length) out.room_ids = 'must have at least one room selected'
+  for (const label of REQUIRED_EVENT_FIELDS) {
+    const c = customField('event', label)
+    if (!c) continue
+    const v = cf.find(x => x.custom_field_id === c.id)?.value
+    const filled = Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : v != null
+    // the off-site Street Address also counts as the location address (the sync copies it there)
+    if (!filled && !(label === 'Offsite Location Address' && f.str('address1'))) out[label] = 'must be filled out'
+  }
+  // The account comes from the event's (first) contact, like the live app's "Add a Contact".
+  const contacts = body.contact_ids as number[]
+  const first = contacts.length ? contactById(contacts[0]) : undefined
+  if (!contacts.length || (first && !first.accountId)) out.account = 'must be selected'
+  if (!contacts.length) out.contact_ids = 'must be selected'
+  // a new booking is made from the account, so it can't be made without one
+  if (out.account && isNew && !body.booking_id) out.booking_id = 'is invalid'
+  return out
+}
+
 export async function saveEvent(fd: FormData, id?: number) {
   const f = reader(fd)
   const style = STYLE_KEY[f.str('event_style')] ?? 'onpremise'
@@ -91,20 +126,15 @@ export async function saveEvent(fd: FormData, id?: number) {
   if (f.str('booking_id')) body.booking_id = Number(f.str('booking_id'))
   // A lost event needs a reason, like the live form.
   if (status === 'lost') {
-    const reason = pickId('lost_reason', f.str('lost_reason'))
-    if (reason === null) throw new ApiError(422, 'validation', 'Lost Reason is required', { lost_reason_id: "can't be blank" })
-    body.lost_reason_id = reason
+    body.lost_reason_id = pickId('lost_reason', f.str('lost_reason'))
     body.lost_reason_details = f.str('lost_reason_details')
   }
   // Off-site styles show an address instead of the Area(s) checkboxes.
   if (f.has('address1')) { body.offsite_address = offsite(f); body.delivery_instructions = f.str('delivery_instructions') }
-  else {
-    const rooms = f.all('room').map(roomId).filter((r): r is number => r !== null)
-    // Tripleseat refuses an On-Premise event without a room ("At least one room must be selected").
-    if (!rooms.length) throw new ApiError(422, 'validation', 'Pick at least one Area', { room_ids: 'must have at least one room selected' })
-    body.room_ids = rooms
-  }
+  else body.room_ids = f.all('room').map(roomId).filter((r): r is number => r !== null)
   const cf = f.customFields('event')
+  const problems = eventProblems(f, body, cf, id === undefined)
+  if (Object.keys(problems).length) throw new ApiError(422, 'validation', 'Please check the following issue(s)', problems)
   return done('events', await upsert('/events', id, body, cur => ({ custom_field_values: mergeCf(cur, cf) })))
 }
 
