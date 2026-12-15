@@ -498,7 +498,7 @@ export function EventDetail() {
               {tab === 'tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
-              {tab === 'menu' && <MenuSelections eventId={e.id} guests={e.guests ?? 0} cf={e.cf} />}
+              {tab === 'menu' && <MenuSelections eventId={e.id} cf={e.cf} />}
             </div>
           </div>
         </>}

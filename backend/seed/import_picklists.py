@@ -45,7 +45,21 @@ def number(v):
     return int(f) if f.is_integer() else f
 
 
-def item(li):
+# Tripleseat billing items ("Applicable Taxes, Fees, Gratuity, etc.") of this venue, by name; EventDesk keeps the
+# same names in Settings > Billing Details (section billing_detail).
+BILLING = {55756: 'Credit Card Processing Fee', 50388: 'Delivery', 17732: 'Family Style', 17307: 'Gratuity',
+           17306: 'Sales Tax'}
+
+
+def text_format(h):
+    """How Tripleseat shows the description: b(old) u(nderline) i(talic) c(entre), from its rich text."""
+    h = (h or '').lower()
+    return ''.join(f for f, hit in (('b', '<strong' in h or '<b>' in h), ('u', '<u>' in h),
+                                    ('i', '<em' in h or '<i>' in h), ('c', 'text-align:center' in h.replace(' ', '')))
+                   if hit)
+
+
+def item(li, billing_ids):
     price = li.get('price')
     return {
         'name': tidy(li.get('reporting_description')) or tidy(text_lines(li.get('description'))),
@@ -53,6 +67,9 @@ def item(li):
         'quantity': number(li.get('quantity')),
         'long_description': text_lines(li.get('long_description')),
         'category': CATEGORIES.get(li.get('line_item_category_id'), 'other'),
+        'format': text_format(li.get('description')),
+        'billing_ids': [billing_ids[BILLING[b]] for b in (li.get('billing_ids') or [])
+                        if BILLING.get(b) in billing_ids],
     }
 
 
@@ -73,31 +90,44 @@ def main():
     db = MongoClient(a.mongo)[a.db]
     recs = db.settings_records
     have = {tidy(r['name']).lower(): r for r in recs.find({'section': 'picklist_category', 'deleted_at': None})}
-    top = max([r.get('position', 0) for r in have.values()] or [0])
+    billing_ids = {r['name']: r['id'] for r in recs.find({'section': 'billing_detail', 'deleted_at': None})}
+    missing = sorted(set(BILLING.values()) - set(billing_ids))
+    if missing:
+        print('note: no Billing Details record for', ', '.join(missing), '- those ticks are left out')
+    # Lists come in Tripleseat's order (its "Select Items to Add" window); EventDesk-only lists go after them.
+    ordered = sorted(picklists, key=lambda x: (x.get('position') or 0, x.get('id') or 0))
+    top = len(ordered)
     now = stamp()
     updated = created = 0
-    for p in sorted(picklists, key=lambda x: x.get('position') or 0):
+    seen = set()
+    for pos, p in enumerate(ordered, start=1):
         name = tidy(p['name'])
-        items = [i for i in (item(li) for li in sorted(p.get('line_items') or [], key=lambda x: x.get('position') or 0))
+        items = [i for i in (item(li, billing_ids)
+                             for li in sorted(p.get('line_items') or [], key=lambda x: x.get('position') or 0))
                  if i['name']]
         old = have.get(name.lower())
+        seen.add(name.lower())
         if old:
             data = dict(old.get('data') or {})
             data.update(items=items, ts_id=p['id'])
             if not a.dry_run:
-                recs.update_one({'_id': old['_id']}, {'$set': {'data': data, 'updated_at': now}})
+                recs.update_one({'_id': old['_id']}, {'$set': {'data': data, 'position': pos, 'updated_at': now}})
             updated += 1
         else:
-            top += 1
             if not a.dry_run:
                 counter = db.counters.find_one_and_update({'_id': 'settings_records'}, {'$inc': {'seq': 1}},
                                                           upsert=True, return_document=True) or {}
                 rid = counter['seq']
-                recs.insert_one({'id': int(rid), 'section': 'picklist_category', 'name': name, 'position': top,
+                recs.insert_one({'id': int(rid), 'section': 'picklist_category', 'name': name, 'position': pos,
                                  'active': True, 'data': {'updated_at': now, 'items': items, 'ts_id': p['id']},
                                  'created_at': now, 'updated_at': now, 'created_by': None, 'updated_by': None,
                                  'deleted_at': None})
             created += 1
+    for key, r in sorted(have.items(), key=lambda kv: (kv[1].get('position') or 0, kv[1].get('id') or 0)):
+        if key not in seen:
+            top += 1
+            if not a.dry_run:
+                recs.update_one({'_id': r['_id']}, {'$set': {'position': top}})
     total = sum(len(p.get('line_items') or []) for p in picklists)
     print(f'{"would update" if a.dry_run else "updated"} {updated}, {"would create" if a.dry_run else "created"} '
           f'{created} picklists ({total} items) in {a.db}')

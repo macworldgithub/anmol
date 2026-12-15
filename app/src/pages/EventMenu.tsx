@@ -3,7 +3,7 @@
 // Below it, the catering amounts and serviceware worked out from the Food lines.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowsUpDown, faChevronDown, faChevronRight, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faChevronDown, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { cx } from '../components/kit'
 import { del, post, put } from '../api/client'
 import { useApi } from '../api/related'
@@ -20,13 +20,23 @@ export type SectionKey = 'food' | 'beverage' | 'misc' | 'service_reps' | 'equipm
 export const MENU_SECTIONS: [SectionKey, string][] = [
   ['food', 'Food'], ['beverage', 'Beverage'], ['misc', 'Misc Items/ Delivery Fees'], ['service_reps', 'Service Reps'], ['equipment', 'Equipment'],
 ]
+type DiscountType = 'from_total' | 'per_item'
 export type MenuLine = {
-  id: number; item_id: number; name: string; section: SectionKey; heading: boolean; quantity: number | null; unit_price: number
+  id: number; item_id: number; name: string; section: SectionKey; heading: boolean; category: string; format: string | null
+  quantity: number | null; unit_price: number; price_blank: boolean; total_price: number | null
+  discount_value: string; discount_type: DiscountType; billing_ids: number[]
   notes: string; long_description: string; picklist: string; style: string; guest_count: number | null; mos: boolean
   packaging: Packaging; updated_at: string
 }
-type PickItem = { name: string; price: number | null; quantity: number | null; long_description: string; category: string; item_id?: number }
+type PickItem = {
+  name: string; price: number | null; quantity: number | null; long_description: string; category: string
+  format?: string; billing_ids?: number[]
+}
 type Picklist = { id: number; name: string; data: { items?: PickItem[] } }
+type Rec = { id: number; name: string; active?: boolean }
+/** Tripleseat's line item categories of this venue (Settings › Line Item Categories), per section and picklist category. */
+const SECTION_CATEGORY: Record<SectionKey, string> = { food: 'Food', beverage: 'Beverage', misc: 'Delivery', service_reps: 'Labor', equipment: 'Equiptment' }
+const ITEM_CATEGORY: Record<string, string> = { ...SECTION_CATEGORY, heading: 'Heading' }
 
 const TEXT = 'text-[#3d3d3d]'
 const BOX = 'h-[27px] rounded-[2.5px] border border-black/[0.08] bg-white px-[5px] text-[14px] text-[#3d3d3d] outline-none focus:border-primary disabled:bg-[#f5f5f5] disabled:text-[#999]'
@@ -35,7 +45,36 @@ const ICON_BTN = 'inline-flex h-[27px] w-[27px] cursor-pointer items-center just
 /** Columns of a line: [spacer] Qty. Description Price Total [actions]. */
 const GRID = 'grid grid-cols-[40px_100px_minmax(0,1fr)_110px_120px_70px] items-start'
 const price2 = (cents: number) => (cents / 100).toFixed(2)
-const lineTotal = (l: Pick<MenuLine, 'heading' | 'quantity' | 'unit_price'>) => (l.heading ? 0 : (l.quantity ?? 0) * l.unit_price)
+/** Tripleseat's line discount in cents: '' 0; "10%" of the total; "5" = $5.00 once, or per unit ("Per Item"). */
+const discountOf = (value: string, total: number, qty: number | null, kind: DiscountType): number | undefined => {
+  const v = value.trim()
+  if (!v) return 0
+  const pct = v.endsWith('%')
+  const num = (pct ? v.slice(0, -1) : v.replace(/^\$/, '')).trim()
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(num) || num.length > 12) return undefined
+  const n = Number(num)
+  if (pct) return n <= 100 ? Math.round((total * n) / 100) : undefined
+  const cents = Math.round(n * 100)
+  return kind === 'per_item' ? cents * (qty ?? 0) : cents
+}
+type Totals = Pick<MenuLine, 'quantity' | 'unit_price' | 'price_blank' | 'total_price' | 'discount_value' | 'discount_type'>
+/** Quantity × price (or the typed Total of a line without a price), less the discount: what Tripleseat shows. */
+const lineTotal = (l: Totals) => {
+  const base = l.price_blank ? (l.total_price ?? 0) : (l.quantity ?? 0) * l.unit_price
+  return base - (discountOf(l.discount_value ?? '', base, l.quantity, l.discount_type ?? 'from_total') ?? 0)
+}
+/** The description's look, from Tripleseat's rich text (b u i c); lines saved before formats existed are bold. */
+const fmtClass = (f: string | null | undefined) => {
+  const x = f ?? 'b'
+  return cx(x.includes('b') ? 'font-bold' : 'font-normal', x.includes('u') && 'underline', x.includes('i') && 'italic', x.includes('c') && 'text-center')
+}
+/** Tripleseat's "Move item" handle (arrows going up and down from a line). */
+const MoveIcon = () => (
+  <svg viewBox="0 0 16 20" width="13" height="16" aria-hidden="true" fill="currentColor">
+    <rect x="1" y="9.1" width="14" height="1.8" rx="0.9" />
+    <path d="M8 0.6 12.4 5.2H9.1V7.6H6.9V5.2H3.6Z" /><path d="M8 19.4 3.6 14.8H6.9V12.4H9.1V14.8H12.4Z" />
+  </svg>
+)
 /** '' -> null (blank, as Tripleseat allows); a whole number -> it; anything else -> undefined (refused). */
 const parseQty = (s: string): number | null | undefined => {
   const t = s.trim()
@@ -49,17 +88,21 @@ const QTY_ERR = 'Qty. must be a whole number from 1 to 100000, or blank'
 const body = (l: MenuLine, p: Partial<MenuLine> = {}) => {
   const x = { ...l, ...p }
   return {
-    name: x.name, section: x.section, heading: x.heading, quantity: x.quantity, unit_price: x.unit_price, notes: x.notes,
+    name: x.name, section: x.section, heading: x.heading, category: x.category ?? '', ...(x.format != null ? { format: x.format } : {}),
+    quantity: x.quantity, unit_price: x.unit_price, price_blank: !!x.price_blank, total_price: x.price_blank ? x.total_price : null,
+    discount_value: x.discount_value ?? '', discount_type: x.discount_type ?? 'from_total', billing_ids: x.billing_ids ?? [], notes: x.notes,
     long_description: x.long_description, picklist: x.picklist, style: x.style, guest_count: x.guest_count, mos: x.mos, packaging: x.packaging,
   }
 }
 
-export function MenuSelections({ eventId, guests, cf }: { eventId: number; guests: number; cf?: Record<string, unknown> }) {
+export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<string, unknown> }) {
   const [rows, reload] = useApi<MenuLine[]>(`/events/${eventId}/menu_selections`)
   const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
   const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
   const [picklists] = useApi<Picklist[]>('/settings/records/picklist_category')
-  const [catalog] = useApi<{ id: number; name: string }[]>('/settings/records/menu_item')
+  const [billing] = useApi<Rec[]>('/settings/records/billing_detail')
+  const [categories] = useApi<Rec[]>('/settings/records/line_item_category')
+  const opts: LineOpts = { billing: (billing ?? []).filter(b => b.active !== false), categories: (categories ?? []).map(c => c.name) }
   const [open, setOpen] = useState(true)
   const [adding, setAdding] = useState<SectionKey | null>(null)
   const list = rows ?? []
@@ -80,7 +123,7 @@ export function MenuSelections({ eventId, guests, cf }: { eventId: number; guest
           <div className="p-[15px]">
             {!rows ? <p className="text-[14px] text-muted">Loading…</p> : MENU_SECTIONS.map(([k, label]) => (
               <SectionBox key={k} sk={k} label={label} eventId={eventId} lines={list.filter(l => l.section === k)} styles={styles}
-                calc={calc} onChanged={changed} onAddFromMenu={() => setAdding(k)} />
+                calc={calc} opts={opts} onChanged={changed} onAddFromMenu={() => setAdding(k)} />
             ))}
           </div>
         )}
@@ -97,15 +140,17 @@ export function MenuSelections({ eventId, guests, cf }: { eventId: number; guest
         <ServicewarePanel report={ware} />
       </div>
       {adding && (
-        <AddFromMenu eventId={eventId} section={adding} guests={guests} picklists={picklists} catalog={catalog}
-          onClose={() => setAdding(null)} onAdded={changed} />
+        <AddFromMenu eventId={eventId} section={adding} picklists={picklists} onClose={() => setAdding(null)} onAdded={changed} />
       )}
     </div>
   )
 }
 
-function SectionBox({ sk, label, eventId, lines, styles, calc, onChanged, onAddFromMenu }: {
-  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, string[]>
+/** What a line's ··· details offer: Tripleseat's "Applicable Taxes, Fees, Gratuity, etc." and Category lists. */
+type LineOpts = { billing: Rec[]; categories: string[] }
+
+function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, onAddFromMenu }: {
+  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, string[]>; opts: LineOpts
   onChanged: () => void; onAddFromMenu: () => void
 }) {
   const [exp, setExp] = useState<Set<number>>(new Set())
@@ -151,7 +196,7 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, onChanged, onAddF
         <div className={cx(GRID, 'items-center border-b border-[#ddd] px-[3.5px] pb-[8px] text-[14px]')}>
           <span /><strong>Qty.</strong><strong className="pl-[21px]">Description</strong><strong>Price</strong><strong className="pr-[10px] text-right">Total</strong>
           <span className="text-right">
-            <button type="button" className={cx(BTN, 'bg-[#f5f5f5]')} title={allOpen ? 'Collapse all' : 'Expand all'} disabled={!lines.length}
+            <button type="button" className={cx(BTN, 'bg-[#f5f5f5]')} title={allOpen ? 'Collapse all' : 'Expand all'}
               onClick={() => setExp(allOpen ? new Set() : new Set(lines.map(l => l.id)))}>
               <FontAwesomeIcon icon={allOpen ? faExpand : faEllipsis} />all
             </button>
@@ -160,7 +205,7 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, onChanged, onAddF
         {err && <p role="alert" className="mt-[6px] text-[13px] text-[#a94442]">{err}</p>}
         {shown.map((l, i) => (
           <LineRow key={l.id} line={l} alt={i % 2 === 0} expanded={exp.has(l.id)} onToggle={() => toggle(l.id)} styles={styles}
-            calc={calc.get(l.id)} onChanged={onChanged}
+            calc={calc.get(l.id)} opts={opts} onChanged={onChanged}
             move={{ start: () => { dragged.current = l.id }, over: () => dragOver(l.id), end: dragEnd, step: d => step(l.id, d) }} />
         ))}
         {drafts.map(d => (
@@ -179,27 +224,46 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, onChanged, onAddF
 
 type Move = { start: () => void; over: () => void; end: () => void; step: (d: number) => void }
 
-function LineRow({ line, alt, expanded, onToggle, styles, calc, onChanged, move }: {
-  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: string[]; onChanged: () => void; move: Move
+/** "$ [box]" as Tripleseat shows Price (and Total when a line has no price). */
+function MoneyBox({ label, title, value, onChange, onBlur, onKeyDown, disabled, inputRef }: {
+  label: string; title?: string; value: string; onChange: (v: string) => void; onBlur?: () => void
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void; disabled?: boolean; inputRef?: React.Ref<HTMLInputElement>
 }) {
+  return (
+    <span className={cx('flex h-[27px] w-[100px] items-center rounded-[2.5px] border border-black/[0.08] focus-within:border-primary', 'bg-white')}>
+      <span className="px-[5px] text-[14px] text-[#666]">$</span>
+      <input ref={inputRef} aria-label={label} title={title} value={value} inputMode="decimal" disabled={disabled} onChange={e => onChange(e.target.value)} onBlur={onBlur} onKeyDown={onKeyDown}
+        className="h-full w-full min-w-0 bg-transparent px-[5px] text-[14px] text-[#3d3d3d] outline-none" />
+    </span>
+  )
+}
+
+function LineRow({ line, alt, expanded, onToggle, styles, calc, opts, onChanged, move }: {
+  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: string[]; opts: LineOpts; onChanged: () => void; move: Move
+}) {
+  const priceText = (l: MenuLine) => (l.price_blank ? '' : price2(l.unit_price))
+  const totalText = (l: MenuLine) => (l.total_price == null ? '' : price2(l.total_price))
   const [qty, setQty] = useState(line.quantity == null ? '' : String(line.quantity))
   const [name, setName] = useState(line.name)
-  const [price, setPrice] = useState(price2(line.unit_price))
+  const [price, setPrice] = useState(priceText(line))
+  const [total, setTotal] = useState(totalText(line))
   const [err, setErr] = useState('')
-  const qRef = useRef<HTMLInputElement>(null), nRef = useRef<HTMLInputElement>(null), pRef = useRef<HTMLInputElement>(null)
+  const qRef = useRef<HTMLInputElement>(null), nRef = useRef<HTMLInputElement>(null), pRef = useRef<HTMLInputElement>(null), tRef = useRef<HTMLInputElement>(null)
   // A saved change comes back from the server; refresh the boxes the user is not typing in.
   useEffect(() => {
     const a = document.activeElement
     if (a !== qRef.current) setQty(line.quantity == null ? '' : String(line.quantity))
     if (a !== nRef.current) setName(line.name)
-    if (a !== pRef.current) setPrice(price2(line.unit_price))
-  }, [line.updated_at, line.quantity, line.name, line.unit_price])
+    if (a !== pRef.current) setPrice(priceText(line))
+    if (a !== tRef.current) setTotal(totalText(line))
+  }, [line.updated_at, line.quantity, line.name, line.unit_price, line.price_blank, line.total_price]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = async (p: Partial<MenuLine>) => {
     setErr('')
     try { await put(`/menu_selections/${line.id}`, body(line, p)); onChanged() } catch (x) { setErr(errText(x)) }
   }
   const q = parseQty(qty)
-  const shownTotal = lineTotal({ heading: line.heading, quantity: q ?? null, unit_price: parseMoney(price) })
+  const blank = !price.trim()
+  const shownTotal = lineTotal({ ...line, quantity: q ?? null, price_blank: blank, unit_price: blank ? 0 : parseMoney(price), total_price: total.trim() ? parseMoney(total) : null })
   const commitQty = () => {
     if (q === undefined) { setErr(QTY_ERR); return }
     if (q !== line.quantity) void save({ quantity: q })
@@ -209,10 +273,17 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, onChanged, move 
     if (!n) { setErr("Description can't be blank"); setName(line.name); return }
     if (n !== line.name) void save({ name: n })
   }
+  // An empty Price box is Tripleseat's "no price": the Total box opens for a typed total instead.
   const commitPrice = () => {
+    if (blank) { if (!line.price_blank) void save({ price_blank: true, unit_price: 0, total_price: null }); return }
     const c = parseMoney(price)
     setPrice(price2(c))
-    if (c !== line.unit_price) void save({ unit_price: c })
+    if (line.price_blank || c !== line.unit_price) void save({ price_blank: false, unit_price: c, total_price: null })
+  }
+  const commitTotal = () => {
+    const c = total.trim() ? parseMoney(total) : null
+    if (c != null) setTotal(price2(c))
+    if (c !== line.total_price) void save({ total_price: c })
   }
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur() }
   const remove = () => { setErr(''); void del(`/menu_selections/${line.id}`).then(onChanged).catch(x => setErr(errText(x))) }
@@ -223,121 +294,169 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, onChanged, move 
         <button type="button" draggable aria-label={`Move ${line.name}`} title="Move item (drag it, or use the up and down arrow keys)"
           onDragStart={e => { e.dataTransfer.setData('text/plain', String(line.id)); e.dataTransfer.effectAllowed = 'move'; move.start() }} onDragEnd={move.end}
           onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move.step(e.key === 'ArrowUp' ? -1 : 1) } }}
-          className="mt-[4px] h-[20px] w-[24px] cursor-move text-[13px] text-[#3d3d3d]">
-          <FontAwesomeIcon icon={faArrowsUpDown} />
+          className="mt-[5px] flex h-[20px] w-[24px] cursor-move items-center justify-center text-[#3d3d3d]">
+          <MoveIcon />
         </button>
-        {line.heading ? <span /> : (
-          <input ref={qRef} aria-label={`Qty. of ${line.name}`} value={qty} inputMode="numeric" onChange={e => setQty(e.target.value)} onBlur={commitQty} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
-        )}
+        <input ref={qRef} aria-label={`Qty. of ${line.name}`} value={qty} inputMode="numeric" onChange={e => setQty(e.target.value)} onBlur={commitQty} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
         <div className="pr-[8px] pl-[21px]">
           <input ref={nRef} aria-label={`Description of ${line.name}`} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={enter}
-            className={cx(BOX, 'w-full font-bold', line.heading && 'text-center underline')} />
+            className={cx(BOX, 'w-full', fmtClass(line.format))} />
         </div>
-        {line.heading ? <><span /><span /></> : <>
-          <span className="flex h-[27px] w-[100px] items-center rounded-[2.5px] border border-black/[0.08] bg-white focus-within:border-primary">
-            <span className="px-[5px] text-[14px] text-[#666]">$</span>
-            <input ref={pRef} aria-label={`Price of ${line.name}`} title="Item Price" value={price} inputMode="decimal" onChange={e => setPrice(e.target.value)} onBlur={commitPrice} onKeyDown={enter}
-              className="h-full w-full min-w-0 bg-transparent px-[5px] text-[14px] text-[#3d3d3d] outline-none" />
-          </span>
-          <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(shownTotal / 100)}</span>
-        </>}
+        <MoneyBox inputRef={pRef} label={`Price of ${line.name}`} title="Item Price" value={price} onChange={setPrice} onBlur={commitPrice} onKeyDown={enter} />
+        {line.price_blank
+          ? <span className="flex justify-end pr-[10px]"><MoneyBox inputRef={tRef} label={`Total of ${line.name}`} title="Total" value={total} onChange={setTotal} onBlur={commitTotal} onKeyDown={enter} /></span>
+          : <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(shownTotal / 100)}</span>}
         <span className="flex justify-end">
           <button type="button" aria-label={`Details of ${line.name}`} aria-expanded={expanded} title={expanded ? 'Collapse' : 'Expand'} onClick={onToggle} className={ICON_BTN}><FontAwesomeIcon icon={faEllipsis} /></button>
           <button type="button" aria-label={`Remove ${line.name}`} title="Remove" onClick={remove} className={cx(ICON_BTN, 'text-[#ca1400]')}><FontAwesomeIcon icon={faTrashCan} /></button>
         </span>
       </div>
       {err && <p role="alert" className="mt-[4px] pl-[40px] text-[13px] text-[#a94442]">{err}</p>}
-      {expanded && <LineDetails line={line} styles={styles} calc={calc} save={save} />}
+      {expanded && <LineDetails line={line} styles={styles} calc={calc} opts={opts} save={save} />}
     </div>
   )
 }
 
-/** What Tripleseat keeps behind a line's ··· button: the long description; here also the calculator's inputs. */
-function LineDetails({ line, styles, calc, save }: { line: MenuLine; styles: string[]; calc?: string[]; save: (p: Partial<MenuLine>) => Promise<void> }) {
+/** What Tripleseat keeps behind a line's ··· button (Add Discount, Alternate (Long) Description, Category, Applicable
+ *  Taxes, Fees, Gratuity), then EventDesk's calculator settings for Food items. */
+function LineDetails({ line, styles, calc, opts, save }: { line: MenuLine; styles: string[]; calc?: string[]; opts: LineOpts; save: (p: Partial<MenuLine>) => Promise<void> }) {
   const [long, setLong] = useState(line.long_description)
   const [notes, setNotes] = useState(line.notes)
   const [g, setG] = useState(line.guest_count ? String(line.guest_count) : '')
+  const [disc, setDisc] = useState(line.discount_value ?? '')
+  const [showDisc, setShowDisc] = useState(!!line.discount_value)
+  const [discErr, setDiscErr] = useState('')
   const isFood = line.section === 'food' && !line.heading
-  const lbl = 'block text-[13px] font-bold text-heading'
+  const lbl = 'block text-[14px] font-bold text-heading'
   const field = cx(BOX, 'mt-[3px] block w-full font-normal')
   const row = (label: string, el: ReactNode) => <label className={lbl}>{label}{el}</label>
+  // Ticks and lists change at once; the saved line comes back a moment later with the same values.
+  const [category, setCategory] = useState(line.category || (line.heading ? 'Heading' : SECTION_CATEGORY[line.section]))
+  const [ids, setIds] = useState<number[]>(line.billing_ids ?? [])
+  const [dtype, setDtype] = useState<DiscountType>(line.discount_type ?? 'from_total')
+  const cats = opts.categories.includes(category) ? opts.categories : [...opts.categories, category]
+  const commitDisc = () => {
+    const v = disc.trim()
+    if (discountOf(v, 0, 1, 'from_total') === undefined) { setDiscErr('Enter an amount such as 5 or 2.50, or a percentage up to 100%'); return }
+    setDiscErr('')
+    if (v !== (line.discount_value ?? '')) void save({ discount_value: v })
+  }
   return (
-    <div className="mt-[8px] ml-[40px] grid grid-cols-2 gap-x-[20px] gap-y-[10px] border-t border-black/[0.08] pt-[10px] pr-[70px]">
-      <div className="col-span-2">
+    <div className="mt-[8px] grid grid-cols-[40px_minmax(0,1fr)] gap-y-[12px] pb-[6px]">
+      <div className="col-start-2 flex max-w-[490px] flex-col gap-[12px] pl-[121px] max-lg:pl-0">
+        {showDisc ? (
+          <div className="flex gap-[12px]">
+            <label className={cx(lbl, 'w-[140px]')}>Discount
+              <input aria-label={`Discount of ${line.name}`} title="Discount Value" value={disc} onChange={e => setDisc(e.target.value)} onBlur={commitDisc}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} className={field} />
+            </label>
+            <label className={cx(lbl, 'w-[160px]')}>Discount Type
+              <select aria-label={`Discount Type of ${line.name}`} value={dtype}
+                onChange={e => { const v = e.target.value as DiscountType; setDtype(v); void save({ discount_type: v }) }} className={field}>
+                <option value="from_total">From Total</option><option value="per_item">Per Item</option>
+              </select>
+            </label>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setShowDisc(true)} className={cx(BTN, 'w-fit bg-[#f5f5f5]')}>Add Discount</button>
+        )}
+        {discErr && <p role="alert" className="-mt-[6px] text-[13px] text-[#a94442]">{discErr}</p>}
         {isFood ? (
-          <div className="text-[13px]">
+          <div className="text-[14px]">
             <b className="text-heading">Alternate (Long) Description</b>
             {calc?.length
-              ? <ul aria-label={`Amounts for ${line.name}`} className="mt-[3px] rounded-[2.5px] border border-black/[0.08] bg-[#f9f9f9] px-[8px] py-[4px] text-[14px] leading-[20px]">{calc.map((x, i) => <li key={i}>{x}</li>)}</ul>
+              ? <ul aria-label={`Amounts for ${line.name}`} className="mt-[3px] rounded-[2.5px] border border-black/[0.08] bg-white px-[5px] py-[3px] text-[14px] leading-[20px]">{calc.map((x, i) => <li key={i}>{x}</li>)}</ul>
               : <p className="mt-[3px] text-muted">Worked out from the guest count in Catering amounts below.</p>}
             <p className="mt-[3px] text-[12px] text-muted">Food amounts follow the guest count and are written to Tripleseat for you.</p>
           </div>
-        ) : !line.heading && row('Alternate (Long) Description',
-          <textarea value={long} rows={3} onChange={e => setLong(e.target.value)} onBlur={() => { if (long.trim() !== line.long_description) void save({ long_description: long }) }}
-            className={cx(field, 'h-auto py-[4px] leading-[20px]')} />)}
+        ) : row('Alternate (Long) Description',
+          <textarea aria-label={`Alternate (Long) Description of ${line.name}`} value={long} rows={1} onChange={e => setLong(e.target.value)}
+            onBlur={() => { if (long.trim() !== line.long_description) void save({ long_description: long }) }}
+            className={cx(field, 'h-auto min-h-[27px] py-[3px] leading-[20px]')} />)}
+        {row('Category', (
+          <select aria-label={`Category of ${line.name}`} value={category} onChange={e => { setCategory(e.target.value); void save({ category: e.target.value }) }} className={field}>
+            {cats.map(c => <option key={c}>{c}</option>)}
+          </select>
+        ))}
+        <fieldset>
+          <legend className={lbl}>Applicable Taxes, Fees, Gratuity, etc.</legend>
+          {opts.billing.map(b => (
+            <label key={b.id} className="mt-[3px] flex w-fit cursor-pointer items-center gap-[8px] text-[14px]">
+              <input type="checkbox" className="h-[15px] w-[15px] accent-primary" checked={ids.includes(b.id)}
+                onChange={e => { const next = e.target.checked ? [...ids, b.id] : ids.filter(x => x !== b.id); setIds(next); void save({ billing_ids: next }) }} />{b.name}
+            </label>
+          ))}
+        </fieldset>
       </div>
-      {isFood && <>
-        {row('Service style', (
-          <select value={line.style} onChange={e => void save({ style: e.target.value })} className={field}>
-            <option value="">None</option>
-            {[...styles, ...(line.style && !styles.includes(line.style) ? [line.style] : [])].map(s => <option key={s}>{s}</option>)}
-          </select>
+      <div className="col-start-2 grid grid-cols-2 gap-x-[20px] gap-y-[10px] border-t border-black/[0.08] pt-[10px] pr-[70px] pl-[121px] max-lg:pl-0">
+        {isFood && <>
+          {row('Service style', (
+            <select value={line.style} onChange={e => void save({ style: e.target.value })} className={field}>
+              <option value="">None</option>
+              {[...styles, ...(line.style && !styles.includes(line.style) ? [line.style] : [])].map(s => <option key={s}>{s}</option>)}
+            </select>
+          ))}
+          {row('Guests for this item (blank: all)', (
+            <input value={g} inputMode="numeric" onChange={e => setG(e.target.value)}
+              onBlur={() => { const n = g.trim() ? Number(g) : null; if (n !== line.guest_count) void save({ guest_count: n }) }} className={field} />
+          ))}
+          {row('Packed in', (
+            <select value={line.packaging} onChange={e => void save({ packaging: e.target.value as Packaging })} className={field}>
+              {PACKAGING.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          ))}
+          <label className="flex items-center gap-[6px] self-end pb-[4px] text-[13px] font-bold text-heading">
+            <input type="checkbox" checked={line.mos} onChange={e => void save({ mos: e.target.checked })} />Made on site (send the raw ingredients)
+          </label>
+        </>}
+        {row('Notes (EventDesk only)', (
+          <input value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => { if (notes.trim() !== line.notes) void save({ notes }) }} className={field} />
         ))}
-        {row('Guests for this item (blank: all)', (
-          <input value={g} inputMode="numeric" onChange={e => setG(e.target.value)}
-            onBlur={() => { const n = g.trim() ? Number(g) : null; if (n !== line.guest_count) void save({ guest_count: n }) }} className={field} />
-        ))}
-        {row('Packed in', (
-          <select value={line.packaging} onChange={e => void save({ packaging: e.target.value as Packaging })} className={field}>
-            {PACKAGING.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        ))}
-        <label className="flex items-center gap-[6px] self-end pb-[4px] text-[13px] font-bold text-heading">
-          <input type="checkbox" checked={line.mos} onChange={e => void save({ mos: e.target.checked })} />Made on site (send the raw ingredients)
-        </label>
-      </>}
-      {!line.heading && row('Notes', (
-        <input value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => { if (notes.trim() !== line.notes) void save({ notes }) }} className={field} />
-      ))}
-      {line.picklist && <p className="self-end pb-[4px] text-[12px] text-muted">Added from the picklist “{line.picklist}”.</p>}
+        {line.picklist && <p className="self-end pb-[4px] text-[12px] text-muted">Added from the picklist “{line.picklist}”.</p>}
+      </div>
     </div>
   )
 }
 
-/** "Add Freehand": an empty line that is saved once it has a description and the cursor leaves it. */
+/** "Add Freehand": an empty line (as Tripleseat adds one) that is saved once it has a description and the cursor leaves it. */
 function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; onDone: (saved: boolean) => void }) {
   const [qty, setQty] = useState('')
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
+  const [total, setTotal] = useState('')
   const [err, setErr] = useState('')
   const busy = useRef(false)
   const nRef = useRef<HTMLInputElement>(null)
   useEffect(() => { nRef.current?.focus() }, [])
+  const blank = !price.trim()
   const save = async () => {
     if (busy.current || !name.trim()) return
     const q = parseQty(qty)
     if (q === undefined) { setErr(QTY_ERR); return }
     busy.current = true; setErr('')
     try {
-      await post(`/events/${eventId}/menu_selections`, { name: name.trim(), section: sk, quantity: q, unit_price: parseMoney(price) })
+      await post(`/events/${eventId}/menu_selections`, {
+        name: name.trim(), section: sk, category: SECTION_CATEGORY[sk], format: '', quantity: q,
+        price_blank: blank, unit_price: blank ? 0 : parseMoney(price), total_price: blank && total.trim() ? parseMoney(total) : null,
+      })
       onDone(true)
     } catch (x) { setErr(errText(x)); busy.current = false }
   }
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') void save() }
+  const shown = blank ? (total.trim() ? parseMoney(total) : 0) : (parseQty(qty) ?? 0) * parseMoney(price)
   return (
     <div role="group" aria-label="New freehand line" className="border-b border-black/[0.04] px-[3.5px] py-[7px]"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save() }}>
       <div className={GRID}>
-        <span />
+        <span className="mt-[5px] flex h-[20px] w-[24px] items-center justify-center text-[#3d3d3d]"><MoveIcon /></span>
         <input aria-label="Qty. of new line" value={qty} inputMode="numeric" onChange={e => setQty(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
         <div className="pr-[8px] pl-[21px]">
-          <input ref={nRef} aria-label="Description of new line" placeholder="Description" value={name} onChange={e => setName(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-full font-bold')} />
+          <input ref={nRef} aria-label="Description of new line" value={name} onChange={e => setName(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-full')} />
         </div>
-        <span className="flex h-[27px] w-[100px] items-center rounded-[2.5px] border border-black/[0.08] bg-white focus-within:border-primary">
-          <span className="px-[5px] text-[14px] text-[#666]">$</span>
-          <input aria-label="Price of new line" value={price} inputMode="decimal" onChange={e => setPrice(e.target.value)} onKeyDown={enter} className="h-full w-full min-w-0 bg-transparent px-[5px] text-[14px] outline-none" />
-        </span>
-        <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(((parseQty(qty) ?? 0) * parseMoney(price)) / 100)}</span>
+        <MoneyBox label="Price of new line" title="Item Price" value={price} onChange={setPrice} onKeyDown={enter} />
+        {blank
+          ? <span className="flex justify-end pr-[10px]"><MoneyBox label="Total of new line" title="Total" value={total} onChange={setTotal} onKeyDown={enter} /></span>
+          : <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(shown / 100)}</span>}
         <span className="flex justify-end">
           <button type="button" aria-label="Remove new line" title="Remove" onMouseDown={e => e.preventDefault()} onClick={() => onDone(false)} className={cx(ICON_BTN, 'text-[#ca1400]')}><FontAwesomeIcon icon={faTrashCan} /></button>
         </span>
@@ -347,22 +466,20 @@ function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; on
   )
 }
 
-type ItemList = { key: string; name: string; group: 'menu' | 'picklist'; items: PickItem[] }
+type ItemList = { key: string; name: string; items: PickItem[] }
+const PICK_GRID = 'grid grid-cols-[28px_140px_minmax(0,1fr)_140px_90px] items-center gap-x-[8px]'
 
-/** Tripleseat's "Select Items to Add": search, one folding list per picklist, tick items, set Qty. and Price, Add Selected. */
-function AddFromMenu({ eventId, section, guests, picklists, catalog, onClose, onAdded }: {
-  eventId: number; section: SectionKey; guests: number; picklists: Picklist[] | null; catalog: { id: number; name: string }[] | null
-  onClose: () => void; onAdded: () => void
+/** Tripleseat's "Select Items to Add": search, one folding list per picklist (in Tripleseat's order), tick items,
+ *  set Qty. and Price, Add Selected. Quantities start empty, as there; prices come from the picklist. */
+function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
+  eventId: number; section: SectionKey; picklists: Picklist[] | null; onClose: () => void; onAdded: () => void
 }) {
   const [q, setQ] = useState('')
   const [opened, setOpened] = useState<Set<string>>(new Set())
   const [sel, setSel] = useState<Record<string, { qty: string; price: string }>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const lists = useMemo<ItemList[]>(() => [
-    ...(catalog?.length ? [{ key: 'm', name: 'All Menu Items', group: 'menu' as const, items: catalog.map(c => ({ name: c.name, price: null, quantity: null, long_description: '', category: 'food', item_id: c.id })) }] : []),
-    ...(picklists ?? []).filter(p => p.data?.items?.length).map(p => ({ key: `p${p.id}`, name: p.name, group: 'picklist' as const, items: p.data.items! })),
-  ], [picklists, catalog])
+  const lists = useMemo<ItemList[]>(() => (picklists ?? []).filter(p => p.data?.items?.length).map(p => ({ key: `p${p.id}`, name: p.name, items: p.data.items! })), [picklists])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
     window.addEventListener('keydown', esc)
@@ -370,32 +487,30 @@ function AddFromMenu({ eventId, section, guests, picklists, catalog, onClose, on
   }, [busy, onClose])
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const hit = (it: PickItem) => words.every(w => it.name.toLowerCase().includes(w))
-  const defQty = (it: PickItem) => it.category === 'heading' ? ''
-    : it.quantity != null ? String(it.quantity)
-    : (section === 'food' || section === 'beverage') && guests > 0 ? String(guests) : '1'
   const pick = (k: string, it: PickItem, on: boolean) => setSel(s => {
     const n = { ...s }
     if (!on) delete n[k]
-    else if (!n[k]) n[k] = { qty: defQty(it), price: it.price != null ? price2(it.price) : '' }
+    else if (!n[k]) n[k] = { qty: it.quantity != null ? String(it.quantity) : '', price: it.price != null ? price2(it.price) : '' }
     return n
   })
   const setVal = (k: string, f: 'qty' | 'price', v: string) => setSel(s => ({ ...s, [k]: { ...s[k], [f]: v } }))
   const count = Object.keys(sel).length
   const add = async () => {
+    if (!count) { onClose(); return }
     const chosen = lists.flatMap(l => l.items.map((it, i) => ({ l, it, k: `${l.key}:${i}` }))).filter(x => sel[x.k])
-    for (const { it, k } of chosen) if (it.category !== 'heading' && parseQty(sel[k].qty) === undefined) { setErr(`${it.name}: ${QTY_ERR}`); return }
+    for (const { it, k } of chosen) if (parseQty(sel[k].qty) === undefined) { setErr(`${it.name}: ${QTY_ERR}`); return }
     setBusy(true); setErr('')
     let done = 0
     try {
       for (const { l, it, k } of chosen) {
-        const heading = it.category === 'heading'
+        const blank = !sel[k].price.trim()
         await post(`/events/${eventId}/menu_selections`, {
-          ...(it.item_id ? { item_id: it.item_id } : {}), name: it.name, section, heading,
-          quantity: heading ? null : parseQty(sel[k].qty), unit_price: heading ? 0 : parseMoney(sel[k].price),
+          name: it.name, section, category: ITEM_CATEGORY[it.category] ?? SECTION_CATEGORY[section], format: it.format ?? 'b',
+          quantity: parseQty(sel[k].qty), price_blank: blank, unit_price: blank ? 0 : parseMoney(sel[k].price), billing_ids: it.billing_ids ?? [],
           // Food amounts are calculated for the guest count; the picklist's sample amounts would be wrong.
-          long_description: section === 'food' ? '' : it.long_description,
-          picklist: l.group === 'picklist' ? l.name : '',
-          style: section === 'food' && l.group === 'picklist' && isFoodStyle(l.name) ? l.name : '',
+          long_description: section === 'food' && it.category !== 'heading' ? '' : it.long_description,
+          picklist: l.name,
+          style: section === 'food' && isFoodStyle(l.name) ? l.name : '',
         })
         done++
       }
@@ -405,82 +520,74 @@ function AddFromMenu({ eventId, section, guests, picklists, catalog, onClose, on
       if (done) onAdded()
     }
   }
-  const showHeads = lists.some(l => l.group === 'menu') && lists.some(l => l.group === 'picklist')
-  const loading = !picklists || !catalog
+  const loading = !picklists
   return (
-    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[50px]" onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[42px]" onClick={() => !busy && onClose()}>
       <div role="dialog" aria-label="Select Items to Add" onClick={e => e.stopPropagation()}
-        className={cx('flex max-h-[calc(100vh-100px)] w-[900px] flex-col rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]', TEXT)}>
-        <header className="flex items-center justify-between border-b border-black/[0.08] px-[16px] py-[12px]">
+        className={cx('flex max-h-[calc(100vh-84px)] w-[920px] flex-col rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]', TEXT)}>
+        <header className="flex items-center justify-between border-b border-black/[0.08] px-[12px] py-[8px]">
           <h2 className="text-[16px] leading-[22px]">Select Items to Add</h2>
-          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer text-[16px]"><FontAwesomeIcon icon={faXmark} /></button>
+          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer px-[4px] text-[15px]"><FontAwesomeIcon icon={faXmark} /></button>
         </header>
-        <div className="relative px-[16px] pt-[12px] pb-[8px]">
-          <input aria-label="Search available items" placeholder="Search available items" value={q} onChange={e => setQ(e.target.value)} autoFocus
-            className="h-[30px] w-full rounded-full border border-black/[0.08] px-[14px] pr-[32px] text-[14px] outline-none focus:border-primary" />
-          {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="absolute top-[18px] right-[28px] cursor-pointer text-[13px] text-muted"><FontAwesomeIcon icon={faXmark} /></button>}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-[12px]">
-          {loading ? <p className="text-[14px] text-muted">Loading…</p> : lists.map(l => ({ l, shown: l.items.map((it, i) => ({ it, k: `${l.key}:${i}` })).filter(x => hit(x.it)) }))
-            .filter(v => v.shown.length).map(({ l, shown }, li, vis) => {
-            const total = l.items.filter((_, i) => sel[`${l.key}:${i}`]).length
-            const visible = shown.filter(x => sel[x.k]).length
-            const extra = total ? (total > visible ? `(${total} selected total, ${total - visible} hidden by search)` : `(${total} selected)`) : ''
-            const isOpen = opened.has(l.key) || words.length > 0
-            const all = shown.every(x => sel[x.k])
-            const head = showHeads && (li === 0 || vis[li - 1].l.group !== l.group) ? <div className="mt-[8px] mb-[4px] text-[13px] font-bold tracking-wide text-muted uppercase">{l.group === 'menu' ? 'Menu Items' : 'Picklist Items'}</div> : null
-            return (
-              <div key={l.key}>
-                {head}
-                <div className="mb-[6px] rounded-[2.5px] border border-black/[0.08]">
-                  <button type="button" aria-expanded={isOpen} disabled={words.length > 0}
-                    onClick={() => setOpened(s => { const n = new Set(s); if (n.has(l.key)) n.delete(l.key); else n.add(l.key); return n })}
-                    className="flex w-full cursor-pointer items-center gap-[8px] bg-[#fafafa] px-[10px] py-[7px] text-left text-[14px] disabled:cursor-default">
-                    <FontAwesomeIcon icon={isOpen ? faChevronDown : faChevronRight} className="w-[10px] text-[11px]" />
-                    <span className="font-medium">{l.name}</span>{extra && <span className="text-[13px] text-muted">{extra}</span>}
-                  </button>
-                  {isOpen && (
-                    <div className="px-[10px] pt-[8px] pb-[6px]">
-                      <label className="mb-[8px] flex w-fit cursor-pointer items-center gap-[6px] text-[14px]">
-                        <input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = !all && shown.some(x => sel[x.k]) }}
-                          onChange={() => shown.forEach(x => pick(x.k, x.it, !all))} />{all ? 'Select None' : 'Select All'}
-                      </label>
-                      <div className="grid grid-cols-[28px_90px_minmax(0,1fr)_110px_90px] gap-x-[8px] border-b border-[#ddd] pb-[4px] text-[13px] font-bold">
-                        <span /><span>Qty.</span><span>Description</span><span>Price</span><span className="text-right">Total</span>
+        <div className="min-h-0 flex-1 overflow-y-auto px-[10px] pt-[10px] pb-[10px]">
+          <div className="relative mb-[10px]">
+            <input aria-label="Search available items" placeholder="Search available items" value={q} onChange={e => setQ(e.target.value)} autoFocus
+              className="h-[26px] w-full rounded-full border border-black/[0.12] px-[7px] pr-[28px] text-[14px] outline-none focus:border-primary" />
+            {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="absolute top-[5px] right-[10px] cursor-pointer text-[13px] text-muted"><FontAwesomeIcon icon={faXmark} /></button>}
+          </div>
+          {loading ? <p className="text-[14px] text-muted">Loading…</p> : (
+            <div className="border-t border-black/[0.08]">
+              {lists.map(l => ({ l, shown: l.items.map((it, i) => ({ it, k: `${l.key}:${i}` })).filter(x => hit(x.it)) })).filter(v => v.shown.length).map(({ l, shown }) => {
+                const total = l.items.filter((_, i) => sel[`${l.key}:${i}`]).length
+                const visible = shown.filter(x => sel[x.k]).length
+                const extra = total ? (total > visible ? `(${total} selected total, ${total - visible} hidden by search)` : `(${total} selected)`) : ''
+                const isOpen = opened.has(l.key) || words.length > 0
+                const all = shown.every(x => sel[x.k])
+                return (
+                  <div key={l.key} className="border-x border-b border-black/[0.08]">
+                    <button type="button" aria-expanded={isOpen} disabled={words.length > 0}
+                      onClick={() => setOpened(s => { const n = new Set(s); if (n.has(l.key)) n.delete(l.key); else n.add(l.key); return n })}
+                      className={cx('flex w-full cursor-pointer items-center gap-[8px] px-[10px] py-[7px] text-left text-[14px] text-primary disabled:cursor-default', isOpen && 'bg-[#f5f5f5] outline outline-1 outline-black/[0.15]')}>
+                      <span className="flex-1">{l.name}{extra && <span className="ml-[6px] text-[13px] text-muted">{extra}</span>}</span>
+                      <FontAwesomeIcon icon={isOpen ? faChevronUp : faChevronDown} className="text-[11px] text-[#3d3d3d]" />
+                    </button>
+                    {isOpen && (
+                      <div className="px-[6px] pt-[6px] pb-[6px]">
+                        <label className="mb-[8px] flex w-fit cursor-pointer items-center gap-[10px] pl-[6px] text-[14px]">
+                          <input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = !all && shown.some(x => sel[x.k]) }}
+                            onChange={() => shown.forEach(x => pick(x.k, x.it, !all))} />Select All
+                        </label>
+                        <div className={cx(PICK_GRID, 'pb-[6px] text-[14px] uppercase')}>
+                          <span /><span className="pl-[4px]">Qty.</span><span>Description</span><span>Price</span><span className="text-right">Total</span>
+                        </div>
+                        {shown.map(({ it, k }) => {
+                          const s = sel[k], on = !!s
+                          const blank = on && !s.price.trim()
+                          const t = on && !blank ? (parseQty(s.qty) ?? 0) * parseMoney(s.price) : 0
+                          const id = `pick-${k}`
+                          return (
+                            <div key={k} className={cx(PICK_GRID, 'py-[6px] text-[14px]')}>
+                              <input id={id} type="checkbox" checked={on} onChange={e => pick(k, it, e.target.checked)} aria-label={`Select ${it.name}`} className="ml-[6px]" />
+                              <input aria-label={`Qty. for ${it.name}`} disabled={!on} value={s?.qty ?? ''} onChange={e => setVal(k, 'qty', e.target.value)} className={cx(BOX, 'w-[135px] disabled:bg-white')} />
+                              <label htmlFor={id} className={cx('cursor-pointer', fmtClass((it.format ?? 'b').replace('c', '')))}>{it.name}</label>
+                              <MoneyBox label={`Price for ${it.name}`} title="Item Price" disabled={!on} value={on ? s.price : it.price != null ? price2(it.price) : ''} onChange={v => setVal(k, 'price', v)} />
+                              <span className="text-right">{on && !blank ? money(t / 100) : ''}</span>
+                            </div>
+                          )
+                        })}
                       </div>
-                      {shown.map(({ it, k }) => {
-                        const s = sel[k], on = !!s, heading = it.category === 'heading'
-                        const t = on && !heading ? (parseQty(s.qty) ?? 0) * parseMoney(s.price) : 0
-                        const id = `pick-${k}`
-                        return (
-                          <div key={k} className="grid grid-cols-[28px_90px_minmax(0,1fr)_110px_90px] items-center gap-x-[8px] border-b border-black/[0.04] py-[4px] text-[14px]">
-                            <input id={id} type="checkbox" checked={on} onChange={e => pick(k, it, e.target.checked)} aria-label={`Select ${it.name}`} />
-                            {heading ? <span /> : <input aria-label={`Qty. for ${it.name}`} disabled={!on} value={s?.qty ?? ''} onChange={e => setVal(k, 'qty', e.target.value)} className={cx(BOX, 'w-[90px]')} />}
-                            <label htmlFor={id} className={cx('cursor-pointer', heading && 'font-bold underline')}>{it.name}</label>
-                            {heading ? <span /> : (
-                              <span className={cx('flex h-[27px] items-center rounded-[2.5px] border border-black/[0.08]', !on && 'bg-[#f5f5f5] text-[#999]')}>
-                                <span className="px-[5px] text-[#666]">$</span>
-                                <input aria-label={`Price for ${it.name}`} disabled={!on} value={on ? s.price : it.price != null ? price2(it.price) : ''} onChange={e => setVal(k, 'price', e.target.value)}
-                                  className="h-full w-full min-w-0 bg-transparent px-[4px] outline-none" />
-                              </span>
-                            )}
-                            <span className="text-right">{heading ? '' : money(t / 100)}</span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
           {!loading && !lists.some(l => l.items.some(hit)) && <p className="my-[10px] text-center text-[14px]">No items match your search.</p>}
         </div>
         {err && <p role="alert" className="border-t border-black/[0.08] px-[16px] py-[8px] text-[13px] text-[#a94442]">{err}</p>}
-        <footer className="flex items-center justify-end gap-[8px] border-t border-black/[0.08] px-[16px] py-[10px]">
-          <span className="mr-auto text-[13px] text-muted">{count ? `${count} selected` : ''}</span>
-          <button type="button" className={cx(BTN, 'bg-[#f5f5f5]')} disabled={busy} onClick={onClose}>Cancel</button>
-          <button type="button" className={cx(BTN, 'bg-primary text-white')} disabled={busy || !count} onClick={() => void add()}>{busy ? 'Adding…' : 'Add Selected'}</button>
+        <footer className="flex gap-[6px] border-t border-black/[0.08] px-[6px] py-[5px]">
+          <button type="button" className="h-[28px] flex-1 cursor-pointer rounded-[2.5px] border border-black/[0.08] bg-[#f5f5f5] text-[14px] disabled:opacity-60" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="button" className="h-[28px] flex-1 cursor-pointer rounded-[2.5px] border border-primary bg-primary text-[14px] font-medium text-white disabled:opacity-60" disabled={busy} onClick={() => void add()}>{busy ? 'Adding…' : 'Add Selected'}</button>
         </footer>
       </div>
     </div>

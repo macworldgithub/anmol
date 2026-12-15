@@ -1151,18 +1151,35 @@ async fn hardening_saved_filters_menu_selections() {
         .call(
             Method::POST,
             "/events/1011/menu_selections",
-            Some(json!({ "name": "Main Course - Buffet Style - 1 Station", "heading": true, "quantity": 5, "unit_price": 100 })),
+            Some(json!({ "name": "Main Course - Buffet Style - 1 Station", "category": "Heading", "format": "buc",
+                         "quantity": null, "price_blank": true, "total_price": 2500, "billing_ids": [116, 112] })),
         )
         .await;
     assert_eq!(s, StatusCode::CREATED, "{head}");
+    // Like Tripleseat: the "Heading" category makes a heading; a line without a price keeps its typed Total.
     assert_eq!(
         (
+            head["heading"].as_bool(),
             &head["quantity"],
-            head["unit_price"].as_i64(),
+            head["price_blank"].as_bool(),
+            head["total_price"].as_i64(),
+            head["format"].as_str(),
             head["section"].as_str()
         ),
-        (&Value::Null, Some(0), Some("food"))
+        (Some(true), &Value::Null, Some(true), Some(2500), Some("buc"), Some("food"))
     );
+    assert_eq!(head["billing_ids"], json!([116, 112]));
+    for bad in [
+        json!({ "name": "x", "format": "bold" }),
+        json!({ "name": "x", "discount_value": "ten" }),
+        json!({ "name": "x", "discount_value": "120%" }),
+        json!({ "name": "x", "price_blank": true, "total_price": -5 }),
+    ] {
+        let (s, e) = t
+            .call(Method::POST, "/events/1011/menu_selections", Some(bad))
+            .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{e}");
+    }
     let (s, kabab) = t
         .call(
             Method::POST,
@@ -1217,6 +1234,41 @@ async fn hardening_saved_filters_menu_selections() {
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    // Discount, Category and taxes are kept when a later change leaves them out (older screens).
+    let (s, c3) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", chafer["id"]),
+            Some(json!({ "quantity": 3, "unit_price": 6500, "discount_value": "10%", "discount_type": "per_item",
+                         "category": "Equiptment", "billing_ids": [116] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{c3}");
+    let (s, c4) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", chafer["id"]),
+            Some(json!({ "quantity": 4, "unit_price": 6500 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{c4}");
+    assert_eq!(
+        (
+            c4["discount_value"].as_str(),
+            c4["discount_type"].as_str(),
+            c4["category"].as_str(),
+            c4["heading"].as_bool(),
+            c4["section"].as_str()
+        ),
+        (
+            Some("10%"),
+            Some("per_item"),
+            Some("Equiptment"),
+            Some(false),
+            Some("equipment")
+        )
+    );
+    assert_eq!(c4["billing_ids"], json!([116]));
     // Lines keep the order they were added in until staff move them.
     let order = |t: Value| -> Vec<i64> {
         t.as_array()

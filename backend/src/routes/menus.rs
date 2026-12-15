@@ -42,6 +42,15 @@ pub enum Section {
     Equipment,
 }
 
+/// How a line discount counts, as in Tripleseat's "Discount Type": once off the line total, or per unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscountType {
+    #[default]
+    FromTotal,
+    PerItem,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MenuSelection {
     pub id: i64,
@@ -53,14 +62,37 @@ pub struct MenuSelection {
     pub name: String,
     #[serde(default)]
     pub section: Section,
-    /// A title row such as "Appetizer - Buffet Style - 2 Stations": no quantity or price.
+    /// A title row such as "Appetizer - Buffet Style - 2 Stations" (Tripleseat's "Heading" category). The
+    /// calculators skip it; like in Tripleseat it may still carry a quantity and price.
     #[serde(default)]
     pub heading: bool,
+    /// Tripleseat's line "Category" (Settings › Line Item Categories, e.g. "Food", "Labor"); '' = the section's.
+    #[serde(default)]
+    pub category: String,
+    /// How the description is shown, from Tripleseat's rich text: letters b(old) u(nderline) i(talic) c(entre).
+    /// None (lines saved before this existed): bold.
+    #[serde(default)]
+    pub format: Option<String>,
     /// Blank (None) as on a picklist line nobody has counted yet.
     #[serde(default)]
     pub quantity: Option<i32>,
     /// Cents per unit.
     pub unit_price: i64,
+    /// The Price box is empty (Tripleseat's price null). Then the Total is typed in instead (`total_price`).
+    #[serde(default)]
+    pub price_blank: bool,
+    /// Cents; the typed Total of a line without a price.
+    #[serde(default)]
+    pub total_price: Option<i64>,
+    /// Tripleseat's line discount: an amount ("5" = $5.00) or a percentage ("10%"); '' = none.
+    #[serde(default)]
+    pub discount_value: String,
+    #[serde(default)]
+    pub discount_type: DiscountType,
+    /// Settings records (section `billing_detail`) that apply to the line: Tripleseat's "Applicable Taxes, Fees,
+    /// Gratuity, etc." ticks.
+    #[serde(default)]
+    pub billing_ids: Vec<i64>,
     pub notes: String,
     /// Tripleseat's "Alternate (Long) Description". For Food items the sync writes the calculated amounts instead.
     #[serde(default)]
@@ -175,11 +207,27 @@ struct SelectionInput {
     section: Option<Section>,
     #[serde(default)]
     heading: Option<bool>,
+    /// Given: also decides `heading` ("Heading" is a heading).
+    #[serde(default)]
+    category: Option<String>,
+    #[serde(default)]
+    format: Option<String>,
     /// Left out: 1. `null`: blank.
     #[serde(default = "one")]
     quantity: Option<i32>,
     #[serde(default)]
     unit_price: i64,
+    /// Given: `total_price` is taken too (`null` clears it).
+    #[serde(default)]
+    price_blank: Option<bool>,
+    #[serde(default)]
+    total_price: Option<i64>,
+    #[serde(default)]
+    discount_value: Option<String>,
+    #[serde(default)]
+    discount_type: Option<DiscountType>,
+    #[serde(default)]
+    billing_ids: Option<Vec<i64>>,
     #[serde(default)]
     notes: String,
     #[serde(default)]
@@ -224,7 +272,55 @@ fn validate(s: &SelectionInput) -> AppResult<()> {
     if s.guest_count.is_some_and(|g| !(1..=100_000).contains(&g)) {
         e.add("guest_count", "must be between 1 and 100000");
     }
+    if let Some(c) = &s.category {
+        e.max_len("category", c, 100);
+    }
+    if let Some(f) = &s.format {
+        if f.len() > 4 || !f.chars().all(|c| "buic".contains(c)) {
+            e.add("format", "may only hold the letters b, u, i and c");
+        }
+    }
+    if s.total_price.is_some_and(|t| t < 0) {
+        e.add("total_price", "can't be negative");
+    }
+    if let Some(d) = &s.discount_value {
+        if discount_of(d, 0, Some(1), DiscountType::FromTotal).is_none() {
+            e.add(
+                "discount_value",
+                "must be an amount such as 5 or 2.50, or a percentage up to 100%",
+            );
+        }
+    }
+    if s.billing_ids.as_ref().is_some_and(|b| b.len() > 20) {
+        e.add("billing_ids", "has too many entries");
+    }
     e.finish()
+}
+
+/// Tripleseat's line discount in cents: '' = 0; "10%" = 10% of `total`; "5" = $5.00 once ("From Total") or per
+/// unit ("Per Item"). None when the text is not a discount.
+pub fn discount_of(value: &str, total: i64, qty: Option<i32>, kind: DiscountType) -> Option<i64> {
+    let v = value.trim();
+    if v.is_empty() {
+        return Some(0);
+    }
+    let (num, pct) = match v.strip_suffix('%') {
+        Some(n) => (n.trim(), true),
+        None => (v.trim_start_matches('$').trim(), false),
+    };
+    let ok = !num.is_empty()
+        && num.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && num.matches('.').count() <= 1
+        && num.len() <= 12;
+    let n: f64 = if ok { num.parse().ok()? } else { return None };
+    if pct {
+        return (n <= 100.0).then(|| (total as f64 * n / 100.0).round() as i64);
+    }
+    let cents = (n * 100.0).round() as i64;
+    Some(match kind {
+        DiscountType::FromTotal => cents,
+        DiscountType::PerItem => cents * i64::from(qty.unwrap_or(0)),
+    })
 }
 
 async fn create(
@@ -257,7 +353,13 @@ async fn create(
         None if typed.is_empty() => return Err(AppError::field("name", "can't be blank")),
         None => (0, typed),
     };
-    let heading = s.heading.unwrap_or(false);
+    let category = s.category.as_deref().unwrap_or_default().trim().to_string();
+    let heading = if category.is_empty() {
+        s.heading.unwrap_or(false)
+    } else {
+        category.eq_ignore_ascii_case("heading")
+    };
+    let price_blank = s.price_blank.unwrap_or(false);
     let last = st
         .db
         .collection::<Document>("menu_selections")
@@ -273,8 +375,20 @@ async fn create(
         name,
         section: s.section.unwrap_or_default(),
         heading,
-        quantity: if heading { None } else { s.quantity },
-        unit_price: if heading { 0 } else { s.unit_price },
+        category,
+        format: s.format.clone(),
+        quantity: s.quantity,
+        unit_price: if price_blank { 0 } else { s.unit_price },
+        price_blank,
+        total_price: if price_blank { s.total_price } else { None },
+        discount_value: s
+            .discount_value
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
+        discount_type: s.discount_type.unwrap_or_default(),
+        billing_ids: s.billing_ids.clone().unwrap_or_default(),
         notes: s.notes.trim().to_string(),
         long_description: s
             .long_description
@@ -338,14 +452,36 @@ async fn update(
     if let Some(h) = s.heading {
         m.heading = h;
     }
+    if let Some(c) = &s.category {
+        m.category = c.trim().to_string();
+        if !m.category.is_empty() {
+            m.heading = m.category.eq_ignore_ascii_case("heading");
+        }
+    }
+    if let Some(f) = &s.format {
+        m.format = Some(f.clone());
+    }
+    if let Some(b) = s.price_blank {
+        m.price_blank = b;
+        m.total_price = if b { s.total_price } else { None };
+    }
+    if let Some(d) = &s.discount_value {
+        m.discount_value = d.trim().to_string();
+    }
+    if let Some(k) = s.discount_type {
+        m.discount_type = k;
+    }
+    if let Some(b) = &s.billing_ids {
+        m.billing_ids = b.clone();
+    }
     if let Some(l) = &s.long_description {
         m.long_description = l.trim().to_string();
     }
     if let Some(p) = &s.picklist {
         m.picklist = p.trim().to_string();
     }
-    m.quantity = if m.heading { None } else { s.quantity };
-    m.unit_price = if m.heading { 0 } else { s.unit_price };
+    m.quantity = s.quantity;
+    m.unit_price = if m.price_blank { 0 } else { s.unit_price };
     m.notes = s.notes.trim().to_string();
     m.style = s.style.trim().to_string();
     m.guest_count = s.guest_count;
@@ -597,4 +733,25 @@ async fn catering_preview(
     };
     let (items, rules) = food_setup(&st).await?;
     Ok(Json(food::report(q.guests, &[pick], &items, &rules)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discounts_like_tripleseat() {
+        let ft = DiscountType::FromTotal;
+        assert_eq!(discount_of("", 5000, Some(5), ft), Some(0));
+        assert_eq!(discount_of("10%", 5000, Some(5), ft), Some(500));
+        assert_eq!(discount_of("2.50", 5000, Some(5), ft), Some(250));
+        assert_eq!(discount_of("$2.50", 5000, Some(5), ft), Some(250));
+        assert_eq!(
+            discount_of("2.50", 5000, Some(5), DiscountType::PerItem),
+            Some(1250)
+        );
+        assert_eq!(discount_of("150%", 5000, Some(5), ft), None);
+        assert_eq!(discount_of("1.2.3", 5000, Some(5), ft), None);
+        assert_eq!(discount_of("-3", 5000, Some(5), ft), None);
+    }
 }

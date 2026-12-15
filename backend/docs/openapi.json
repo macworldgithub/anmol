@@ -2933,7 +2933,7 @@
     "tags": [
      "events"
     ],
-    "summary": "Add a menu line to an event: a menu item (item_id), a picklist or freehand line (name) or a heading, in a section (food, beverage, misc, service_reps, equipment)",
+    "summary": "Add a menu line to an event: a menu item (item_id), a picklist or freehand line (name), in a section (food, beverage, misc, service_reps, equipment), with Tripleseat's category (\"Heading\" makes a heading), format, quantity, price or no price (price_blank + total_price), discount and billing_ids",
     "operationId": "post_events_id_menu_selections",
     "responses": {
      "200": {
@@ -4113,7 +4113,7 @@
     "tags": [
      "menu_selections"
     ],
-    "summary": "Change a menu line: name, section, quantity (null: blank), price, long description, notes, style, item guest count, made-on-site or packaging",
+    "summary": "Change a menu line: name, section, category, format, quantity (null: blank), price or no price (price_blank + total_price), discount (discount_value, discount_type), billing_ids, long description, notes, style, item guest count, made-on-site or packaging",
     "operationId": "put_menu_selections_id",
     "responses": {
      "200": {
