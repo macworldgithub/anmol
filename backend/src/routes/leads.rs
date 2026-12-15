@@ -609,7 +609,7 @@ async fn public_submit(
     let mut f = p.fields;
     f.managing_user_ids.clear();
     f.location_id = Some(form.location_id);
-    // Round-robin owner, like the live form's "(Next Time)" owner.
+    // Round-robin owner for web leads (the lead form settings list who takes turns).
     f.owned_by = if form.round_robin_user_ids.is_empty() {
         None
     } else {

@@ -128,7 +128,11 @@ export const STYLE_KEY: Record<string, EventStyle> = {
   'On-Premise Event': 'onpremise', 'Large Party Reservation': 'largeparty', 'Full-Service Catering': 'catering', 'Pick-Up Catering': 'pickup', 'Drop-Off Catering': 'dropoff',
 }
 const WEB_LEAD = `${BRAND.name} Web Lead`
-export const userId = (name?: string | null) => lookups.users.find(u => u.name === (name ?? '').replace(/ \(Next Time\)$/, ''))?.id ?? null
+/** User id by the exact name shown in the owner lists (a name may itself end in "(Next Time)", as on Tripleseat). */
+export const userId = (name?: string | null) => {
+  const n = name ?? ''
+  return (lookups.users.find(u => u.name === n) ?? lookups.users.find(u => u.name === n.replace(/ \(Next Time\)$/, '')))?.id ?? null
+}
 export const userName = (id?: number | null) => lookups.users.find(u => u.id === id)?.name ?? ''
 export const pickId = (kind: string, name?: string | null) => {
   const n = name === 'Web Lead' ? WEB_LEAD : name

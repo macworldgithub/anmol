@@ -127,12 +127,14 @@ function AdditionalInfo({ value }: { value?: string }) {
   )
 }
 
-function OwnerManagers({ owner, roundRobin, managers }: { owner?: string; roundRobin?: boolean; managers?: string[] }) {
+/** Owner names are the users' names exactly as Tripleseat lists them; a new record defaults to the signed-in user.
+ *  ("(Next Time)" is part of one Tripleseat user's real name, so nothing is ever added to a name here.) */
+function OwnerManagers({ owner, managers }: { owner?: string; roundRobin?: boolean; managers?: string[] }) {
   const who = owner || myName()
   const opts = ownerOpts().includes(who) ? ownerOpts() : [...ownerOpts(), who].sort()
   return (
     <>
-      <Row label="Owner"><Select name="owner" options={roundRobin ? opts.map(o => o === who ? `${o} (Next Time)` : o) : opts} defaultValue={roundRobin ? `${who} (Next Time)` : who} width={282} /></Row>
+      <Row label="Owner"><Select name="owner" options={opts} defaultValue={who} width={282} /></Row>
       <Row label="Managers"><Managers initial={managers} /></Row>
     </>
   )
@@ -480,7 +482,7 @@ function AddressBlock({ rec }: { rec?: DirRec }) {
       <Row label="Country"><Select name="country" options={COUNTRIES} width={386} defaultValue={a?.country || undefined} /></Row>
       <Row label="Type"><Select name="address_type" options={ADDRESS_TYPES} width={178} defaultValue={a?.address_type || undefined} /></Row>
       <Row label=""><AddBtn className="mt-[3px] mb-[6px]">Add another Address</AddBtn></Row>
-      <Row label="Owner"><Select name="owner" options={ownerOpts().map(o => o === myName() ? `${o} (Next Time)` : o)} defaultValue={rec?.owner ? rec.owner.name : `${myName()} (Next Time)`} width={386} /></Row>
+      <Row label="Owner"><Select name="owner" options={ownerOpts()} defaultValue={rec?.owner ? rec.owner.name : myName()} width={386} /></Row>
       <Row label="Managers"><Managers initial={(rec?.managing_user_ids ?? []).map(userName).filter(Boolean)} /></Row>
     </>
   )
