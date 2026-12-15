@@ -76,7 +76,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           <h3 className="m-0 px-[10px] py-1 text-[14px] leading-[1.42] font-bold text-white">Recently Viewed</h3>
           <ul className="m-0 list-none p-0">
             {RECENTLY_VIEWED.map(rv => (
-              <li key={rv.name}>
+              <li key={rv.to}>
                 <Link to={rv.to} className={`${row} h-[28px] gap-[10px] text-nav-text hover:bg-nav-active hover:no-underline`}>
                   <span className="box-border inline-flex min-h-4 min-w-4 items-center justify-center rounded-[4px] border border-rv-chip bg-rv-chip p-[2px] text-[10px] leading-[10px] font-bold text-rv-chip-text">
                     {rv.type}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCalendarDays, faChevronLeft, faChevronRight, faCircleExclamation } from '@fortawesome/free-solid-svg-icons'
+import { faCalendarDays, faCircleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { faClock } from '@fortawesome/free-regular-svg-icons'
 import { parseDate, parseTime } from '../api/store'
 import { cx } from './kit'
@@ -45,6 +45,9 @@ function place(el: HTMLElement, w: number, h: number) {
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m }
 const fromMin = (n: number) => { const x = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` }
 /** '18:30' -> '6:30pm', the live app's time format. */
+/** '6:00pm' -> '6:00 PM': how Tripleseat shows an event's saved start and end time on its edit form */
+const capsTime = (v: string) => v.replace(/\s*(am|pm)$/i, m => ' ' + m.trim().toUpperCase())
+const SAVED_CAPS = /^\d{1,2}:\d{2} [AP]M$/
 const show12 = (hm: string) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}` }
 /** A typed time in that format ('6pm' -> '6:00pm'); text that isn't a time is left as typed. When a time was typed
  *  after one that was already there ('7:00pm10pm', typing into an end time that filled itself in), the last one wins. */
@@ -57,8 +60,8 @@ const tidyTime = (s?: string) => {
 /** A time field with the half-hour list. `after` names the start time when this is an end time: its list then starts
  *  half an hour after the start and shows the length ("7:00pm (1 hour)"). `moves` names the end time when this is a
  *  start time: picking a start moves the end too, keeping the length (an hour when there was none). */
-export function TimeInput({ name, defaultValue, width, addon = true, after, moves }: {
-  name?: string; defaultValue?: string; width?: number; addon?: boolean; after?: string; moves?: string
+export function TimeInput({ name, defaultValue, width, addon = true, after, moves, caps }: {
+  name?: string; defaultValue?: string; width?: number; addon?: boolean; after?: string; moves?: string; caps?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -66,6 +69,7 @@ export function TimeInput({ name, defaultValue, width, addon = true, after, move
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<{ v: string; label: string }[]>([])
   const [hover, setHover] = useState(-1)
+  const [cur, setCur] = useState(-1)
   const [pos, setPos] = useState({ up: false, right: false })
   const scrollTo = useRef(0)
   /** the value when the field got focus (a start time moves its end time by the change) */
@@ -78,14 +82,13 @@ export function TimeInput({ name, defaultValue, width, addon = true, after, move
     const first = from ? toMin(from) + 30 : 0
     const next = Array.from({ length: 48 }, (_, i) => {
       const v = show12(fromMin(first + i * 30))
-      const hrs = Math.ceil(i / 2)
-      return { v, label: from && i % 2 === 1 ? `${v} (${hrs} hour${hrs === 1 ? '' : 's'})` : v }
+      return { v, label: from && i % 2 === 1 ? `${v} (${Math.ceil(i / 2)} hours)` : v } // "(1 hours)" as Tripleseat writes it
     })
-    const cur = parseTime(el.value)
-    const at = cur ? next.findIndex(x => parseTime(x.v) === cur) : -1
-    setItems(next); setHover(at)
-    scrollTo.current = at >= 0 ? at : from ? 0 : 26 // 1:00pm, like the live list
-    setPos(place(el, 160, 200))
+    const now = parseTime(el.value)
+    const at = now ? next.findIndex(x => parseTime(x.v) === now) : -1
+    setItems(next); setCur(at); setHover(-1)
+    scrollTo.current = at >= 0 ? at : from ? 0 : 26 // Tripleseat scrolls to item 26 at 20px a row, so about 9:00am shows first
+    setPos(place(el, 160, 152))
     setOpen(true)
   }
   useLayoutEffect(() => { if (open && list.current) list.current.scrollTop = Math.max(0, (scrollTo.current - 3) * 20) }, [open])
@@ -107,7 +110,7 @@ export function TimeInput({ name, defaultValue, width, addon = true, after, move
     setInput(el, v); setOpen(false); follow()
   }
   const move = (d: number) => {
-    const i = Math.min(items.length - 1, Math.max(0, (hover < 0 ? -1 : hover) + d))
+    const i = Math.min(items.length - 1, Math.max(0, (hover < 0 ? cur : hover) + d))
     setHover(i)
     if (list.current) list.current.scrollTop = Math.max(0, (i - 3) * 20)
   }
@@ -121,23 +124,24 @@ export function TimeInput({ name, defaultValue, width, addon = true, after, move
     setOpen(false)
     if (!el) return
     const t = tidyTime(el.value)
-    if (t !== el.value) setInput(el, t)
+    if (t !== el.value && !SAVED_CAPS.test(el.value)) setInput(el, t)
     follow()
   }
 
   return (
     <div ref={box} className="relative flex max-w-full" style={width ? { width } : undefined}>
       {addon && <span className={addonCls} onMouseDown={e => { e.preventDefault(); input.current?.focus(); show() }}><FontAwesomeIcon icon={faClock} className="text-[13px]" /></span>}
-      <input ref={input} name={name} defaultValue={tidyTime(defaultValue)} autoComplete="off" aria-label={name ? undefined : 'Time'}
+      <input ref={input} name={name} defaultValue={caps ? capsTime(tidyTime(defaultValue)) : tidyTime(defaultValue)} autoComplete="off" aria-label={name ? undefined : 'Time'}
         onFocus={() => { before.current = input.current?.value ?? ''; show() }} onClick={() => { if (!open) show() }} onKeyDown={onKey} onBlur={onBlur}
         className={cx(inputCls, 'min-w-0 flex-1')} />
       {open && (
         <div ref={list} role="listbox" onMouseDown={e => e.preventDefault()}
-          className={cx('absolute z-[1000] max-h-[200px] w-[200px] overflow-y-auto border border-[#c2c2c2] bg-white py-[2px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]',
+          className={cx('absolute z-[1000] h-[152px] w-[160px] overflow-x-hidden overflow-y-scroll border border-[#ccc] bg-white text-[#333] shadow-[0_5px_10px_rgba(0,0,0,0.2)]',
             pos.up ? 'bottom-full mb-[2px]' : 'top-full mt-[2px]', pos.right ? 'right-0' : 'left-0')}>
           {items.map((x, i) => (
             <div key={x.v} role="option" aria-selected={i === hover} onMouseEnter={() => setHover(i)} onClick={() => pick(x.v)}
-              className={cx('h-[20px] cursor-pointer truncate px-[10px] text-[13px] leading-[20px]', i === hover ? 'bg-primary text-white' : 'text-body')}>{x.label}</div>
+              className={cx('h-[25px] cursor-pointer px-[8px] text-[14px] leading-[25px] whitespace-nowrap uppercase',
+                i === hover ? 'bg-[#88e5d3] text-white' : i === cur ? 'bg-[#4780a2] text-white' : 'text-[#676a6c]')}>{x.label}</div>
           ))}
         </div>
       )}
@@ -148,6 +152,7 @@ export function TimeInput({ name, defaultValue, width, addon = true, after, move
 /* ---------------- date ---------------- */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DAYS: [string, string][] = [['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday'], ['Su', 'Sunday']]
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 /** '2026-12-08' -> '12/8/2026' */
@@ -175,7 +180,7 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
     if (!el) return
     const cur = parseDate(el.value) ?? sel ?? (min && min > localToday() ? min : localToday())
     setView([+cur.slice(0, 4), +cur.slice(5, 7) - 1])
-    setPos(place(el, 480, 290))
+    setPos(place(el, 524, 290))
     setOpen(true)
   }
   const choose = (v: string) => {
@@ -201,42 +206,42 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
     const today = localToday()
     const years = Array.from({ length: 21 }, (_, i) => y - 10 + i).filter(x => !min || x >= minY)
     const months = MONTHS.map((n, i) => [n, i] as const).filter(([, i]) => !min || y > minY || i >= minM)
+    const arrow = 'absolute top-[3px] flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[4px] text-[15.4px] font-bold text-[#222] hover:bg-[#f1efec] disabled:cursor-default disabled:opacity-30'
+    const pick = 'h-[21px] cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white text-[14px] font-bold text-[#222] outline-none focus:border-[#1ab394]'
     return (
-      <div className="w-[224px]">
-        <div className="relative flex h-[30px] items-center justify-center rounded-[3px] bg-[#f5f5f5] text-[13px] font-bold text-heading">
+      <div className={cx('w-[256px] px-[2px]', first && 'border-r border-[#ccc]')}>
+        <div className="relative flex h-[32px] items-center justify-center text-[#222]">
           {first ? (
-            <button type="button" title="Prev" aria-label="Previous month" disabled={atStart(y, m)} onClick={() => step(-1)}
-              className="absolute left-[4px] flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-[3px] text-primary hover:bg-white disabled:cursor-default disabled:opacity-30"><FontAwesomeIcon icon={faChevronLeft} className="text-[11px]" /></button>
+            <button type="button" title="Prev" aria-label="Previous month" disabled={atStart(y, m)} onClick={() => step(-1)} className={cx(arrow, 'left-[3px]')}>«</button>
           ) : (
-            <button type="button" title="Next" aria-label="Next month" onClick={() => step(1)}
-              className="absolute right-[4px] flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-[3px] text-primary hover:bg-white"><FontAwesomeIcon icon={faChevronRight} className="text-[11px]" /></button>
+            <button type="button" title="Next" aria-label="Next month" onClick={() => step(1)} className={cx(arrow, 'right-[3px]')}>»</button>
           )}
           {first ? (
             <span className="flex gap-[4px]">
-              <select aria-label="Month" value={m} onChange={e => setView([y, +e.target.value])} className="h-[22px] cursor-pointer rounded-[2px] border border-[#ccc] bg-white px-[2px] text-[12px] font-normal">
+              <select aria-label="Month" value={m} onChange={e => setView([y, +e.target.value])} className={cx(pick, 'w-[84px]')}>
                 {months.map(([n, i]) => <option key={n} value={i}>{n}</option>)}
               </select>
-              <select aria-label="Year" value={y} onChange={e => { const ny = +e.target.value; setView([ny, ny === minY && min && m < minM ? minM : m]) }} className="h-[22px] cursor-pointer rounded-[2px] border border-[#ccc] bg-white px-[2px] text-[12px] font-normal">
+              <select aria-label="Year" value={y} onChange={e => { const ny = +e.target.value; setView([ny, ny === minY && min && m < minM ? minM : m]) }} className={cx(pick, 'w-[78px]')}>
                 {years.map(x => <option key={x} value={x}>{x}</option>)}
               </select>
             </span>
-          ) : <span>{MONTHS[m]} {y}</span>}
+          ) : <span className="text-[15.4px] leading-[28px] font-bold uppercase">{MONTH_NAMES[m]} {y}</span>}
         </div>
-        <table className="mt-[4px] w-full border-collapse text-center text-[12px]">
-          <thead><tr>{DAYS.map(([d, full], i) => <th key={d} scope="col" className={cx('h-[24px] font-bold', i > 4 ? 'text-heading' : 'text-body')}><span title={full}>{d}</span></th>)}</tr></thead>
+        <table className="mx-auto mb-[5px] w-[95%] border-collapse text-center text-[13.86px]">
+          <thead><tr>{DAYS.map(([d, full]) => <th key={d} scope="col" className="px-[4px] py-[9.7px] leading-[20px] font-bold text-black"><span title={full}>{d}</span></th>)}</tr></thead>
           <tbody>
             {Array.from({ length: cells.length / 7 }, (_, r) => (
               <tr key={r}>{cells.slice(r * 7, r * 7 + 7).map((d, c) => {
-                if (d === null) return <td key={c} />
+                if (d === null) return <td key={c} className="p-[1px]" />
                 const v = iso(y, m, d), off = !!min && v < min
                 return (
                   <td key={c} className="p-[1px]">
                     <button type="button" disabled={off} onClick={() => choose(v)} aria-label={usDate(v)} aria-pressed={v === sel}
-                      className={cx('h-[26px] w-full rounded-[2px] border text-[12px]',
-                        off ? 'cursor-default border-transparent text-[#c8c8c8]'
-                          : v === sel ? 'cursor-pointer border-primary bg-primary font-bold text-white'
-                            : v === today ? 'cursor-pointer border-[#fcd77a] bg-[#fff6d5] text-heading hover:border-primary'
-                              : 'cursor-pointer border-[#eee] bg-[#fafafa] text-heading hover:border-primary hover:bg-white')}>{d}</button>
+                      className={cx('mx-auto block h-[30px] w-[30px] rounded-[4px] text-center text-[13.86px] leading-[15px]',
+                        off ? 'cursor-default text-[#c8c8c8]'
+                          : v === sel ? 'cursor-pointer bg-[#88e5d3] text-white hover:bg-[#305f58]'
+                            : v === today ? 'cursor-pointer bg-[#f1efec] text-black'
+                              : 'cursor-pointer text-black hover:bg-[#f1efec]')}>{d}</button>
                   </td>
                 )
               })}</tr>
@@ -251,7 +256,8 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
   const next = m === 11 ? [y + 1, 0] : [y, m + 1]
   return (
     <div className="max-w-full" style={width ? { width } : undefined}>
-      <div ref={box} className="relative flex">
+      {/* focus moving to another field closes the calendar (a click outside is handled by useOutside) */}
+      <div ref={box} className="relative flex" onBlur={e => { const to = e.relatedTarget as Node | null; if (to && !box.current?.contains(to)) setOpen(false) }}>
         <span className={addonCls} onMouseDown={e => { e.preventDefault(); input.current?.focus(); show() }}>
           <FontAwesomeIcon icon={faCalendarDays} className={blank ? 'text-[11px] text-[#999]' : 'text-[13px]'} />
         </span>
@@ -262,10 +268,10 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
           className={cx(inputCls, 'min-w-0 flex-1')} />
         {open && (
           <div role="dialog" aria-label="Choose a date"
-            className={cx('absolute z-[1000] w-[480px] rounded-[3px] border border-[#c2c2c2] bg-white p-[8px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]',
+            className={cx('absolute z-[1000] w-[524px] rounded-[5px] border border-[#ccc] bg-white px-[3px] pt-[3px] text-[15.4px] leading-[22px] shadow-[0_5px_10px_rgba(0,0,0,0.2)]',
               pos.up ? 'bottom-full mb-[2px]' : 'top-full mt-[2px]', pos.right ? 'right-0' : 'left-0')}>
-            <div className="flex justify-between gap-[12px]">{month(y, m, true)}{month(next[0], next[1], false)}</div>
-            <div className="mt-[8px] flex justify-between border-t border-[#eee] pt-[8px]">
+            <div className="flex">{month(y, m, true)}{month(next[0], next[1], false)}</div>
+            <div className="mt-[6px] flex justify-between px-[3px] pb-[6px]">
               <PickerBtn onClick={() => { const t = localToday(); if (!min || t >= min) choose(t); else setView([minY, minM]) }}>Today</PickerBtn>
               <PickerBtn primary onClick={() => setOpen(false)}>Done</PickerBtn>
             </div>
@@ -284,7 +290,8 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
 function PickerBtn({ children, primary, onClick }: { children: ReactNode; primary?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className={cx('h-[26px] cursor-pointer rounded-[3px] border px-[10px] text-[12px]', primary ? 'border-primary bg-primary text-white hover:bg-primary-hover' : 'border-line bg-white text-primary hover:bg-[#f4f4f4]')}>
+      data-primary={primary || undefined}
+      className="h-[22px] cursor-pointer rounded-[3px] bg-[#31625b] px-[5px] py-[1px] text-[12px] leading-[18px] text-white hover:bg-[#305f58]">
       {children}
     </button>
   )

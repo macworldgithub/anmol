@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleQuestion, faUsers, faPenToSquare, faClock, faStar, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 import {
-  AddBtn, AddMore, AddonInput, Check, EditBtn, FormCard, FormPage, FormSection, Halves, Input, MultiSelect, Req, Row, Select,
+  AddBtn, AddMore, AddonInput, Check, EditBtn, FormCard, FormPage, FormSection, Halves, Input, MultiSelect, Req, Row, Select, TagSelect,
   SideBox, StatusRadios, TextArea, Toggle, TrashBtn, useBad,
 } from '../components/form'
 import { BRAND } from '../brand'
@@ -207,7 +207,7 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
 /** An Event Timing custom field: a time with the half-hour list (plain text when the field isn't a time field). */
 function CfTime({ label, ev }: { label: string; ev?: EventRow }) {
   return customField('event', label)?.field_type === 'time'
-    ? <TimeInput name={cfName(label)} width={282} addon={false} defaultValue={cfShown(ev, label)} />
+    ? <TimeInput name={cfName(label)} width={282} addon={false} caps defaultValue={cfShown(ev, label)} />
     : <Input name={cfName(label)} width={282} defaultValue={cfShown(ev, label)} />
 }
 
@@ -263,6 +263,17 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
   const [status, setStatus] = useState(ev?.status)
   const [setupShown, setSetupShown] = useState(!!(ev?.setup || ev?.teardown))
   const [pickBooking, setPickBooking] = useState(!!qBooking)
+  const [typedName, setTypedName] = useState(ev?.name ?? '')
+  // Tripleseat greys "+ Add Setup / Teardown Time" until the event has both times
+  const [times, setTimes] = useState({ start: !!ev?.start, end: !!ev?.end })
+  const timesIn = (e: React.FormEvent<HTMLDivElement>) => {
+    const t = e.target as HTMLInputElement
+    if (t.name === 'start_time' || t.name === 'end_time') {
+      const end = t.form?.elements.namedItem('end_time') as HTMLInputElement | null
+      const start = t.form?.elements.namedItem('start_time') as HTMLInputElement | null
+      setTimes({ start: !!start?.value.trim(), end: !end || !!end.value.trim() })
+    }
+  }
   if (edit && !ev) return <div className="p-[30px] text-[14px]">Event not found.</div>
 
   return (
@@ -284,7 +295,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
           <div className="pt-[10px]">
             <Halves lw={156} rw={156}
               left={<>
-                <Row label="Event Name" required field="name"><Input name="name" autoFocus defaultValue={ev?.name} /></Row>
+                <Row label="Event Name" required field="name"><div onInput={e => setTypedName((e.target as HTMLInputElement).value)}><Input name="name" autoFocus defaultValue={ev?.name} /></div></Row>
                 <Row label="Booking" className="mb-[10px]" field="booking_id">
                   {pickBooking ? (
                     <select name="booking_id" aria-label="Booking" defaultValue={ev?.bookingId ? String(ev.bookingId) : qBooking ? String(qBooking.id) : ''} className="h-[34px] w-full cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary">
@@ -292,21 +303,24 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                       {[...BOOKINGS].sort((a, b) => a.name.localeCompare(b.name)).map(b => <option key={b.id} value={b.id}>{b.name}{b.date ? ` (${usDate(b.date)})` : ''}</option>)}
                     </select>
                   ) : <>
-                    <div className={ev ? 'pt-[7px] text-[14px] leading-[20px] text-link' : 'pt-[7px] text-[14px] leading-[20px] italic text-[#999]'}>{ev ? (BOOKINGS.find(b => b.id === ev.bookingId)?.name ?? ev.name) : 'A new booking is created with the event name'}</div>
+                    {ev ? <div className="pt-[7px] text-[14px] leading-[20px] text-link">{BOOKINGS.find(b => b.id === ev.bookingId)?.name ?? ev.name}</div>
+                      : <div className="pt-[7px] text-[14px] leading-[20px]" title="A new booking is made with this name">{typedName.trim() || <i className="text-[#999]">Enter event name...</i>}</div>}
                     <EditBtn className="mt-[8px]" onClick={() => setPickBooking(true)}>Edit or Reassign</EditBtn>
                   </>}
                 </Row>
-                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? qDate ?? TODAY)} min={ev ? undefined : TODAY} onDate={setDate} /></Row>
+                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? qDate ?? TODAY)} onDate={setDate} /></Row>
+                <div onInput={timesIn} onChange={timesIn}>
                 {timeLabel ? (
-                  <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start.toUpperCase()} /></Row>
+                  <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" caps defaultValue={ev?.start} /></Row>
                 ) : <>
-                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" moves="end_time" defaultValue={ev?.start} /></Row>
-                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" after="start_time" defaultValue={ev?.end} /></Row>
+                  <Row label="Start Time" required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" moves="end_time" caps defaultValue={ev?.start} /></Row>
+                  <Row label="End Time" required field="end_time" help="e.g., 10pm"><AddonInput name="end_time" addon="time" after="start_time" caps defaultValue={ev?.end} /></Row>
                 </>}
                 {setupShown ? <>
                   <Row label="Setup Start" help="e.g., 4pm"><AddonInput name="setup_time" addon="time" defaultValue={ev?.setup} /></Row>
                   <Row label="Teardown End" help="e.g., 11pm"><AddonInput name="teardown_time" addon="time" defaultValue={ev?.teardown} /></Row>
-                </> : <Row label="" className="mt-[13px]"><AddBtn onClick={() => setSetupShown(true)}>Add Setup / Teardown Time</AddBtn></Row>}
+                </> : <Row label="" className="mt-[13px]"><AddBtn disabled={!(times.start && (timeLabel || times.end))} title={times.start && (timeLabel || times.end) ? undefined : 'Enter the start and end time first'} onClick={() => setSetupShown(true)}>Add Setup / Teardown Time</AddBtn></Row>}
+                </div>
                 <Row label="Status"><StatusRadios value={ev?.status === 'pending' ? undefined : ev?.status} onChange={setStatus} /></Row>
                 {status === 'lost' && <>
                   <Row label="Lost Reason" required field="lost_reason_id"><Select name="lost_reason" label="Lost Reason" options={['Please select', ...picks('lost_reason')]} width={282} defaultValue={ev?.lostReason} /></Row>
@@ -356,7 +370,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
           left={<>
             <Row label="Expected Guests"><Input name="guest_count" width={178} defaultValue={ev?.guests ? String(ev.guests) : undefined} /></Row>
             <Row label="Guaranteed Guests"><Input name="guaranteed_guest_count" width={178} defaultValue={ev?.guaranteed !== undefined ? String(ev.guaranteed) : undefined} /></Row>
-            <Row label="Meal Periods"><MultiSelect name="meal_ids" label="Meal Periods" options={picks('meal_period')} defaultValue={ev?.meals} /></Row>
+            <Row label="Meal Periods"><TagSelect name="meal_ids" label="Meal Periods" options={picks('meal_period')} defaultValue={ev?.meals} /></Row>
             <Row label="Type of Event"><Select name="event_type" options={EVENT_TYPES} width={282} defaultValue={ev?.eventType} /></Row>
             <Row label="Setup Type"><Select name="setup_type" options={SETUP_TYPES} width={282} defaultValue={ev?.setupType} /></Row>
           </>}

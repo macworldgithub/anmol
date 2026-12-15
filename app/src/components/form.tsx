@@ -172,17 +172,74 @@ export function MultiSelect({ options, name, defaultValue, label, selectRef }: {
   )
 }
 
+/** One-line box of picked values with a drop-down list, like Tripleseat's Meal Periods (a select2 box). The picks
+ *  live in a hidden multiple <select name=…>, so the form, drafts and saving see them as before. */
+export function TagSelect({ options, name, defaultValue, label, width = 281 }: { options: string[]; name?: string; defaultValue?: string[]; label?: string; width?: number }) {
+  const [picked, setPicked] = useState<string[]>(defaultValue ?? [])
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [hi, setHi] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const sel = useRef<HTMLSelectElement>(null)
+  const changed = useRef(false)
+  useEffect(() => {
+    if (!open) return
+    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', out)
+    return () => document.removeEventListener('mousedown', out)
+  }, [open])
+  // tell the form (draft saving) about a change made in the box
+  useEffect(() => { if (changed.current) { changed.current = false; sel.current?.dispatchEvent(new Event('input', { bubbles: true })) } }, [picked])
+  const set = (next: string[]) => { changed.current = true; setPicked(next) }
+  const shown = options.filter(o => o.toLowerCase().includes(q.trim().toLowerCase()))
+  const toggle = (o: string) => { set(picked.includes(o) ? picked.filter(x => x !== o) : [...picked, o]); setQ('') }
+  return (
+    <div ref={box} className="relative max-w-full" style={{ width }}>
+      <select ref={sel} name={name} multiple value={picked} aria-hidden="true" tabIndex={-1} className="hidden"
+        onChange={e => setPicked(Array.from(e.target.selectedOptions).map(o => o.value))}>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      <div onClick={() => { setOpen(true); box.current?.querySelector('input')?.focus() }}
+        className={cx('flex min-h-[34px] cursor-text flex-wrap items-center gap-[4px] rounded-[1px] border bg-white px-[5px] py-[3px]', open ? 'border-primary' : 'border-[#e5e6e7]')}>
+        {picked.map(o => (
+          <span key={o} className="flex items-center gap-[3px] rounded-[4px] border border-[#aaa] bg-[#e4e4e4] px-[5px] text-[13px] leading-[20px] text-body">
+            <button type="button" aria-label={`Remove ${o}`} onClick={e => { e.stopPropagation(); toggle(o) }} className="cursor-pointer font-bold text-[#999] hover:text-[#333]">×</button>{o}
+          </span>
+        ))}
+        <input aria-label={label} value={q} autoComplete="off" onFocus={() => setOpen(true)}
+          onChange={e => { setQ(e.target.value); setOpen(true); setHi(0) }}
+          onKeyDown={e => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi(h => Math.min(shown.length - 1, h + 1)) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(0, h - 1)) }
+            else if (e.key === 'Enter') { e.preventDefault(); if (open && shown[hi]) toggle(shown[hi]) }
+            else if (e.key === 'Escape' || e.key === 'Tab') setOpen(false)
+            else if (e.key === 'Backspace' && !q && picked.length) set(picked.slice(0, -1))
+          }}
+          className="min-w-[12px] flex-1 border-0 bg-transparent p-0 text-[14px] leading-[24px] outline-none" />
+      </div>
+      {open && (
+        <ul role="listbox" aria-label={label} className="absolute top-full left-0 z-[1000] max-h-[200px] w-full overflow-y-auto border border-[#aaa] border-t-0 bg-white py-[2px] shadow-[0_5px_10px_rgba(0,0,0,0.2)]">
+          {shown.length === 0 ? <li className="px-[6px] py-[6px] text-[14px] text-muted">No results found</li> : shown.map((o, i) => (
+            <li key={o} role="option" aria-selected={picked.includes(o)} onMouseEnter={() => setHi(i)} onMouseDown={e => { e.preventDefault(); toggle(o) }}
+              className={cx('cursor-pointer px-[6px] py-[6px] text-[14px] leading-[20px]', i === hi ? 'bg-primary text-white' : picked.includes(o) ? 'bg-[#ddd] text-body' : 'text-body')}>{o}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export function TextArea({ rows = 3, defaultValue, name }: { rows?: number; defaultValue?: string; name?: string }) {
   return <textarea name={name} rows={rows} defaultValue={defaultValue} className="block w-full resize-y rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] py-[6px] text-[14px] text-body outline-none focus:border-primary" />
 }
 
 /** Input with a left addon: a calendar (opens the date picker), a clock (opens the time list) or "$".
  *  Dates: `min` greys out earlier days, `onDate` hears every change. Times: `after`/`moves` link a start and end time. */
-export function AddonInput({ addon, width, defaultValue, placeholder, name, min, onDate, after, moves }: {
+export function AddonInput({ addon, width, defaultValue, placeholder, name, min, onDate, after, moves, caps }: {
   addon: 'date' | 'time' | '$' | 'blank-date'; width?: number; defaultValue?: string; placeholder?: string; name?: string
-  min?: string; onDate?: (iso: string) => void; after?: string; moves?: string
+  min?: string; onDate?: (iso: string) => void; after?: string; moves?: string; caps?: boolean
 }) {
-  if (addon === 'time') return <TimeInput name={name} defaultValue={defaultValue} width={width} after={after} moves={moves} />
+  if (addon === 'time') return <TimeInput name={name} defaultValue={defaultValue} width={width} after={after} moves={moves} caps={caps} />
   if (addon !== '$') return <DateInput name={name} defaultValue={defaultValue} width={width} blank={addon === 'blank-date'} min={min} onDate={onDate} />
   return (
     <div className="flex max-w-full" style={width ? { width } : undefined}>
@@ -193,9 +250,10 @@ export function AddonInput({ addon, width, defaultValue, placeholder, name, min,
 }
 
 /** "+ Add a ..." extra-small white button. */
-export function AddBtn({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
+export function AddBtn({ children, className, onClick, disabled, title }: { children: ReactNode; className?: string; onClick?: () => void; disabled?: boolean; title?: string }) {
   return (
-    <button type="button" onClick={onClick} className={cx('cursor-pointer rounded-[3px] border border-line bg-white px-[5px] py-[1px] text-[11px] leading-[16.5px] text-primary hover:bg-[#f4f4f4]', className)}>
+    <button type="button" onClick={onClick} disabled={disabled} title={title}
+      className={cx('rounded-[3px] border bg-white px-[5px] py-[1px] text-[11px] leading-[16.5px]', disabled ? 'cursor-default border-[#eee] text-[#ccc]' : 'cursor-pointer border-line text-primary hover:bg-[#f4f4f4]', className)}>
       + {children}
     </button>
   )

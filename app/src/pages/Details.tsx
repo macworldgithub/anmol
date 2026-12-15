@@ -511,6 +511,7 @@ export function EventDetail() {
           <FontAwesomeIcon icon={faClock} className="mr-[4px]" />{longDate(e.date)} • {e.start}{e.end && ` – ${e.end}`}
           <FontAwesomeIcon icon={faLocationDot} className="mr-[4px] ml-[18px]" />{LOCATION} • {EVENT_STYLE_LABEL[e.style]}
         </p>
+        {due - paid > 0.005 && <p className="mt-[4px] mb-[2px] inline-block border border-primary px-[5px] text-[15px] leading-[21px] text-primary">{money(due - paid)} in outstanding payments</p>}
         {locked && <p className="mt-[4px] mb-[2px] inline-block border border-heading px-[4px] text-[16px] text-heading"><FontAwesomeIcon icon={faLock} className="mr-[4px]" />This event is closed and is only editable by administrators.</p>}
       </div>
       <DetailGrid
@@ -522,7 +523,7 @@ export function EventDetail() {
               ['Event Name', e.name],
               ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
               ['Event Id', String(e.id)],
-              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div>
+              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` to ${e.end}`}</div>
                 {(e.setup || e.teardown) && <div className="text-[13px] text-[#888]">{[e.setup && `Setup from ${e.setup}`, e.teardown && `Teardown until ${e.teardown}`].filter(Boolean).join(' · ')}</div>}</>],
               ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]" aria-expanded={history} onClick={() => setHistory(h => !h)}>{history ? 'hide status history' : 'show status history'}</Button>
                 {history && <StatusHistory log={rel.log} now={e.status} />}</>],
@@ -533,8 +534,9 @@ export function EventDetail() {
 
           <div className="mt-[25px]">
             <PillTabs value={tab} onChange={t => openTab(t)} tabs={[
-              { key: 'details', label: 'Details' }, { key: 'docs', label: 'Docs', count: rel.docs?.length ?? 0 }, { key: 'discussion', label: 'Discussion', count: rel.discussions?.length ?? 0 },
-              { key: 'payments', label: 'Payments', count: rel.payments?.payments.filter(p => !p.deleted_at).length ?? 0 }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes', count: rel.notes?.length ?? 0 },
+              // Tripleseat shows a count only when there is something
+              { key: 'details', label: 'Details' }, { key: 'docs', label: 'Docs', count: rel.docs?.length || undefined }, { key: 'discussion', label: 'Discussion', count: rel.discussions?.length || undefined },
+              { key: 'payments', label: 'Payments', count: rel.payments?.payments.filter(p => !p.deleted_at).length || undefined }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes', count: rel.notes?.length || undefined },
               { key: 'log', label: 'Log' }, { key: 'menu', label: 'Menu Selections' },
             ]} />
             <div className="bg-white">
@@ -542,7 +544,7 @@ export function EventDetail() {
                 <SectionHead>Contacts</SectionHead>
                 <TwoCol left={<Fields rows={[['Account', acc ? <NameHover kind="account" id={acc.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc.name}</NameHover> : '—']]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span>{c ? <ContactCard id={c.id} /> : <span>—</span>}</div>} />
                 <SectionHead>Additional Details</SectionHead>
-                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', e.guaranteed ?? ''], ['Meal Periods', (e.meals ?? []).join(', ')], ['Lead Source', e.leadSource], ['Lead', e.leadId ? <LeadName id={e.leadId} /> : '']]} />}
+                <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', e.guaranteed ?? ''], ['Meal Periods', (e.meals ?? []).join(', ')], ['Lead Source', e.leadSources?.[0] ?? ''], ...(e.leadId ? [['Lead', <LeadName id={e.leadId} />] as [string, ReactNode]] : [])]} />}
                   right={<Fields labelWidth={160} rows={[['Owner', e.owner], ['Created On', e.created], ['Updated At', e.updated]]} />} />
                 <SectionHead>Financials</SectionHead>
                 <TwoCol left={<Fields rows={[
