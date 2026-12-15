@@ -11,8 +11,10 @@ export const errText = (x: unknown) =>
     : x instanceof Error ? x.message : String(x)
 
 /** Food picklists (the service styles) carry the "(X - Servers)" way of counting in their names; Linens,
- *  Beverages and the like don't. Serviceware is matched to a menu item through its style. */
-export const isFoodStyle = (name: string) => /\(\s*x\b/i.test(name)
+ *  Beverages and the like don't. Serviceware is matched to a menu item through its style. Tripleseat's
+ *  serviceware, guestware and table-setting picklists also count with "(X)"; they are not styles. */
+export const isFoodStyle = (name: string) =>
+  /\(\s*x\b/i.test(name) && !/ware\b|disposable|table setting|flat\s*\/\s*glass|beverages|snacks/i.test(name)
 
 /** GET a list and keep it; `null` while loading. `reload` fetches again. */
 export function useList<T>(path: string | null) {

@@ -1137,6 +1137,143 @@ async fn hardening_saved_filters_menu_selections() {
         0
     );
 
+    // Tripleseat-style lines: picklist and freehand lines (no catalog item), headings, sections, blank quantity.
+    let (s, e) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "name": "  ", "section": "equipment" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(e["error"]["fields"]["name"].is_string(), "{e}");
+    let (s, head) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "name": "Main Course - Buffet Style - 1 Station", "heading": true, "quantity": 5, "unit_price": 100 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{head}");
+    assert_eq!(
+        (
+            &head["quantity"],
+            head["unit_price"].as_i64(),
+            head["section"].as_str()
+        ),
+        (&Value::Null, Some(0), Some("food"))
+    );
+    let (s, kabab) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "name": "Beef Seekh kabab", "quantity": null, "unit_price": 700,
+                         "picklist": "Main Course - Buffet Style - (X - Station)", "style": "Main Course - Buffet Style - (X - Station)" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{kabab}");
+    assert_eq!(
+        (&kabab["quantity"], kabab["item_id"].as_i64()),
+        (&Value::Null, Some(0))
+    );
+    let (s, chafer) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "name": "Round chafer", "section": "equipment", "quantity": 2, "unit_price": 6500,
+                         "long_description": "(X) 6 Qt Round Chafer" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{chafer}");
+    assert_eq!(chafer["section"], "equipment");
+    // A change may rename the line; fields left out keep their value.
+    let (s, c2) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", chafer["id"]),
+            Some(json!({ "name": "Round chafer roll top", "quantity": 3, "unit_price": 6500 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{c2}");
+    assert_eq!(
+        (
+            c2["name"].as_str(),
+            c2["section"].as_str(),
+            c2["long_description"].as_str(),
+            c2["quantity"].as_i64()
+        ),
+        (
+            Some("Round chafer roll top"),
+            Some("equipment"),
+            Some("(X) 6 Qt Round Chafer"),
+            Some(3)
+        )
+    );
+    let (s, _) = t
+        .call(
+            Method::PUT,
+            &format!("/menu_selections/{}", chafer["id"]),
+            Some(json!({ "name": "", "quantity": 3 })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    // Lines keep the order they were added in until staff move them.
+    let order = |t: Value| -> Vec<i64> {
+        t.as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_i64().unwrap())
+            .collect()
+    };
+    let (h, k, c) = (
+        head["id"].as_i64().unwrap(),
+        kabab["id"].as_i64().unwrap(),
+        chafer["id"].as_i64().unwrap(),
+    );
+    assert_eq!(
+        order(t.get("/events/1011/menu_selections").await),
+        vec![h, k, c]
+    );
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections/order",
+            Some(json!({ "ids": [k, h] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(
+        order(t.get("/events/1011/menu_selections").await),
+        vec![k, h, c]
+    );
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections/order",
+            Some(json!({ "ids": [999_999] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    // The calculators only see Food items: not the heading, not the equipment line.
+    let food = t.get("/events/1011/catering").await;
+    let names: Vec<&str> = food["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["item"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["Beef Seekh kabab"], "{food}");
+    for m in [&head, &kabab, &chafer] {
+        let (s, _) = t
+            .call(
+                Method::DELETE,
+                &format!("/menu_selections/{}", m["id"]),
+                None,
+            )
+            .await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+    }
+
     // API reference is public and lists the newest routes.
     for p in ["/api/v1/docs", "/api/v1/openapi.json"] {
         let res = t

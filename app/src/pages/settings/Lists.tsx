@@ -153,13 +153,33 @@ export function Automations() {
 }
 
 /* ---------------- Picklists ---------------- */
-/* `picklist_category` records: data { updated_at }. */
+/* `picklist_category` records: data { updated_at, items? } (items copied from Tripleseat by backend/seed/import_picklists.py). */
+type PickItem = { name: string; price: number | null; quantity: number | null; long_description: string; category: string }
+const CATEGORY: Record<string, string> = { food: 'Food', beverage: 'Beverage', heading: 'Heading', misc: 'Delivery', service_reps: 'Service Reps', equipment: 'Equipment' }
+function PicklistItems({ items }: { items: PickItem[] }) {
+  if (!items.length) return <p className="px-[8px] py-[8px] text-[14px] text-muted">No items in this picklist.</p>
+  return (
+    <table aria-label="Picklist items" className="mb-[10px] w-full border-collapse text-[13px]">
+      <thead><tr>{['Qty.', 'Description', 'Price', 'Category', 'Alternate (Long) Description'].map(h => <th key={h} className="border-b border-line px-[8px] py-[5px] text-left font-bold text-heading">{h}</th>)}</tr></thead>
+      <tbody>{items.map((it, i) => (
+        <tr key={i} className="border-b border-line align-top">
+          <td className="w-[60px] px-[8px] py-[4px]">{it.quantity ?? ''}</td>
+          <td className={cx('px-[8px] py-[4px]', it.category === 'heading' ? 'font-bold underline' : 'font-medium')}>{it.name}</td>
+          <td className="w-[90px] px-[8px] py-[4px]">{it.price == null ? '' : `$${(it.price / 100).toFixed(2)}`}</td>
+          <td className="w-[110px] px-[8px] py-[4px]">{CATEGORY[it.category] ?? it.category}</td>
+          <td className="px-[8px] py-[4px] whitespace-pre-line text-muted">{it.long_description}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  )
+}
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 export function Picklists() {
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState('')
-  const recs = useRecords<{ updated_at?: string }>('picklist_category')
+  const recs = useRecords<{ updated_at?: string; items?: PickItem[] }>('picklist_category')
   const ed = useOpen<number>()
+  const shown = useOpen<number>()
   const act = useAct()
   const rows = (recs.rows ?? []).filter(r => r.name.toLowerCase().includes(applied.toLowerCase()))
   const now = () => new Date().toISOString()
@@ -181,13 +201,15 @@ export function Picklists() {
             <Fragment key={r.id}>
               <tr className={cx('border-b border-line', i % 2 === 0 && 'bg-[#f9f9f9]')}>
                 <td className="w-[50px] px-[8px] py-[8px] align-top text-heading"><FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="cursor-move text-[13px]" /></td>
-                <td className="w-[930px] px-[8px] py-[8px] align-top">{r.name}</td>
+                <td className="w-[930px] px-[8px] py-[8px] align-top"><a href="#" aria-expanded={shown.open === r.id} onClick={e => { e.preventDefault(); shown.toggle(r.id) }}>{r.name}</a>
+                  {r.data.items && <span className="ml-[8px] text-[12px] text-muted">{r.data.items.length} item{r.data.items.length === 1 ? '' : 's'}</span>}</td>
                 <td className="w-[240px] px-[8px] py-[8px] align-top">1</td>
                 <td className="px-[8px] py-[8px] align-top">{fmtDay(r.data.updated_at ?? r.created_at)}</td>
                 <td className="px-[8px] py-[4px] text-right"><GearMenu label={`${r.name} options`} items={['Edit', 'Delete']} onSelect={i => i === 'Edit' ? ed.toggle(r.id) : confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></td>
               </tr>
+              {shown.open === r.id && <tr><td colSpan={5} className="px-[8px]"><PicklistItems items={r.data.items ?? []} /></td></tr>}
               {(ed.open === r.id || act.errFor(`r${r.id}`)) && <tr><td colSpan={5}><ErrLine err={act.errFor(`r${r.id}`)} />
-                {ed.open === r.id && <InlineEdit label={`Edit ${r.name}`} fields={[{ name: 'name', label: 'Name', value: r.name }]} onClose={ed.close} onSave={v => recs.update(r, { name: v.name, data: { updated_at: now() } })} />}</td></tr>}
+                {ed.open === r.id && <InlineEdit label={`Edit ${r.name}`} fields={[{ name: 'name', label: 'Name', value: r.name }]} onClose={ed.close} onSave={v => recs.update(r, { name: v.name, data: { ...r.data, updated_at: now() } })} />}</td></tr>}
             </Fragment>
           ))}</tbody>
         </table>

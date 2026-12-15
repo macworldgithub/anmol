@@ -2893,7 +2893,7 @@
     "tags": [
      "events"
     ],
-    "summary": "Menu items selected for an event",
+    "summary": "Menu lines of an event (all sections)",
     "operationId": "get_events_id_menu_selections",
     "responses": {
      "200": {
@@ -2933,7 +2933,7 @@
     "tags": [
      "events"
     ],
-    "summary": "Add a menu item to an event",
+    "summary": "Add a menu line to an event: a menu item (item_id), a picklist or freehand line (name) or a heading, in a section (food, beverage, misc, service_reps, equipment)",
     "operationId": "post_events_id_menu_selections",
     "responses": {
      "200": {
@@ -2942,6 +2942,52 @@
      "201": {
       "description": "Created"
      },
+     "204": {
+      "description": "No content"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events/{id}/menu_selections/order": {
+   "post": {
+    "tags": [
+     "events"
+    ],
+    "summary": "Put an event's menu lines in a new order: { ids: [...] }",
+    "operationId": "post_events_id_menu_selections_order",
+    "responses": {
      "204": {
       "description": "No content"
      },
@@ -4067,7 +4113,7 @@
     "tags": [
      "menu_selections"
     ],
-    "summary": "Change quantity, price, notes, style, item guest count, made-on-site or packaging of a menu selection",
+    "summary": "Change a menu line: name, section, quantity (null: blank), price, long description, notes, style, item guest count, made-on-site or packaging",
     "operationId": "put_menu_selections_id",
     "responses": {
      "200": {

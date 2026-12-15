@@ -1,4 +1,7 @@
-//! Menu selections per event (the event's "Menu Selections" tab). Items come from Settings > Menus > Items.
+//! Menu selections per event (the event's "Menu Selections" tab), laid out like Tripleseat's: lines in five
+//! sections (Food, Beverage, Misc Items/ Delivery Fees, Service Reps, Equipment). A line comes from Settings >
+//! Menus > Items (`item_id`), from a picklist ("Add from Menu", `picklist`), or is typed in ("Add Freehand").
+//! Heading lines only carry a title. The calculators below use the Food section's items only.
 //! `GET /events/{id}/serviceware` fills the serviceware templates for those items (see `crate::serviceware`);
 //! `GET /events/{id}/catering` works out how much of each item to send (see `crate::catering`).
 
@@ -6,7 +9,7 @@ use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use axum_extra::extract::Query;
 use bson::{Bson, Document, doc};
@@ -26,17 +29,48 @@ use crate::{
     state::AppState,
 };
 
+/// The part of the menu a line belongs to (Tripleseat's line item components).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Section {
+    #[default]
+    Food,
+    Beverage,
+    /// "Misc Items/ Delivery Fees"
+    Misc,
+    ServiceReps,
+    Equipment,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MenuSelection {
     pub id: i64,
     pub event_id: i64,
-    /// Settings record (section `menu_item`) the selection was made from.
+    /// Settings record (section `menu_item`) the line was made from; 0 for picklist and freehand lines.
+    #[serde(default)]
     pub item_id: i64,
+    /// What the line says (Tripleseat's Description); staff may change it.
     pub name: String,
-    pub quantity: i32,
+    #[serde(default)]
+    pub section: Section,
+    /// A title row such as "Appetizer - Buffet Style - 2 Stations": no quantity or price.
+    #[serde(default)]
+    pub heading: bool,
+    /// Blank (None) as on a picklist line nobody has counted yet.
+    #[serde(default)]
+    pub quantity: Option<i32>,
     /// Cents per unit.
     pub unit_price: i64,
     pub notes: String,
+    /// Tripleseat's "Alternate (Long) Description". For Food items the sync writes the calculated amounts instead.
+    #[serde(default)]
+    pub long_description: String,
+    /// Picklist the line was added from ('' when none).
+    #[serde(default)]
+    pub picklist: String,
+    /// Order within its section (staff drag lines like in Tripleseat); ties fall back to the id.
+    #[serde(default)]
+    pub position: i64,
     /// Service style: a food picklist such as "Appetizer - Butler Style - (X - Servers)". It decides which
     /// serviceware templates apply. Empty: no serviceware.
     #[serde(default)]
@@ -59,6 +93,7 @@ pub struct MenuSelection {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/events/{id}/menu_selections", get(list).post(create))
+        .route("/events/{id}/menu_selections/order", post(order))
         .route("/events/{id}/serviceware", get(serviceware))
         .route("/serviceware/preview", get(preview))
         .route("/events/{id}/catering", get(catering))
@@ -92,22 +127,65 @@ async fn list(
             &st.db,
             "menu_selections",
             doc! { "event_id": id },
-            doc! { "id": 1 },
+            doc! { "position": 1, "id": 1 },
         )
         .await?,
     ))
 }
 
 #[derive(Deserialize)]
+struct Order {
+    ids: Vec<i64>,
+}
+
+/// Puts the given lines of the event in this order (the rest keep theirs).
+async fn order(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+    Json(o): Json<Order>,
+) -> AppResult<StatusCode> {
+    editable_event(&st, &u, id).await?;
+    let coll = st.db.collection::<Document>("menu_selections");
+    for (i, mid) in o.ids.iter().enumerate() {
+        let r = coll
+            .update_one(
+                doc! { "id": mid, "event_id": id },
+                doc! { "$set": { "position": i as i64 + 1 } },
+            )
+            .await?;
+        if r.matched_count == 0 {
+            return Err(AppError::field(
+                "ids",
+                "has a line that is not on this event",
+            ));
+        }
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// New or changed line. On a change, the fields that are `Option`s keep their value when left out.
+#[derive(Deserialize)]
 struct SelectionInput {
     #[serde(default)]
     item_id: Option<i64>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    section: Option<Section>,
+    #[serde(default)]
+    heading: Option<bool>,
+    /// Left out: 1. `null`: blank.
     #[serde(default = "one")]
-    quantity: i32,
+    quantity: Option<i32>,
     #[serde(default)]
     unit_price: i64,
     #[serde(default)]
     notes: String,
+    #[serde(default)]
+    long_description: Option<String>,
+    #[serde(default)]
+    picklist: Option<String>,
     #[serde(default)]
     style: String,
     #[serde(default)]
@@ -117,19 +195,31 @@ struct SelectionInput {
     #[serde(default)]
     packaging: food::Packaging,
 }
-fn one() -> i32 {
-    1
+fn one() -> Option<i32> {
+    Some(1)
 }
 
 fn validate(s: &SelectionInput) -> AppResult<()> {
     let mut e = Errors::default();
-    if !(1..=100_000).contains(&s.quantity) {
+    if s.quantity.is_some_and(|q| !(1..=100_000).contains(&q)) {
         e.add("quantity", "must be between 1 and 100000");
     }
     if s.unit_price < 0 {
         e.add("unit_price", "can't be negative");
     }
+    if let Some(n) = &s.name {
+        if n.trim().is_empty() {
+            e.add("name", "can't be blank");
+        }
+        e.max_len("name", n, 500);
+    }
     e.max_len("notes", &s.notes, 2000);
+    if let Some(l) = &s.long_description {
+        e.max_len("long_description", l, 5000);
+    }
+    if let Some(p) = &s.picklist {
+        e.max_len("picklist", p, 200);
+    }
     e.max_len("style", &s.style, 200);
     if s.guest_count.is_some_and(|g| !(1..=100_000).contains(&g)) {
         e.add("guest_count", "must be between 1 and 100000");
@@ -145,24 +235,55 @@ async fn create(
 ) -> AppResult<(StatusCode, Json<MenuSelection>)> {
     editable_event(&st, &u, id).await?;
     validate(&s)?;
-    let item_id = s
-        .item_id
-        .ok_or_else(|| AppError::field("item_id", "can't be blank"))?;
-    let item = st
+    let typed = s
+        .name
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_string();
+    let (item_id, name) = match s.item_id {
+        Some(item_id) => {
+            let item = st
+                .db
+                .collection::<Document>("settings_records")
+                .find_one(doc! { "id": item_id, "section": "menu_item", "deleted_at": null })
+                .await?
+                .ok_or_else(|| {
+                    AppError::field("item_id", "refers to a menu item that does not exist")
+                })?;
+            let listed = item.get_str("name").unwrap_or_default().to_string();
+            (item_id, if typed.is_empty() { listed } else { typed })
+        }
+        None if typed.is_empty() => return Err(AppError::field("name", "can't be blank")),
+        None => (0, typed),
+    };
+    let heading = s.heading.unwrap_or(false);
+    let last = st
         .db
-        .collection::<Document>("settings_records")
-        .find_one(doc! { "id": item_id, "section": "menu_item", "deleted_at": null })
-        .await?
-        .ok_or_else(|| AppError::field("item_id", "refers to a menu item that does not exist"))?;
+        .collection::<Document>("menu_selections")
+        .find_one(doc! { "event_id": id })
+        .sort(doc! { "position": -1 })
+        .await?;
+    let position = last.and_then(|d| d.get_i64("position").ok()).unwrap_or(0) + 1;
     let now = Utc::now();
     let m = MenuSelection {
         id: next_id(&st.db, "menu_selections").await?,
         event_id: id,
         item_id,
-        name: item.get_str("name").unwrap_or_default().to_string(),
-        quantity: s.quantity,
-        unit_price: s.unit_price,
+        name,
+        section: s.section.unwrap_or_default(),
+        heading,
+        quantity: if heading { None } else { s.quantity },
+        unit_price: if heading { 0 } else { s.unit_price },
         notes: s.notes.trim().to_string(),
+        long_description: s
+            .long_description
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
+        picklist: s.picklist.as_deref().unwrap_or_default().trim().to_string(),
+        position,
         style: s.style.trim().to_string(),
         guest_count: s.guest_count,
         mos: s.mos,
@@ -174,13 +295,17 @@ async fn create(
         .collection::<MenuSelection>("menu_selections")
         .insert_one(&m)
         .await?;
+    let what = match m.quantity {
+        Some(q) if !m.heading => format!("{q} x {}", m.name),
+        _ => m.name.clone(),
+    };
     activity::log(
         &st,
         Some(&u),
         Kind::Event,
         id,
         "updated",
-        format!("added {} x {} to the menu", m.quantity, m.name),
+        format!("added {what} to the menu"),
         vec![],
     )
     .await?;
@@ -204,8 +329,23 @@ async fn update(
     let mut m = find(&st, id).await?;
     editable_event(&st, &u, m.event_id).await?;
     validate(&s)?;
-    m.quantity = s.quantity;
-    m.unit_price = s.unit_price;
+    if let Some(n) = &s.name {
+        m.name = n.trim().to_string();
+    }
+    if let Some(x) = s.section {
+        m.section = x;
+    }
+    if let Some(h) = s.heading {
+        m.heading = h;
+    }
+    if let Some(l) = &s.long_description {
+        m.long_description = l.trim().to_string();
+    }
+    if let Some(p) = &s.picklist {
+        m.picklist = p.trim().to_string();
+    }
+    m.quantity = if m.heading { None } else { s.quantity };
+    m.unit_price = if m.heading { 0 } else { s.unit_price };
     m.notes = s.notes.trim().to_string();
     m.style = s.style.trim().to_string();
     m.guest_count = s.guest_count;
@@ -216,18 +356,22 @@ async fn update(
         .collection::<MenuSelection>("menu_selections")
         .replace_one(doc! { "id": id }, &m)
         .await?;
+    let what = match m.quantity {
+        _ if m.heading => format!("changed {}", m.name),
+        Some(q) => format!("changed {} to {q} at {} each", m.name, money(m.unit_price)),
+        None => format!(
+            "changed {} to no quantity at {} each",
+            m.name,
+            money(m.unit_price)
+        ),
+    };
     activity::log(
         &st,
         Some(&u),
         Kind::Event,
         m.event_id,
         "updated",
-        format!(
-            "changed {} to {} at {} each",
-            m.name,
-            m.quantity,
-            money(m.unit_price)
-        ),
+        what,
         vec![],
     )
     .await?;
@@ -266,23 +410,32 @@ async fn serviceware(
     Path(id): Path<i64>,
 ) -> AppResult<Json<ware::Report>> {
     let guests = event_guests(&st, id).await?;
-    let picks: Vec<ware::Pick> = find_all::<MenuSelection>(
+    let picks: Vec<ware::Pick> = food_lines(&st, id)
+        .await?
+        .into_iter()
+        .map(|m| ware::Pick {
+            id: m.id,
+            item: m.name,
+            style: m.style,
+            guests: m.guest_count.map(i64::from),
+        })
+        .collect();
+    let (templates, rules) = ware_setup(&st).await?;
+    Ok(Json(ware::report(guests, &picks, &templates, &rules)))
+}
+
+/// The event's Food items (not headings, not the other sections): what the calculators work on.
+async fn food_lines(st: &AppState, event_id: i64) -> AppResult<Vec<MenuSelection>> {
+    Ok(find_all::<MenuSelection>(
         &st.db,
         "menu_selections",
-        doc! { "event_id": id },
-        doc! { "id": 1 },
+        doc! { "event_id": event_id },
+        doc! { "position": 1, "id": 1 },
     )
     .await?
     .into_iter()
-    .map(|m| ware::Pick {
-        id: m.id,
-        item: m.name,
-        style: m.style,
-        guests: m.guest_count.map(i64::from),
-    })
-    .collect();
-    let (templates, rules) = ware_setup(&st).await?;
-    Ok(Json(ware::report(guests, &picks, &templates, &rules)))
+    .filter(|m| m.section == Section::Food && !m.heading)
+    .collect())
 }
 
 /// The templates and count rules in use (Settings > Serviceware), in their settings order.
@@ -368,23 +521,18 @@ async fn catering(
     Path(id): Path<i64>,
 ) -> AppResult<Json<food::Report>> {
     let guests = event_guests(&st, id).await?;
-    let picks: Vec<food::Pick> = find_all::<MenuSelection>(
-        &st.db,
-        "menu_selections",
-        doc! { "event_id": id },
-        doc! { "id": 1 },
-    )
-    .await?
-    .into_iter()
-    .map(|m| food::Pick {
-        id: m.id,
-        item: m.name,
-        style: m.style,
-        guests: m.guest_count.map(i64::from),
-        mos: m.mos,
-        packaging: m.packaging,
-    })
-    .collect();
+    let picks: Vec<food::Pick> = food_lines(&st, id)
+        .await?
+        .into_iter()
+        .map(|m| food::Pick {
+            id: m.id,
+            item: m.name,
+            style: m.style,
+            guests: m.guest_count.map(i64::from),
+            mos: m.mos,
+            packaging: m.packaging,
+        })
+        .collect();
     let (items, rules) = food_setup(&st).await?;
     Ok(Json(food::report(guests, &picks, &items, &rules)))
 }

@@ -16,13 +16,8 @@ import {
   accountById, contactById, type EventRow, initials, longDate, money, shortDate,
 } from '../data/seed'
 import { BRAND } from '../brand'
-import { ApiError, del, post, put } from '../api/client'
-import { InlineEdit, type EditField } from './settings/common'
-import { isFoodStyle } from '../api/settings'
-import { ServicewarePanel, type WareReport } from './EventServiceware'
-import { CateringPanel, type CateringReport } from './EventCatering'
-import { PACKAGING, type Packaging } from '../data/catering'
-import { styleMismatches } from '../data/styleOfService'
+import { ApiError, del, post } from '../api/client'
+import { MenuSelections } from './EventMenu'
 import { customField, fmt12, fmtShortStamp, me, parseDate, parseMoney, refresh } from '../api/store'
 import { DateInput } from '../components/pickers'
 import {
@@ -253,89 +248,6 @@ function DocsTab({ rel, total, due }: { rel: Related; total: number; due: number
     </div>
   )
 }
-type MenuSel = { id: number; item_id: number; name: string; quantity: number; unit_price: number; notes: string; style: string; guest_count: number | null; mos: boolean; packaging: Packaging }
-/** Menu items picked for an event (Settings > Menus > Items), with quantity and price. An item's service style
- *  (a food picklist such as "Appetizer - Butler Style - (X - Servers)") picks the Excel row for the food amounts
- *  and brings in its serviceware; both are worked out below. */
-function MenuTab({ eventId, cf }: { eventId: number; cf?: Record<string, unknown> }) {
-  const [rows, reload] = useApi<MenuSel[]>(`/events/${eventId}/menu_selections`)
-  const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
-  const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
-  const [items] = useApi<{ id: number; name: string }[]>('/settings/records/menu_item')
-  const [picklists] = useApi<{ name: string }[]>('/settings/records/picklist_category')
-  const [open, setOpen] = useState<number | 'new' | null>(null)
-  const [err, setErr] = useState('')
-  const list = rows ?? []
-  const total = list.reduce((t, r) => t + r.quantity * r.unit_price, 0)
-  const changed = () => { reload(); reloadWare(); reloadFood() }
-  const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
-  const clashes = styleMismatches(list, cf)
-  const fields = (r?: MenuSel): EditField[] => [
-    ...(r ? [] : [{ name: 'item', label: 'Item', type: 'select' as const, options: (items ?? []).map(i => i.name) }]),
-    { name: 'style', label: 'Service style', type: 'select', value: r?.style ?? '',
-      options: [['', 'None'], ...styles, ...(r?.style && !styles.includes(r.style) ? [r.style] : [])] },
-    { name: 'guest_count', label: 'Guests for this item (blank: all)', type: 'number', value: r?.guest_count ? String(r.guest_count) : '' },
-    { name: 'packaging', label: 'Packed in', type: 'select', value: r?.packaging ?? 'tray', options: PACKAGING },
-    { name: 'mos', label: 'Made on site (send the raw ingredients)', type: 'checkbox', value: r?.mos ?? false },
-    { name: 'quantity', label: 'Quantity', type: 'number', value: String(r?.quantity ?? '') },
-    { name: 'unit_price', label: 'Price each', value: r ? (r.unit_price / 100).toFixed(2) : '' },
-    { name: 'notes', label: 'Notes', value: r?.notes ?? '' },
-  ]
-  const body = (v: Record<string, string>) => ({
-    quantity: Number(v.quantity) || 1, unit_price: parseMoney(v.unit_price), notes: v.notes,
-    style: v.style, guest_count: v.guest_count.trim() ? Number(v.guest_count) : null,
-    packaging: v.packaging || 'tray', mos: v.mos === 'on',
-  })
-  const add = (v: Record<string, string>) => post(`/events/${eventId}/menu_selections`, {
-    item_id: Number(items?.find(i => i.name === v.item)?.id) || null, ...body(v),
-  }).then(changed)
-  const edit = (r: MenuSel) => (v: Record<string, string>) => put(`/menu_selections/${r.id}`, body(v)).then(changed)
-  const remove = (r: MenuSel) => { setErr(''); void del(`/menu_selections/${r.id}`).then(changed).catch(x => setErr(x instanceof Error ? x.message : String(x))) }
-  return (
-    <div className="p-[15px]">
-      <div className="mb-[10px] flex justify-end"><Button size="sm" onClick={() => setOpen('new')}><FontAwesomeIcon icon={faPlus} />Add Menu Item</Button></div>
-      {open === 'new' && <InlineEdit label="New menu item" onClose={() => setOpen(null)} onSave={add} fields={fields()} />}
-      {err && <p role="alert" className="mb-[8px] text-[13px] text-[#a94442]">{err}</p>}
-      {clashes.length > 0 && (
-        <div role="status" className="mb-[10px] rounded-[3px] border border-[#faebcc] bg-[#fcf8e3] px-[12px] py-[8px] text-[13px] text-[#8a6d3b]">
-          <b>Style of Service check:</b> {clashes.length === 1 ? 'one menu item uses' : `${clashes.length} menu items use`} a style the event's Style of Service doesn't list.
-          <ul className="mt-[4px] list-disc pl-[18px]">{clashes.map(c => <li key={c.item + c.course}>{c.item}: menu says <b>{c.menu}</b>, event's {c.course} says <b>{c.event.join(', ')}</b></li>)}</ul>
-          <div className="mt-[4px]">The amounts follow each menu item's style. Change the item's style or the event's Style of Service so they agree.</div>
-        </div>
-      )}
-      {rows && list.length === 0 ? <p className="text-[14px]">No menu selections have been made for this event.</p> : list.length > 0 && (
-        <table className="w-full text-[14px]">
-          <thead><tr className="text-left">{['Item', 'Qty', 'Price', 'Total', 'Notes', ''].map(h => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
-          <tbody>
-            {list.map(r => [
-              <tr key={r.id} className="border-b border-line">
-                <td className="p-2">{r.name}
-                  {(r.style || r.guest_count || r.mos || r.packaging !== 'tray') && <div className="text-[12px] text-muted">{[
-                    r.style, r.guest_count ? `for ${r.guest_count} guests` : '', r.mos ? 'made on site' : '',
-                    r.packaging && r.packaging !== 'tray' ? PACKAGING.find(p => p[0] === r.packaging)?.[1].toLowerCase() : '',
-                  ].filter(Boolean).join(' · ')}</div>}
-                </td>
-                <td className="p-2">{r.quantity}</td><td className="p-2">{money(r.unit_price / 100)}</td>
-                <td className="p-2">{money(r.quantity * r.unit_price / 100)}</td><td className="p-2">{r.notes}</td>
-                <td className="p-2 text-right whitespace-nowrap">
-                  <button aria-label={`Edit ${r.name}`} className="mr-[10px] cursor-pointer text-muted" onClick={() => setOpen(o => (o === r.id ? null : r.id))}><FontAwesomeIcon icon={faPen} /></button>
-                  <button aria-label={`Remove ${r.name}`} className="cursor-pointer text-muted" onClick={() => remove(r)}><FontAwesomeIcon icon={faXmark} /></button>
-                </td>
-              </tr>,
-              open === r.id && (
-                <tr key={`${r.id}-edit`}><td colSpan={6}><InlineEdit label={`Edit ${r.name}`} onClose={() => setOpen(null)} onSave={edit(r)} fields={fields(r)} /></td></tr>
-              ),
-            ])}
-            <tr className="font-bold"><td className="p-2" colSpan={3}>Menu Total</td><td className="p-2">{money(total / 100)}</td><td colSpan={2} /></tr>
-          </tbody>
-        </table>
-      )}
-      <CateringPanel report={food} />
-      <ServicewarePanel report={ware} />
-    </div>
-  )
-}
-
 /** Customer-facing documents get a Share button; internal sheets do not (as on the reference event). */
 const DOC_SHAREABLE = new Set(['Agreement', 'Event Order', 'Invoice', 'Proposal'])
 
@@ -586,7 +498,7 @@ export function EventDetail() {
               {tab === 'tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
-              {tab === 'menu' && <MenuTab eventId={e.id} cf={e.cf} />}
+              {tab === 'menu' && <MenuSelections eventId={e.id} guests={e.guests ?? 0} cf={e.cf} />}
             </div>
           </div>
         </>}
