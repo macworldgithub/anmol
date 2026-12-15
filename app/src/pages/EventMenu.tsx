@@ -421,15 +421,14 @@ function AddFromMenu({ eventId, section, guests, picklists, catalog, onClose, on
           {q && <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="absolute top-[18px] right-[28px] cursor-pointer text-[13px] text-muted"><FontAwesomeIcon icon={faXmark} /></button>}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-[12px]">
-          {loading ? <p className="text-[14px] text-muted">Loading…</p> : lists.map((l, li) => {
-            const shown = l.items.map((it, i) => ({ it, k: `${l.key}:${i}` })).filter(x => hit(x.it))
-            if (!shown.length) return null
+          {loading ? <p className="text-[14px] text-muted">Loading…</p> : lists.map(l => ({ l, shown: l.items.map((it, i) => ({ it, k: `${l.key}:${i}` })).filter(x => hit(x.it)) }))
+            .filter(v => v.shown.length).map(({ l, shown }, li, vis) => {
             const total = l.items.filter((_, i) => sel[`${l.key}:${i}`]).length
             const visible = shown.filter(x => sel[x.k]).length
             const extra = total ? (total > visible ? `(${total} selected total, ${total - visible} hidden by search)` : `(${total} selected)`) : ''
             const isOpen = opened.has(l.key) || words.length > 0
             const all = shown.every(x => sel[x.k])
-            const head = showHeads && (li === 0 || lists[li - 1].group !== l.group) ? <div className="mt-[8px] mb-[4px] text-[13px] font-bold tracking-wide text-muted uppercase">{l.group === 'menu' ? 'Menu Items' : 'Picklist Items'}</div> : null
+            const head = showHeads && (li === 0 || vis[li - 1].l.group !== l.group) ? <div className="mt-[8px] mb-[4px] text-[13px] font-bold tracking-wide text-muted uppercase">{l.group === 'menu' ? 'Menu Items' : 'Picklist Items'}</div> : null
             return (
               <div key={l.key}>
                 {head}
