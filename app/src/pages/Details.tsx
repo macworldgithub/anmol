@@ -6,7 +6,7 @@ import {
   faGear, faCaretDown, faEye, faPen, faUser, faStar, faPhone, faEnvelope as faEnvelopeSolid, faPlus, faCircleQuestion,
 } from '@fortawesome/free-solid-svg-icons'
 import { faClock, faCalendar, faEnvelope, faLightbulb, faFilePdf as faFilePdfRegular } from '@fortawesome/free-regular-svg-icons'
-import { Avatar, Button, Dropdown, MenuItem, StatusBadge, StatusLetter, STATUS_COLOR } from '../components/ui'
+import { Avatar, Button, Dropdown, MenuItem, StatusBadge, StatusLetter, STATUS_COLOR, type Status } from '../components/ui'
 import {
   AttachedFiles, Chip, EditActions, EventsTable, NameHover, Pager, usePaged, Fields, InfoAlert, PillTabs, SectionHead, TwoCol, cx, eventsForContact, thCls,
 } from '../components/kit'
@@ -23,7 +23,8 @@ import { ServicewarePanel, type WareReport } from './EventServiceware'
 import { CateringPanel, type CateringReport } from './EventCatering'
 import { PACKAGING, type Packaging } from '../data/catering'
 import { styleMismatches } from '../data/styleOfService'
-import { customField, fmt12, me, parseDate, parseMoney, refresh } from '../api/store'
+import { customField, fmt12, fmtShortStamp, me, parseDate, parseMoney, refresh } from '../api/store'
+import { DateInput } from '../components/pickers'
 import {
   fmtSlash, fmtStamp, toDiscussionRow, useApi,
   type ApiActivity, type ApiDiscussion, type ApiDocument, type ApiNote, type ApiPayment, type ApiPayments, type ApiTaskRow, type Subject,
@@ -114,8 +115,8 @@ function LogTab({ rel }: { rel: Related }) {
   )
 }
 
-function TasksTab({ rel }: { rel: Related }) {
-  const [adding, setAdding] = useState(false)
+function TasksTab({ rel, startAdding = false }: { rel: Related; startAdding?: boolean }) {
+  const [adding, setAdding] = useState(startAdding)
   const tasks = rel.tasks ?? []
   const save = (v: Record<string, string>) => post('/tasks', {
     body: v.body, due_date: parseDate(v.due_date), priority: v.priority, assigned_to: me?.id ?? null,
@@ -338,9 +339,9 @@ function MenuTab({ eventId, cf }: { eventId: number; cf?: Record<string, unknown
 /** Customer-facing documents get a Share button; internal sheets do not (as on the reference event). */
 const DOC_SHAREABLE = new Set(['Agreement', 'Event Order', 'Invoice', 'Proposal'])
 
-function DiscussionTab({ rel, newLabel }: { rel: Related; newLabel: string }) {
+function DiscussionTab({ rel, newLabel, startAdding = false }: { rel: Related; newLabel: string; startAdding?: boolean }) {
   const [seg, setSeg] = useState('guest')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(startAdding)
   const opts = [['guest', 'Guest'], ['staff', 'Staff'], ['pending', 'Pending'], ['drafts', 'Drafts']]
   const all = rel.discussions ?? []
   const rows = all.filter(d => seg === 'pending' ? d.state === 'pending' : seg === 'drafts' ? d.state === 'draft' : d.state === 'sent' && d.audience === seg).map(d => toDiscussionRow(d))
@@ -390,13 +391,110 @@ function LeadName({ id }: { id: number }) {
   return <Link to={`/leads/${id}`}><span className="mr-[4px] rounded-[2px] bg-rv-chip px-[4px] text-[10px] font-bold text-rv-chip-text">L</span>{lead ? `${lead.first_name} ${lead.last_name}`.trim() : `Lead #${id}`}</Link>
 }
 
+const STATUS_OF: Record<string, Status> = { Pending: 'pending', Prospect: 'prospect', Tentative: 'tentative', Definite: 'definite', Closed: 'closed', Lost: 'lost', Waitlist: 'waitlist', 'Wait List': 'waitlist' }
+
+/** Status history under "Status", as Tripleseat lists it: newest first ("Prospect to Tentative on 11/29/2026 at 4:16 pm
+ *  by …"), ending with the status the event started with. Built from the event's log. */
+function StatusHistory({ log, now }: { log: ApiActivity[] | null; now: Status }) {
+  if (!log) return <div className="mt-[6px] text-[13px] text-muted">Loading…</div>
+  const at = (iso: string) => { const [d, t, ap] = fmtShortStamp(iso).split(' '); return <> on <strong>{d}</strong> at <strong>{t} {ap}</strong></> }
+  const sorted = [...log].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const changes = sorted.flatMap(a => {
+    const m = a.action === 'status_changed' ? /from (.+) to (.+)$/.exec(a.summary) : null
+    const from = m ? STATUS_OF[m[1]] : undefined, to = m ? STATUS_OF[m[2]] : undefined
+    return from && to ? [{ a, from, to }] : []
+  })
+  const start = sorted.findLast(a => a.action === 'created' || a.action === 'copied')
+  const first: Status = changes.length ? changes[changes.length - 1].from : now
+  const badge = (s: Status) => <StatusBadge status={s} className="mx-[2px]" />
+  return (
+    <div className="mt-[6px] space-y-[4px] text-[12px] text-[#777]" aria-label="Status history">
+      {changes.map(({ a, from, to }) => <div key={a.id}>{badge(from)} to {badge(to)}{at(a.created_at)} by {a.actor_name}</div>)}
+      <div>{badge(first)}{start && <>{at(start.created_at)} by {start.actor_name}</>}</div>
+    </div>
+  )
+}
+
+type EventDialog = { kind: 'copy'; sameBooking: boolean } | { kind: 'delete' }
+
+/** The event page's Copy / Copy this Event to this Booking / Delete windows. */
+function EventActionDialog({ e, what, onClose }: { e: EventRow; what: EventDialog; onClose: () => void }) {
+  const nav = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const booking = BOOKINGS.find(b => b.id === e.bookingId)
+  const title = what.kind === 'delete' ? 'Delete Event' : what.sameBooking ? 'Copy this Event to this Booking' : 'Copy Event'
+  const submit = async (ev: React.FormEvent<HTMLFormElement>) => {
+    ev.preventDefault()
+    const date = parseDate(String(new FormData(ev.currentTarget).get('event_date') ?? ''))
+    setBusy(true); setErr('')
+    try {
+      if (what.kind === 'delete') {
+        await del(`/events/${e.id}`)
+        await refresh(); nav('/events')
+        return
+      }
+      if (!date) { setErr('Event Date is invalid'); setBusy(false); return }
+      const copy = await post<{ id: number }>(`/events/${e.id}/copy`, { event_date: date, same_booking: what.sameBooking })
+      await refresh(); nav(`/events/${copy.id}`); onClose()
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x)); setBusy(false)
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[120px]" onClick={() => !busy && onClose()}>
+      <form role="dialog" aria-label={title} onSubmit={submit} onClick={x => x.stopPropagation()} className="w-[480px] rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
+        <header className="flex items-center justify-between border-b border-line px-[15px] py-[12px]">
+          <h2 className="text-[18px] leading-[22px]">{title}</h2>
+          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer text-[16px] text-icon"><FontAwesomeIcon icon={faXmark} /></button>
+        </header>
+        <div className="space-y-[10px] px-[15px] py-[14px] text-[14px]">
+          {what.kind === 'delete' ? <>
+            <p>Are you sure you want to delete <b>{e.name}</b>?</p>
+            <p className="text-muted">It is removed from the event lists, the calendar and its booking. It is not removed from Tripleseat.</p>
+          </> : <>
+            <p>Makes a new event named <b>Copy of {e.name}</b> with the same details, contact, areas, financials, custom fields and Style of Service. Its status starts as Prospect.</p>
+            <div className="flex items-center gap-[10px]"><span className="w-[90px] font-bold text-heading">Event Date</span>
+              <DateInput name="event_date" defaultValue={`${+e.date.slice(5, 7)}/${+e.date.slice(8, 10)}/${e.date.slice(0, 4)}`} width={200} /></div>
+            <p className="text-muted">{what.sameBooking ? <>The copy is added to the booking <b>{booking?.name ?? e.name}</b>.</> : 'A new booking is made for the copy.'}</p>
+          </>}
+          {err && <p role="alert" className="text-[#a94442]">{err}</p>}
+        </div>
+        <footer className="flex justify-end gap-[8px] border-t border-line p-[12px]">
+          <Button type="button" variant="white" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy} className={what.kind === 'delete' ? 'border-[#d43f3a] bg-[#d9534f]' : undefined}>{busy ? 'Working…' : what.kind === 'delete' ? 'Delete' : 'Copy'}</Button>
+        </footer>
+      </form>
+    </div>
+  )
+}
+
+const NOT_IN_EVENTDESK = {
+  'Show on public calendar': 'EventDesk has no public calendar yet',
+  'Guest Portal': 'The Guest Portal is not part of EventDesk yet',
+  'Guest Portal Links': 'The Guest Portal is not part of EventDesk yet',
+}
+
 /* ---------- Event ---------- */
 export function EventDetail() {
   const { id } = useParams()
   const e = EVENTS.find(x => String(x.id) === id)
+  const nav = useNavigate()
   const [tab, setTab] = useState('details')
+  const [startAdding, setStartAdding] = useState(false)
+  const [history, setHistory] = useState(false)
+  const [dialog, setDialog] = useState<EventDialog | null>(null)
   const rel = useRelated(e ? { kind: 'events', id: e.id } : null)
   if (!e) return <NotFound what="Event" />
+  const openTab = (t: string, adding = false) => { setTab(t); setStartAdding(adding) }
+  const onAction = (a: string) => {
+    if (a === 'Share') openTab('discussion', true)
+    else if (a === 'Add Task') openTab('tasks', true)
+    else if (a === 'Copy') setDialog({ kind: 'copy', sameBooking: false })
+    else if (a === 'Copy this Event to this Booking') setDialog({ kind: 'copy', sameBooking: true })
+    else if (a === 'Add new Event to this Booking') nav(`/events/new?booking_id=${e.bookingId ?? ''}&start_date=${e.date}`)
+    else if (a === 'Delete') setDialog({ kind: 'delete' })
+  }
   // An event may have no contact yet (e.g. created through the API); show blanks instead of failing.
   const c = contactById(e.contactId)
   const acc = c ? accountById(c.accountId) : undefined
@@ -418,20 +516,23 @@ export function EventDetail() {
       <DetailGrid
         main={<>
           <section className="mt-[10px] bg-white p-[10px]">
-            <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} actions={['Share', 'Show on public calendar', 'Guest Portal', 'Guest Portal Links', 'Add Task', 'Copy', '-', 'Booking Actions', 'Add new Event to this Booking', 'Copy this Event to this Booking', '-', 'Delete']} /></div>
+            <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} onAction={onAction} unavailable={NOT_IN_EVENTDESK}
+              actions={['Share', 'Show on public calendar', 'Guest Portal', 'Guest Portal Links', 'Add Task', '-', 'Copy', '-', 'Booking Actions:', 'Add new Event to this Booking', 'Copy this Event to this Booking', '-', 'Delete']} /></div>
             <TwoCol className="grid-cols-[471px_1fr] pt-[12px] pb-[22px] pl-[50px]" left={<Fields labelWidth={110} rows={[
               ['Event Name', e.name],
               ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
               ['Event Id', String(e.id)],
               ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` — ${e.end}`}</div>
                 {(e.setup || e.teardown) && <div className="text-[13px] text-[#888]">{[e.setup && `Setup from ${e.setup}`, e.teardown && `Teardown until ${e.teardown}`].filter(Boolean).join(' · ')}</div>}</>],
-              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]" onClick={() => setTab('log')}>show status history</Button></>],
+              ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]" aria-expanded={history} onClick={() => setHistory(h => !h)}>{history ? 'hide status history' : 'show status history'}</Button>
+                {history && <StatusHistory log={rel.log} now={e.status} />}</>],
               ...(e.status === 'lost' ? [['Lost Reason', <>{e.lostReason ?? ''}{e.lostDetails && <div className="text-[#888]">{e.lostDetails}</div>}</>] as [string, ReactNode]] : []),
-            ]} />} right={<Fields labelWidth={160} rows={[['Event Style', EVENT_STYLE_LABEL[e.style]], ['Offsite Address', e.offsite ?? '']]} />} />
+            ]} />} right={<Fields labelWidth={160} rows={[['Event Style', EVENT_STYLE_LABEL[e.style]], ['Offsite Address', e.offsite
+              ? <a target="_blank" rel="noopener" className="whitespace-pre-line" href={`https://maps.google.com/maps?f=q&hl=en&q=${encodeURIComponent(e.offsite.replace(/\n/g, ' '))}`}>{e.offsite}</a> : '']]} />} />
           </section>
 
           <div className="mt-[25px]">
-            <PillTabs value={tab} onChange={setTab} tabs={[
+            <PillTabs value={tab} onChange={t => openTab(t)} tabs={[
               { key: 'details', label: 'Details' }, { key: 'docs', label: 'Docs', count: rel.docs?.length ?? 0 }, { key: 'discussion', label: 'Discussion', count: rel.discussions?.length ?? 0 },
               { key: 'payments', label: 'Payments', count: rel.payments?.payments.filter(p => !p.deleted_at).length ?? 0 }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes', count: rel.notes?.length ?? 0 },
               { key: 'log', label: 'Log' }, { key: 'menu', label: 'Menu Selections' },
@@ -478,9 +579,9 @@ export function EventDetail() {
                 <TwoCol className="pb-[45px]" left={<Fields rows={[['Appetizer', cfv(e, 'Appetizer')], ['Main Course', cfv(e, 'Main Course')], ['Dessert', cfv(e, 'Dessert')]]} />} right={<Fields labelWidth={160} rows={[['Cold Beverages', cfv(e, 'Cold Beverages')], ['Hot Beverages', cfv(e, 'Hot Beverages')], ['Snacks', cfv(e, 'Snacks')]]} />} />
               </>}
               {tab === 'docs' && <DocsTab rel={rel} total={e.grandTotal} due={e.grandTotal - paid} />}
-              {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
+              {tab === 'discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" startAdding={startAdding} />}
               {tab === 'payments' && <PaymentsTab rel={rel} />}
-              {tab === 'tasks' && <TasksTab rel={rel} />}
+              {tab === 'tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
               {tab === 'menu' && <MenuTab eventId={e.id} cf={e.cf} />}
@@ -495,6 +596,7 @@ export function EventDetail() {
           </div>
         </>}
       />
+      {dialog && <EventActionDialog e={e} what={dialog} onClose={() => setDialog(null)} />}
     </div>
   )
 }

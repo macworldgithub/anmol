@@ -46,8 +46,13 @@ const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return
 const fromMin = (n: number) => { const x = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` }
 /** '18:30' -> '6:30pm', the live app's time format. */
 const show12 = (hm: string) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}` }
-/** A typed time in that format ('6pm' -> '6:00pm'); text that isn't a time is left as typed. */
-const tidyTime = (s?: string) => { const t = parseTime(s); return t ? show12(t) : (s ?? '') }
+/** A typed time in that format ('6pm' -> '6:00pm'); text that isn't a time is left as typed. When a time was typed
+ *  after one that was already there ('7:00pm10pm', typing into an end time that filled itself in), the last one wins. */
+const tidyTime = (s?: string) => {
+  const v = (s ?? '').trim()
+  const t = parseTime(v) ?? parseTime(/^\d{1,2}(?::?\d{2})?\s*(?:am|pm)\s*(\d.*)$/i.exec(v)?.[1])
+  return t ? show12(t) : (s ?? '')
+}
 
 /** A time field with the half-hour list. `after` names the start time when this is an end time: its list then starts
  *  half an hour after the start and shows the length ("7:00pm (1 hour)"). `moves` names the end time when this is a

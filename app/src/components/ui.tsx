@@ -148,9 +148,10 @@ export function Dropdown({ trigger, children, align = 'left', className, menuCla
   )
 }
 
-export function MenuItem({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
+export function MenuItem({ children, onClick, className, disabled, title }: { children: ReactNode; onClick?: () => void; className?: string; disabled?: boolean; title?: string }) {
   return (
-    <button onClick={onClick} className={cx('block w-full cursor-pointer px-[20px] py-[6px] text-left text-[14px] leading-[20px] text-[#262626] hover:bg-[#f5f5f5]', className)}>
+    <button role="menuitem" onClick={onClick} disabled={disabled} title={title}
+      className={cx('block w-full px-[20px] py-[6px] text-left text-[14px] leading-[20px] text-[#262626]', disabled ? 'cursor-not-allowed text-[#999]' : 'cursor-pointer hover:bg-[#f5f5f5]', className)}>
       {children}
     </button>
   )

@@ -23,7 +23,9 @@ const read = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): s
 
 export const snapshot = (f: HTMLFormElement): Field[] => controls(f).map(el => [el.name, read(el)])
 
-/** Puts saved values back. Fields are matched by position and name, so a changed form layout is skipped safely. */
+/** Puts saved values back. Fields are matched by position and name, so a changed form layout is skipped safely.
+ *  Each change is announced like a person's edit (click for tick boxes, input/change otherwise), so the page follows
+ *  it: the date's "Events for" panel, the linked end time, the Lost Reason row, and so on. */
 export function restore(f: HTMLFormElement, fields: Field[]): number {
   let n = 0
   controls(f).forEach((el, i) => {
@@ -31,9 +33,17 @@ export function restore(f: HTMLFormElement, fields: Field[]): number {
     if (!s || s[0] !== el.name) return
     const cur = read(el)
     if (cur === s[1]) return
-    if (typeof s[1] === 'boolean' && el instanceof HTMLInputElement) el.checked = s[1]
-    else if (el instanceof HTMLSelectElement && el.multiple) { const v = String(s[1]).split('\u0001'); Array.from(el.options).forEach(o => { o.selected = v.includes(o.value) }) }
+    if (typeof s[1] === 'boolean' && el instanceof HTMLInputElement) {
+      if (el.type === 'radio' && !s[1]) return   // another option of the group is restored instead
+      el.click()
+      if (el.checked !== s[1]) el.checked = s[1]
+      n++
+      return
+    }
+    if (el instanceof HTMLSelectElement && el.multiple) { const v = String(s[1]).split('\u0001'); Array.from(el.options).forEach(o => { o.selected = v.includes(o.value) }) }
     else el.value = String(s[1])
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
     n++
   })
   return n

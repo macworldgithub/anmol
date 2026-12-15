@@ -421,13 +421,19 @@ export function TwoCol({ left, right, className }: { left: ReactNode; right: Rea
   return <div className={cx('grid grid-cols-[521px_1fr] pt-[14px] pr-0 pb-[4px] pl-[10px]', className)}>{left}<div>{right}</div></div>
 }
 
-export function EditActions({ actions, editTo }: { actions: string[]; editTo?: string }) {
+/** Edit button + "Actions" menu. '-' draws a divider and a name ending in ':' a heading; `onAction` runs a picked item,
+ *  and items in `unavailable` are greyed out with the reason as their tooltip. */
+export function EditActions({ actions, editTo, onAction, unavailable = {} }: {
+  actions: string[]; editTo?: string; onAction?: (action: string) => void; unavailable?: Record<string, string>
+}) {
   const nav = useNavigate()
   return (
     <div className="flex gap-[5px]">
       <Button onClick={() => editTo && nav(editTo)}><FontAwesomeIcon icon={faPen} className="text-[12px]" />Edit</Button>
-      <Dropdown align="right" trigger={() => <Button><FontAwesomeIcon icon={faGear} className="text-[13px]" />Actions<FontAwesomeIcon icon={faCaretDown} className="-ml-[3px] text-[11px]" /></Button>}>
-        {actions.map(a => a === '-' ? <div key={Math.random()} className="my-[5px] h-px bg-[#e5e5e5]" /> : <MenuItem key={a}>{a}</MenuItem>)}
+      <Dropdown align="right" menuClassName="min-w-[230px] whitespace-nowrap" trigger={() => <Button><FontAwesomeIcon icon={faGear} className="text-[13px]" />Actions<FontAwesomeIcon icon={faCaretDown} className="-ml-[3px] text-[11px]" /></Button>}>
+        {actions.map((a, i) => a === '-' ? <div key={`d${i}`} className="my-[5px] h-px bg-[#e5e5e5]" />
+          : a.endsWith(':') ? <div key={a} className="px-[20px] pt-[3px] pb-[2px] text-[12px] leading-[18px] text-[#777]">{a.slice(0, -1)}</div>
+          : <MenuItem key={a} disabled={a in unavailable} title={unavailable[a]} onClick={() => onAction?.(a)} className={a === 'Delete' ? 'text-[#a94442]' : undefined}>{a}</MenuItem>)}
       </Dropdown>
     </div>
   )

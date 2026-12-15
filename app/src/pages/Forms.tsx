@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get } from '../api/client'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleQuestion, faUsers, faPenToSquare, faClock, faStar, faTrashCan } from '@fortawesome/free-solid-svg-icons'
 import {
@@ -249,7 +249,11 @@ function ContactsTitle() {
 export function EventForm({ edit = false }: { edit?: boolean }) {
   const { id } = useParams()
   const ev = edit ? EVENTS.find(e => String(e.id) === id) : undefined
-  const [date, setDate] = useState(ev?.date ?? TODAY)
+  // "Add new Event to this Booking" opens the new form with ?booking_id=…&start_date=YYYY-MM-DD
+  const [query] = useSearchParams()
+  const qBooking = ev ? undefined : BOOKINGS.find(b => String(b.id) === query.get('booking_id'))
+  const qDate = !ev && /^\d{4}-\d{2}-\d{2}$/.test(query.get('start_date') ?? '') && query.get('start_date')! >= TODAY ? query.get('start_date')! : undefined
+  const [date, setDate] = useState(ev?.date ?? qDate ?? TODAY)
   const contact = ev ? contactName(ev.contactId) : ''
   const account = ev ? accountOfContact(ev.contactId)?.name : ''
   const [style, setStyle] = useState<string>(ev ? STYLE_LABEL[ev.style] : EVENT_STYLES[0])
@@ -258,7 +262,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
   const [keepContact, setKeepContact] = useState(true)
   const [status, setStatus] = useState(ev?.status)
   const [setupShown, setSetupShown] = useState(!!(ev?.setup || ev?.teardown))
-  const [pickBooking, setPickBooking] = useState(false)
+  const [pickBooking, setPickBooking] = useState(!!qBooking)
   if (edit && !ev) return <div className="p-[30px] text-[14px]">Event not found.</div>
 
   return (
@@ -283,7 +287,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                 <Row label="Event Name" required field="name"><Input name="name" autoFocus defaultValue={ev?.name} /></Row>
                 <Row label="Booking" className="mb-[10px]" field="booking_id">
                   {pickBooking ? (
-                    <select name="booking_id" aria-label="Booking" defaultValue={ev?.bookingId ? String(ev.bookingId) : ''} className="h-[34px] w-full cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary">
+                    <select name="booking_id" aria-label="Booking" defaultValue={ev?.bookingId ? String(ev.bookingId) : qBooking ? String(qBooking.id) : ''} className="h-[34px] w-full cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary">
                       <option value="">{ev ? 'Keep the current booking' : 'Create a new booking for this event'}</option>
                       {[...BOOKINGS].sort((a, b) => a.name.localeCompare(b.name)).map(b => <option key={b.id} value={b.id}>{b.name}{b.date ? ` (${usDate(b.date)})` : ''}</option>)}
                     </select>
@@ -292,7 +296,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
                     <EditBtn className="mt-[8px]" onClick={() => setPickBooking(true)}>Edit or Reassign</EditBtn>
                   </>}
                 </Row>
-                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? TODAY)} min={ev ? undefined : TODAY} onDate={setDate} /></Row>
+                <Row label="Date" required field="event_date" help={`e.g., ${usDate(TODAY)}`}><AddonInput name="event_date" addon="date" width={282} defaultValue={usDate(ev?.date ?? qDate ?? TODAY)} min={ev ? undefined : TODAY} onDate={setDate} /></Row>
                 {timeLabel ? (
                   <Row label={timeLabel} required field="start_time" help="e.g., 6pm"><AddonInput name="start_time" addon="time" defaultValue={ev?.start.toUpperCase()} /></Row>
                 ) : <>

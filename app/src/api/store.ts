@@ -67,7 +67,7 @@ export const fmtStamp = (iso: string) => {
   return `${date} ${time}`
 }
 /** ISO timestamp -> '12/8/2026 10:44 am' */
-const fmtShortStamp = (iso: string) => {
+export const fmtShortStamp = (iso: string) => {
   const d = new Date(iso)
   const date = d.toLocaleDateString('en-US', { timeZone: TZ, month: 'numeric', day: 'numeric', year: 'numeric' })
   const time = d.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).replace(' AM', ' am').replace(' PM', ' pm')
