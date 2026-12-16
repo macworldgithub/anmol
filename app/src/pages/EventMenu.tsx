@@ -374,7 +374,10 @@ function LineDetails({ line, styles, calc, opts, save }: { line: MenuLine; style
             {calc?.length
               ? <ul aria-label={`Amounts for ${line.name}`} className="mt-[3px] rounded-[2.5px] border border-black/[0.08] bg-white px-[5px] py-[3px] text-[14px] leading-[20px]">{calc.map((x, i) => <li key={i}>{x}</li>)}</ul>
               : <p className="mt-[3px] text-muted">Worked out from the guest count in Catering amounts below.</p>}
-            <p className="mt-[3px] text-[12px] text-muted">Food amounts follow the guest count and are written to Tripleseat for you.</p>
+            <textarea aria-label={`More lines for ${line.name}`} placeholder="More lines (optional), added after the amounts" value={long} rows={2}
+              onChange={e => setLong(e.target.value)} onBlur={() => { if (long.trim() !== line.long_description.trim()) void save({ long_description: long }) }}
+              className={cx(field, 'mt-[5px] h-auto min-h-[27px] py-[3px] leading-[20px]')} />
+            <p className="mt-[3px] text-[12px] text-muted">The amounts follow the guest count. They and any lines typed here are written to Tripleseat for you.</p>
           </div>
         ) : row('Alternate (Long) Description',
           <textarea aria-label={`Alternate (Long) Description of ${line.name}`} value={long} rows={1} onChange={e => setLong(e.target.value)}
@@ -515,8 +518,9 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
         await post(`/events/${eventId}/menu_selections`, {
           name: it.name, section, category: ITEM_CATEGORY[it.category] ?? SECTION_CATEGORY[section], format: it.format ?? 'b',
           quantity: parseQty(sel[k].qty), price_blank: blank, unit_price: blank ? 0 : parseMoney(sel[k].price), billing_ids: it.billing_ids ?? [],
-          // Food amounts are calculated for the guest count; the picklist's sample amounts would be wrong.
-          long_description: section === 'food' && it.category !== 'heading' ? '' : it.long_description,
+          // Food amounts are calculated for the guest count, so a food item's sample amounts are left out; other
+          // lines (serviceware, equipment, headings) keep their picklist text.
+          long_description: section === 'food' && it.category === 'food' ? '' : it.long_description,
           picklist: l.name,
           style: section === 'food' && isFoodStyle(l.name) ? l.name : '',
         })
