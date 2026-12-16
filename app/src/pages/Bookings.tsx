@@ -10,7 +10,7 @@ import { baseEventFilterSections } from './eventFilters'
 
 function BookingsTable({ rows }: { rows: Booking[] }) {
   return (
-    <table className="mt-[5px] w-full border-collapse">
+    <div className="overflow-x-auto"><table className="mt-[5px] w-full min-w-[560px] border-collapse">
       <thead>
         <tr>
           <th className={cx(thCls, 'w-[40%] pl-[24px]')}>Name</th>
@@ -55,7 +55,7 @@ function BookingsTable({ rows }: { rows: Booking[] }) {
           )
         })}
       </tbody>
-    </table>
+    </table></div>
   )
 }
 

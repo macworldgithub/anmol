@@ -36,14 +36,14 @@ export function TemplateDocuments() {
   )
   const template = (name: string, first: boolean) => (
     <>
-      <div className="flex h-[52px] items-center border-t border-line px-[15px]">
-        <b className="text-[17px] font-semibold text-[#555]">{name}</b>
+      <div className="flex min-h-[52px] flex-wrap items-center gap-y-[6px] border-t border-line px-[15px] py-[6px]">
+        <b className="min-w-0 text-[17px] font-semibold text-[#555] [overflow-wrap:anywhere]">{name}</b>
         <Checkbox label="Enable QR Code" className="ml-[20px] text-[15px]" /><FontAwesomeIcon icon={faCircleQuestion} className="ml-[6px] text-[16px] text-heading" />
         <button className={cx(caps, 'ml-auto')}>Edit Template Content</button>
       </div>
       {layouts.filter(l => (l.data.template ?? (first ? name : '')) === name).map(l => (
         <Fragment key={l.id}>
-          <div className="flex h-[51px] items-center border-t border-line pr-[15px] pl-[24px] text-[18px] text-[#555]">
+          <div className="flex min-h-[51px] flex-wrap items-center gap-y-[6px] border-t border-line py-[6px] pr-[15px] pl-[24px] text-[18px] text-[#555] [overflow-wrap:anywhere]">
             <FontAwesomeIcon icon={faFileLines} className="mr-[12px] text-[16px]" />{l.name}
             {l.data.internal && <span className="ml-[14px] rounded-full bg-rv-chip px-[10px] py-[1px] text-[10px] font-semibold text-rv-chip-text">Internal</span>}
             <button className={cx(caps, 'ml-auto')} onClick={() => ed.toggle(`l${l.id}`)}>Edit Layout</button>
@@ -60,7 +60,7 @@ export function TemplateDocuments() {
     <SettingsPage title="Documents">
       <div className="mb-[25px] bg-white px-[15px] py-[12px]"><Checkbox label="Show deleted fields" /></div>
       <Box className="px-[10px] pt-[10px] pb-[20px]">
-        <div className="flex items-center border-b border-line px-[5px] pb-[10px]"><h2 className="text-[20px] font-bold">Events</h2><PBtn className="ml-auto" onClick={() => ed.toggle('newTemplate')}><FontAwesomeIcon icon={faPlus} />New Template</PBtn></div>
+        <div className="flex flex-wrap items-center gap-y-[6px] border-b border-line px-[5px] pb-[10px]"><h2 className="text-[20px] font-bold">Events</h2><PBtn className="ml-auto" onClick={() => ed.toggle('newTemplate')}><FontAwesomeIcon icon={faPlus} />New Template</PBtn></div>
         {ed.open === 'newTemplate' && <InlineEdit label="New Template" fields={[{ name: 'name', label: 'Template Name' }]} onClose={ed.close} onSave={v => recs.create(v.name, { kind: 'template' })} />}
         <div className="mt-[14px]">
           {recs.rows && templates.map((t, i) => <Fragment key={t}>{template(t, i === 0)}</Fragment>)}
@@ -77,16 +77,16 @@ export function TemplateCategories() {
   const act = useAct()
   return (
     <SettingsPage title="Content Template Folders">
-      <Box className="pb-[30px]">
-        <div className="-mx-[10px] -mt-[10px] mb-[10px] flex min-h-[46px] items-center justify-between border-b-2 border-[#f3f3f4] px-[15px] py-[6px]">
+      <Box className="@container pb-[30px]">
+        <div className="-mx-[10px] -mt-[10px] mb-[10px] flex min-h-[46px] flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] border-b-2 border-[#f3f3f4] px-[15px] py-[6px]">
           <Checkbox label="Show deleted template folders" /><PBtn onClick={() => ed.toggle(0)}><FontAwesomeIcon icon={faPlus} />New Template Folder</PBtn>
         </div>
         {ed.open === 0 && <InlineEdit label="New Template Folder" fields={[{ name: 'name', label: 'Name' }]} onClose={ed.close} onSave={v => recs.create(v.name)} />}
-        <div className="mx-[10px] grid grid-cols-[185px_1fr] border-b border-line px-[10px] py-[8px] text-[14px] font-bold text-heading"><span /><span>Template Folder</span></div>
+        <div className="mx-[10px] grid grid-cols-[40px_1fr] border-b @min-[600px]:grid-cols-[185px_1fr] border-line px-[10px] py-[8px] text-[14px] font-bold text-heading"><span /><span>Template Folder</span></div>
         {(recs.rows ?? []).map((r, i) => (
           <Fragment key={r.id}>
-            <div className={cx('mx-[10px] grid grid-cols-[185px_1fr_auto] items-start border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
-              <FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="mt-[3px] cursor-move text-heading" /><span>{r.name}</span>
+            <div className={cx('mx-[10px] grid grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-x-[8px] @min-[600px]:grid-cols-[185px_minmax(0,1fr)_auto] @min-[600px]:gap-x-0 border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
+              <FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="mt-[3px] cursor-move text-heading" /><span className="[overflow-wrap:anywhere]">{r.name}</span>
               <div className="flex gap-[6px]"><PBtn className="h-[30px] px-[10px] text-[12px]" onClick={() => ed.toggle(r.id)}>Edit</PBtn><TrashSq label={`Delete ${r.name}`} onClick={() => confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></div>
             </div>
             <ErrLine err={act.errFor(`r${r.id}`)} className="mx-[10px]" />
@@ -137,23 +137,23 @@ export function SalesGoals() {
     <div className="px-[15px] pb-[40px]">
       <SettingsGear />
       <Crumb>Sales Goals and Performance</Crumb>
-      <div className="flex items-center pb-[18px]">
-        <h1 className="text-[30px] leading-[33px]">Sales Goals and Performance</h1>
+      <div className="flex flex-wrap items-center gap-y-[8px] pb-[18px]">
+        <h1 className="min-w-0 text-[30px] leading-[33px]">Sales Goals and Performance</h1>
         <div className="-mr-[7px] ml-auto flex gap-[4px]"><WBtn className="text-heading"><FontAwesomeIcon icon={faGear} />Configure</WBtn><WBtn className="text-heading"><FontAwesomeIcon icon={faUsers} />Users</WBtn></div>
       </div>
       <div className="flex">
         {['Goals', 'Progress Report'].map(t => <button key={t} onClick={() => setTab(t)} className={cx('-mb-px cursor-pointer border px-[8px] py-[6px] text-[14px] text-heading', t === tab ? 'rounded-t-[3px] border-line border-b-white bg-white' : 'border-transparent')}>{t}</button>)}
       </div>
-      <div className="border border-line bg-white px-[10px] pt-[10px] pb-[25px]">
-        <div className="flex items-center">
+      <div className="@container border border-line bg-white px-[10px] pt-[10px] pb-[25px]">
+        <div className="flex flex-wrap items-center gap-y-[8px]">
           <h2 className="text-[20px] leading-[22px]">{tab === 'Goals' ? 'Overall User Goals' : 'Progress Report'}</h2>
-          <div className="ml-auto flex items-center gap-[8px] text-[14px] text-heading">
+          <div className="ml-auto flex flex-wrap items-center gap-[8px] text-[14px] text-heading">
             <WBtn sm className="w-[26px] justify-center px-0 text-heading"><FontAwesomeIcon icon={faChevronLeft} /></WBtn><b className="font-semibold">Jul - Dec</b><WBtn sm className="w-[26px] justify-center px-0 text-heading"><FontAwesomeIcon icon={faChevronRight} /></WBtn>
             <select className="h-[26px] w-[95px] rounded-[2px] border border-line px-[4px] text-[14px]"><option>2026</option><option>2025</option></select>
             <WBtn sm className="text-[14px] text-heading"><FontAwesomeIcon icon={faSliders} />Filters</WBtn>
           </div>
         </div>
-        <div className="mt-[10px] grid grid-cols-3 gap-[20px]">
+        <div className="mt-[10px] grid grid-cols-1 gap-[20px] @min-[700px]:grid-cols-3">
           <div className="h-[110px] border border-line p-[10px]">
             <div className="text-[16px] text-heading">Overall</div>
             <div className="mt-[14px] flex items-end gap-[48px]"><span className="text-[24px] leading-[30px] text-heading">{overall}%</span>
@@ -172,7 +172,7 @@ export function SalesGoals() {
             <div className="mt-[6px] text-[9px] text-heading"><FontAwesomeIcon icon={faArrowTrendDown} className="mr-[4px] text-[#c0392b]" />{top ? Math.round(top.months[last].actual / top.months[last].goal * 100) : 0}% of target</div>
           </div>
         </div>
-        <table className="mt-[10px] w-full border-collapse text-[14px]">
+        <div className="mt-[10px] overflow-x-auto"><table className="w-full min-w-[900px] border-collapse text-[14px]">
           <thead><tr className="border-b border-line">
             <th className="w-[235px] border-r border-line px-[8px] py-[8px] text-left font-bold text-heading">User</th>
             <th className="w-[160px] border-r-2 border-line px-[8px] text-left font-bold text-heading">Locations</th>
@@ -193,7 +193,7 @@ export function SalesGoals() {
               ))}
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
         <div className="flex items-center gap-[10px] bg-[#fafafa] px-[10px] py-[8px] text-[14px] text-[#999]">
           <FontAwesomeIcon icon={faBackwardStep} className="text-[11px]" /><FontAwesomeIcon icon={faCaretLeft} />
           <span className="rounded-[3px] bg-[#dfe3e2] px-[8px] py-[3px] text-heading">1</span>
@@ -226,19 +226,19 @@ export function PublicListings() {
           const on = !!li.enabled
           return (
             <Fragment key={l.id}>
-              <div className="mt-[20px] flex border border-line px-[15px] py-[24px]">
+              <div className="mt-[20px] flex flex-wrap border border-line px-[15px] py-[24px]">
                 <svg viewBox="0 0 90 58" className="block h-[58px] w-[90px] shrink-0">
                   <rect width="90" height="58" fill="#6b4a32" /><rect y="30" width="90" height="28" fill="#8a6446" />
                   <circle cx="30" cy="30" r="22" fill="#f2ede4" /><circle cx="30" cy="30" r="16" fill="#d8742f" />
                   <circle cx="24" cy="26" r="4" fill="#f0c36a" /><circle cx="36" cy="33" r="5" fill="#7d9b45" /><circle cx="29" cy="37" r="3" fill="#f0c36a" />
                   <circle cx="68" cy="22" r="14" fill="#efe8dc" /><circle cx="68" cy="22" r="9" fill="#c9893f" /><circle cx="66" cy="20" r="3" fill="#7d9b45" />
                 </svg>
-                <div className="ml-[20px]">
+                <div className="ml-[20px] min-w-0 flex-[1_1_200px] [overflow-wrap:anywhere]">
                   <div className="text-[16px] text-heading">{l.name}</div>
                   {li.headline
                     ? <div className="mt-[6px] text-[14px] text-heading">{li.headline}{li.description && <span className="block text-[13px] text-muted">{li.description}</span>}</div>
                     : <div className="mt-[6px] inline-block rounded-[2px] bg-[#f2dede] px-[10px] py-[5px] text-[14px] text-[#a94442]">This listing not yet created or viewable.</div>}
-                  <div className="mt-[14px] flex gap-[4px]"><PBtn>View Venue Marketplace</PBtn><PBtn onClick={() => ed.toggle(l.id)}>Edit</PBtn></div>
+                  <div className="mt-[14px] flex flex-wrap gap-[4px]"><PBtn>View Venue Marketplace</PBtn><PBtn onClick={() => ed.toggle(l.id)}>Edit</PBtn></div>
                 </div>
                 <button aria-label={`Listing for ${l.name} ${on ? 'on' : 'off'}`} onClick={() => void act.run(() => save(l.id, { enabled: !on }), `l${l.id}`)} className="mt-[26px] mr-[30px] ml-auto flex h-[20px] w-[54px] cursor-pointer items-center border border-heading bg-white text-[9px] text-heading">
                   <span className={cx('h-full w-[18px] border-heading', on ? 'order-2 border-l bg-primary' : 'border-r')} /><span className="flex-1 text-center">{on ? 'ON' : 'OFF'}</span>
@@ -251,7 +251,7 @@ export function PublicListings() {
             </Fragment>
           )
         })}
-        <Notice className="mt-[20px] w-[810px] py-[15px]">Need to add a location? Please <a href="#">submit a ticket.</a></Notice>
+        <Notice className="mt-[20px] w-full max-w-[810px] py-[15px]">Need to add a location? Please <a href="#">submit a ticket.</a></Notice>
       </Box>
     </SettingsPage>
   )
@@ -265,13 +265,13 @@ export function NotificationCenter() {
   return (
     <div className="pr-[6px] pl-[15px] pb-[40px]">
       <h1 className="pt-[13px] text-[30px] leading-[33px]">Notification Center</h1>
-      <div className="mt-[49px] flex justify-end gap-[4px]"><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark this Page as Read</PBtn><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark All as Read</PBtn></div>
+      <div className="mt-[49px] flex flex-wrap justify-end gap-[4px]"><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark this Page as Read</PBtn><PBtn sm className="h-[30px] px-[12px]" onClick={markAll}>Mark All as Read</PBtn></div>
       <div className="mt-[2px] border-b-2 border-line"><span className="inline-block rounded-t-[3px] bg-primary px-[10px] py-[6px] text-[14px] font-semibold text-white">Notifications</span></div>
       {list.length === 0
         ? <div className="bg-white px-[10px] py-[16px] text-[14px]">There are no notices in this folder.</div>
         : <div className="bg-white text-[14px]">{list.map(n => (
-          <Link key={n.id} to={n.link} className={`flex justify-between border-b border-line px-[10px] py-[10px] text-body hover:no-underline ${n.read ? '' : 'font-semibold'}`}>
-            <span>{n.text}</span><small className="text-muted">{fmtStamp(n.created_at)}</small>
+          <Link key={n.id} to={n.link} className={`flex justify-between gap-x-[10px] border-b border-line px-[10px] py-[10px] text-body hover:no-underline ${n.read ? '' : 'font-semibold'}`}>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{n.text}</span><small className="text-muted">{fmtStamp(n.created_at)}</small>
           </Link>))}</div>}
     </div>
   )

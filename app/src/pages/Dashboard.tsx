@@ -50,18 +50,18 @@ function ChartPanel({ title, sub, ranges, range, onRange, chart, stats }: {
   title: string; sub: string; ranges: string[]; range: string; onRange: (r: string) => void; chart: React.ReactNode; stats: React.ReactNode
 }) {
   return (
-    <section className="h-[283px] border-t border-line bg-white px-[10px] pt-[15px]">
-      <div className="flex items-start justify-between">
+    <section className="min-h-[283px] border-t border-line bg-white px-[10px] pt-[15px] pb-[10px]">
+      <div className="flex flex-wrap items-start justify-between gap-[10px]">
         <div>
           <h2 className="text-[20px] leading-[22px]">{title}</h2>
           <h3 className="mt-[5px] text-[16px] leading-[17.6px]">{sub}</h3>
         </div>
         <Segmented options={ranges.map(r => ({ value: r, label: r }))} value={range} onChange={onRange} />
       </div>
-      <div className="mt-2 flex">
-        {/* the chart gives way on narrower screens so the figures never run over it */}
-        <div className="h-[200px] w-[522px] min-w-[220px] shrink">{chart}</div>
-        <ul className="m-0 ml-[30px] shrink-0 list-none p-0 pt-[10px] whitespace-nowrap">{stats}</ul>
+      <div className="mt-2 flex flex-wrap gap-x-[30px] gap-y-[10px]">
+        {/* the chart gives way on narrower screens so the figures never run over it; on phones they go under it */}
+        <div className="h-[200px] max-w-[522px] min-w-[220px] flex-[1_1_220px]">{chart}</div>
+        <ul className="m-0 shrink-0 list-none p-0 pt-[10px] whitespace-nowrap">{stats}</ul>
       </div>
     </section>
   )
@@ -155,11 +155,11 @@ function EventsNext7() {
     <SectionPanel
       title="Events in the Next 7 Days"
       right={
-        <div className="flex items-center gap-2 text-[12px]">
-          <span>owner / manager</span>
-          <select className={`${selectCls} w-[148px]`}><option>Please Select</option>{OWNERS.map(o => <option key={o}>{o}</option>)}</select>
-          <span className="ml-3">order</span>
-          <select className={`${selectCls} w-[148px]`}><option>Most Recent First</option><option>Least Recent First</option></select>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-[6px] text-[12px]">
+          <label className="flex min-w-0 items-center gap-2"><span className="whitespace-nowrap">owner / manager</span>
+            <select className={`${selectCls} w-[148px] min-w-0`}><option>Please Select</option>{OWNERS.map(o => <option key={o}>{o}</option>)}</select></label>
+          <label className="flex min-w-0 items-center gap-2 sm:ml-3"><span>order</span>
+            <select className={`${selectCls} w-[148px] min-w-0`}><option>Most Recent First</option><option>Least Recent First</option></select></label>
         </div>
       }
     >
@@ -218,7 +218,7 @@ function MyTasks() {
         <select aria-label="Group tasks" value={group} onChange={e => setGroup(e.target.value)} className={`${selectCls} h-[30px] w-[134px]`}><option value="none">No Grouping</option><option value="high">Priority: High–Low</option><option value="low">Priority: Low–High</option></select>
         <Button size="sm" onClick={() => nav('/tasks')}><FontAwesomeIcon icon={faCheck} /> Add Task</Button>
       </div>
-      <div className="grid grid-cols-2">
+      <div className="grid grid-cols-1 md:grid-cols-2">
         <div>
           <h2 className="border-b border-line px-[15px] py-[11px] text-[20px] leading-[22px]">My Tasks <small className="text-[13px] text-[#777]">due this Week</small></h2>
           {list(thisWeek, 'No Tasks due this Week!', !!open)}
@@ -253,7 +253,7 @@ export default function Dashboard() {
   return (
     <div className="pb-[40px]">
       <PageHeader title="Dashboard" />
-      <div className="grid grid-cols-2 gap-[26px] px-[15px]">
+      <div className="grid grid-cols-1 gap-[26px] px-[15px] md:grid-cols-2">
         <ChartPanel
           title="Incoming Leads" sub={`for the ${leadsRange.toLowerCase()}`} ranges={['Last 7 Days', 'Last 30 Days', 'Last 6 Months']} range={leadsRange} onRange={setLeadsRange}
           chart={<AreaChart labels={leads.labels} data={leads.counts} line="#d08b5b" fill="rgba(208,139,91,0.55)" />}
@@ -277,13 +277,16 @@ export default function Dashboard() {
         <span className="cursor-default text-[14px] text-muted" title="Customizing the dashboard is not part of EventDesk yet">Show Customizable Panel <FontAwesomeIcon icon={faCaretRight} /></span>
       </div>
 
-      <div className="grid grid-cols-[1fr_534px] gap-[30px] px-[15px]">
-        <div>
-          <NewLeads />
-        </div>
-        <div>
-          <SalesGoal />
-          <MiniCalendar />
+      {/* Side by side when the page has room for both, else stacked */}
+      <div className="@container px-[15px]">
+        <div className="grid grid-cols-1 gap-[30px] @min-[960px]:grid-cols-[minmax(0,1fr)_clamp(320px,42%,534px)]">
+          <div className="min-w-0">
+            <NewLeads />
+          </div>
+          <div className="min-w-0">
+            <SalesGoal />
+            <MiniCalendar />
+          </div>
         </div>
       </div>
 

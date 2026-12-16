@@ -23,12 +23,12 @@ const COURSES = ['Appetizer', 'Main Course', 'Dessert', 'Cold Beverage', 'Hot Be
 const PAGE = 100
 const th = 'border-b border-line px-[8px] py-[8px] text-left font-bold text-heading'
 const td = 'px-[8px] py-[6px] align-top'
-const lbl = 'block text-[13px] font-bold text-heading'
+const lbl = 'block min-w-0 max-w-full text-[13px] font-bold text-heading'
 
 function Head({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-[10px] border-b-2 border-[#f3f3f4] pb-[8px]">
-      <div className="flex items-center justify-between gap-[10px]"><h2 className="text-[20px]">{title}</h2>{action}</div>
+      <div className="flex flex-wrap items-center justify-between gap-[10px]"><h2 className="min-w-0 text-[20px]">{title}</h2>{action}</div>
       {children && <p className="mt-[4px] text-[13px] text-muted">{children}</p>}
     </div>
   )
@@ -63,11 +63,11 @@ function TryIt({ styles, items }: { styles: string[]; items: string[] }) {
       <div className="flex flex-wrap items-end gap-[12px]">
         <label className={lbl}>Guests<input name="guests" type="number" min={0} max={100000} required defaultValue={100} className={cx(inCls, 'mt-[3px] block w-[110px] font-normal')} /></label>
         <label className={lbl}>Food item
-          <input name="item" list="food-item-names" required placeholder="e.g. Vegetable Pakora" className={cx(inCls, 'mt-[3px] block w-[260px] font-normal')} />
+          <input name="item" list="food-item-names" required placeholder="e.g. Vegetable Pakora" className={cx(inCls, 'mt-[3px] block w-[260px] max-w-full font-normal')} />
           <datalist id="food-item-names">{items.map(i => <option key={i} value={i} />)}</datalist>
         </label>
         <label className={lbl}>Service style
-          <select name="style" className={cx(selCls, 'mt-[3px] block max-w-[380px] font-normal')}><option value="">Any</option>{styles.map(s => <option key={s}>{s}</option>)}</select>
+          <select name="style" className={cx(selCls, 'mt-[3px] block w-full max-w-[380px] font-normal')}><option value="">Any</option>{styles.map(s => <option key={s}>{s}</option>)}</select>
         </label>
         <label className={lbl}>Packed in
           <select name="packaging" className={cx(selCls, 'mt-[3px] block font-normal')}>{PACKAGING.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -146,13 +146,13 @@ function FoodTable({ recs }: { recs: ReturnType<typeof useRecords<Food>> }) {
   return (
     <>
       <div className="mb-[10px] flex flex-wrap items-center gap-[12px]">
-        <input aria-label="Search food items" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} placeholder="Search items" className={cx(inCls, 'w-[260px]')} />
+        <input aria-label="Search food items" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} placeholder="Search items" className={cx(inCls, 'w-[260px] max-w-full min-w-0')} />
         <select aria-label="Course" value={course} onChange={e => { setCourse(e.target.value); setPage(1) }} className={selCls}>
           <option value="">All courses</option>{COURSES.map(c => <option key={c}>{c}</option>)}
         </select>
         <span className="text-[13px] text-muted">{recs.rows ? `${shown.length} of ${all.length} items` : 'Loading…'}</span>
       </div>
-      <table className="w-full border-collapse text-[14px]">
+      <div className="overflow-x-auto"><table className="w-full min-w-[600px] border-collapse text-[14px]">
         <thead><tr>{['Item', 'Course · style', 'Amount', 'Source', ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
         <tbody>{list.map((r, i) => {
           const d = r.data
@@ -187,7 +187,7 @@ function FoodTable({ recs }: { recs: ReturnType<typeof useRecords<Food>> }) {
             </Fragment>
           )
         })}</tbody>
-      </table>
+      </table></div>
       {list.length < shown.length && <div className="mt-[10px]"><PBtn onClick={() => setPage(p => p + 1)}>Show more</PBtn></div>}
     </>
   )

@@ -19,8 +19,8 @@ function Modal({ title, busy, onClose, onSubmit, submit, danger, children }: {
   title: string; busy: boolean; onClose: () => void; onSubmit: (e: React.SubmitEvent<HTMLFormElement>) => void; submit: string; danger?: boolean; children: ReactNode
 }) {
   return (
-    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[120px]" onClick={() => !busy && onClose()}>
-      <form role="dialog" aria-label={title} onSubmit={onSubmit} onClick={x => x.stopPropagation()} className="w-[500px] rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/30 px-[12px] pt-[min(120px,12vh)] pb-[20px]" onClick={() => !busy && onClose()}>
+      <form role="dialog" aria-label={title} onSubmit={onSubmit} onClick={x => x.stopPropagation()} className="w-[500px] max-w-full rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
         <header className="flex items-center justify-between border-b border-line px-[15px] py-[12px]">
           <h2 className="text-[18px] leading-[22px]">{title}</h2>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer text-[16px] text-icon"><FontAwesomeIcon icon={faXmark} /></button>

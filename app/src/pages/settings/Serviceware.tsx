@@ -45,7 +45,7 @@ function describe(d: RuleData) {
 function Head({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-[10px] border-b-2 border-[#f3f3f4] pb-[8px]">
-      <div className="flex items-center justify-between gap-[10px]"><h2 className="text-[20px]">{title}</h2>{action}</div>
+      <div className="flex flex-wrap items-center justify-between gap-[10px]"><h2 className="min-w-0 text-[20px]">{title}</h2>{action}</div>
       {children && <p className="mt-[4px] text-[13px] text-muted">{children}</p>}
     </div>
   )
@@ -63,7 +63,7 @@ function Rows<D>({ recs, cols, cells, editor, k }: {
   const rows = recs.rows ?? []
   if (recs.rows && rows.length === 0) return <p className="px-[8px] py-[8px] text-[14px] text-muted">None yet.</p>
   return (
-    <table className="w-full border-collapse text-[14px]">
+    <div className="overflow-x-auto lg:overflow-visible"><table className="w-full min-w-[600px] border-collapse text-[14px]">
       <thead><tr>{[...cols, ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => (
         <Fragment key={r.id}>
@@ -81,7 +81,7 @@ function Rows<D>({ recs, cols, cells, editor, k }: {
           )}
         </Fragment>
       ))}</tbody>
-    </table>
+    </table></div>
   )
 }
 
@@ -97,16 +97,16 @@ function TryIt({ styles, items }: { styles: string[]; items: string[] }) {
     setBusy(true); setErr('')
     try { setRes(await get<WareReport>(`/serviceware/preview?${q}`)) } catch (x) { setErr(errText(x)); setRes(null) } finally { setBusy(false) }
   }
-  const lbl = 'block text-[13px] font-bold text-heading'
+  const lbl = 'block min-w-0 max-w-full text-[13px] font-bold text-heading'
   return (
     <form onSubmit={e => void run(e)} aria-label="Try the rules">
       <div className="flex flex-wrap items-end gap-[12px]">
         <label className={lbl}>Guests<input name="guests" type="number" min={0} max={100000} required defaultValue={100} className={cx(inCls, 'mt-[3px] block w-[110px] font-normal')} /></label>
         <label className={lbl}>Service style
-          <select name="style" className={cx(selCls, 'mt-[3px] block max-w-[380px] font-normal')}>{styles.map(s => <option key={s}>{s}</option>)}</select>
+          <select name="style" className={cx(selCls, 'mt-[3px] block w-full max-w-[380px] font-normal')}>{styles.map(s => <option key={s}>{s}</option>)}</select>
         </label>
         <label className={lbl}>Food item
-          <select name="item" className={cx(selCls, 'mt-[3px] block max-w-[300px] font-normal')}>
+          <select name="item" className={cx(selCls, 'mt-[3px] block w-full max-w-[300px] font-normal')}>
             <option value="">None: only the pieces shared by the style</option>{items.map(i => <option key={i}>{i}</option>)}
           </select>
         </label>
@@ -236,8 +236,8 @@ export function Serviceware() {
         <Head title="Templates" action={<PBtn onClick={() => ed.toggle('tpl-new')}><FontAwesomeIcon icon={faPlus} />New Template</PBtn>}>
           One per style, type and food item, plus one per style with no item for the pieces the whole style shares (gloves, trays, napkins).
         </Head>
-        <label className="mb-[10px] flex items-center gap-[8px] text-[13px] font-bold text-heading">Style
-          <select aria-label="Show templates for style" value={styleFilter} onChange={e => setStyleFilter(e.target.value)} className={cx(selCls, 'font-normal')}>
+        <label className="mb-[10px] flex max-w-full items-center gap-[8px] text-[13px] font-bold text-heading">Style
+          <select aria-label="Show templates for style" value={styleFilter} onChange={e => setStyleFilter(e.target.value)} className={cx(selCls, 'min-w-0 font-normal')}>
             <option value="">All styles</option>{usedStyles.map(s => <option key={s}>{s}</option>)}
           </select>
         </label>

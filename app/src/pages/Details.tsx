@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -130,7 +130,7 @@ function TasksTab({ rel, startAdding = false }: { rel: Related; startAdding?: bo
           <input type="checkbox" aria-label="Complete" checked={!!t.completed_at} onChange={() => void post(`/tasks/${t.id}/${t.completed_at ? 'reopen' : 'complete'}`).then(rel.reload.tasks)} />
           <span className={cx('flex-1', t.completed_at && 'text-muted line-through')}>{t.body}</span>
           <span className={cx('text-[12px]', t.overdue ? 'text-[#ed5565]' : 'text-muted')}>{fmtSlash(t.due_date)}</span>
-          <span className="w-[140px] text-[12px]">{t.assignee?.name}</span>
+          <span className="w-[140px] max-w-[30%] text-[12px]">{t.assignee?.name}</span>
         </div>
       ))}
     </div>
@@ -141,9 +141,9 @@ function ContactCard({ id }: { id: number }) {
   const c = contactById(id)
   if (!c) return null
   return (
-    <div className="flex gap-[4px]">
+    <div className="flex min-w-0 gap-[4px]">
       <Avatar initials={initials(`${c.first} ${c.last}`)} />
-      <div className="text-[14px] leading-[20px]">
+      <div className="min-w-0 text-[14px] leading-[20px] [overflow-wrap:anywhere]">
         <NameHover kind="contact" id={c.id} className="block">{c.first} {c.last}</NameHover>
         <a href="#" className="block">{c.phone}</a>
         <a href="#" className="block">{c.email}</a>
@@ -151,6 +151,8 @@ function ContactCard({ id }: { id: number }) {
     </div>
   )
 }
+
+const PAY_COLS = [327, 100, 75, 142, 125, 137, 182]
 
 function PaymentsTab({ rel }: { rel: Related }) {
   const [sub, setSub] = useState('payments')
@@ -169,21 +171,24 @@ function PaymentsTab({ rel }: { rel: Related }) {
   }).then(rel.reload.payments)
   return (
     <div className="p-[10px] pt-[15px]">
-      <div className="flex border-b border-line">
+      <div className="flex flex-wrap border-b border-line">
         {[['payments', 'Payments'], ['cards', 'Credit Cards', 0], ['banks', 'Bank Accounts', 0]].map(([k, l, n]) => (
-          <button key={k} onClick={() => setSub(k as string)} className={cx('mb-[-1px] flex cursor-pointer items-center gap-[4px] rounded-t-[4px] border px-[25px] py-[10px] text-[14px] font-semibold', sub === k ? 'border-line border-b-[#f6f6f6] bg-[#f6f6f6] text-heading' : 'border-transparent')}>
+          <button key={k} onClick={() => setSub(k as string)} className={cx('mb-[-1px] flex cursor-pointer items-center gap-[4px] rounded-t-[4px] border px-[12px] py-[10px] text-[14px] font-semibold whitespace-nowrap sm:px-[25px]', sub === k ? 'border-line border-b-[#f6f6f6] bg-[#f6f6f6] text-heading' : 'border-transparent')}>
             {l}{n !== undefined && <span className="rounded-full bg-primary px-[6px] text-[10px] leading-[16px] text-white">{n}</span>}
           </button>
         ))}
       </div>
       {sub === 'payments' ? (
         <div className="mt-[10px] border border-line">
-          <div className="flex h-[51px] items-center justify-between bg-[#f6f6f6] px-[10px]">
-            <h3 className="text-[17px]"><FontAwesomeIcon icon={faFilePdfRegular} className="mr-[6px]" />{BRAND.name} Template: 42436568 — <strong>{money(total)}</strong> <FontAwesomeIcon icon={faEye} className="text-[14px]" /></h3>
+          <div className="flex min-h-[51px] items-center justify-between gap-[10px] bg-[#f6f6f6] px-[10px] py-[6px]">
+            <h3 className="min-w-0 text-[17px]"><FontAwesomeIcon icon={faFilePdfRegular} className="mr-[6px]" />{BRAND.name} Template: 42436568 — <strong>{money(total)}</strong> <FontAwesomeIcon icon={faEye} className="text-[14px]" /></h3>
             {gear()}
           </div>
-          <table className="w-full table-fixed text-[14px]">
-            <colgroup><col style={{ width: 327 }} /><col style={{ width: 100 }} /><col style={{ width: 75 }} /><col style={{ width: 142 }} /><col style={{ width: 125 }} /><col style={{ width: 137 }} /><col style={{ width: 182 }} /><col /></colgroup>
+          {/* The reference's column widths (px, in its 1238px table) in a box at least 1200px wide; in a narrower box the
+              same shares of the row, and under 760px the table scrolls sideways */}
+          <div className="@container overflow-x-auto">
+          <table className="w-full min-w-[760px] table-fixed text-[14px]">
+            <colgroup>{PAY_COLS.map((w, i) => <col key={i} className="w-[var(--pc)] @min-[1200px]:w-[var(--px)]" style={{ '--pc': `${(w / 1238 * 100).toFixed(2)}%`, '--px': `${w}px` } as CSSProperties} />)}<col /></colgroup>
             <thead><tr className="h-[32px] text-[12px] font-bold text-[#777] uppercase">{['', 'Amount', 'Due', 'Paid', 'Status', 'Method', 'ID', ''].map((h, i) => <th key={i} className={cx('border-y border-line px-[10px]', i === 1 ? 'pr-[16px] text-right' : i === 3 ? 'text-center' : 'text-left')}>{h}</th>)}</tr></thead>
             <tbody>
               <tr className="h-[35px] border-b border-[#dcebd5] bg-[#ebf5e6] font-bold text-black"><td className="px-[10px]">Grand Total</td><td className="px-[10px] text-right">{money(total)}</td><td colSpan={6} /></tr>
@@ -198,6 +203,7 @@ function PaymentsTab({ rel }: { rel: Related }) {
               <tr className="h-[29px]"><td className="px-[10px] text-black italic">Total Outstanding</td><td className="px-[10px] text-right font-bold text-black">{money(p ? p.total_outstanding / 100 : 0)}</td><td colSpan={6} /></tr>
             </tbody>
           </table>
+          </div>
           <div className="p-[10px]">
             {adding && <InlineAdd label="New payment" onClose={() => setAdding(false)} onSave={save} fields={[
               { name: 'amount', label: 'Amount' }, { name: 'payment_method', label: 'Method', type: 'select', options: ['Cash', 'Check', 'Credit Card', 'Bank Transfer', 'Other'] },
@@ -224,20 +230,20 @@ function DocsTab({ rel, total, due }: { rel: Related; total: number; due: number
         </Dropdown>
       </div>
       <div className="border border-line">
-        <div className="flex items-start justify-between px-[10px] py-[10px]">
-          <div><h3 className="text-[18px] text-primary">{BRAND.name} Template: 42436568</h3><small className="text-[11px] text-heading">Grand Total: {money(total)}&nbsp;&nbsp;&nbsp; Amount Due: {money(due)}</small></div>
+        <div className="flex items-start justify-between gap-[10px] px-[10px] py-[10px]">
+          <div className="min-w-0"><h3 className="text-[18px] text-primary">{BRAND.name} Template: 42436568</h3><small className="text-[11px] text-heading">Grand Total: {money(total)}&nbsp;&nbsp;&nbsp; Amount Due: {money(due)}</small></div>
           <Button size="sm" disabled title={`Template options are not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faGear} /><FontAwesomeIcon icon={faCaretDown} /></Button>
         </div>
         {docs.map(d => (
-          <div key={d.id} className="flex items-center justify-between border-t border-line bg-[#f9f9f9] px-[10px] py-[10px]">
-            <div className="flex items-center gap-[4px]">
+          <div key={d.id} className="flex flex-wrap items-center justify-between gap-[8px] border-t border-line bg-[#f9f9f9] px-[10px] py-[10px]">
+            <div className="flex flex-wrap items-center gap-[4px]">
               <FontAwesomeIcon icon={faFilePdfRegular} className="text-primary" />
               <span className="text-[17px] text-heading">{d.name}</span>
               <span className="cursor-default text-[14px] text-muted" title={`PDF copies of documents are not part of ${BRAND.name} yet; use Print`}><FontAwesomeIcon icon={faPaperclip} /> PDF</span>
               {d.signed && <Chip tone="teal"><FontAwesomeIcon icon={faCheck} />Signed</Chip>}
               {d.versions > 0 && <Chip tone="teal"><FontAwesomeIcon icon={faBoxArchive} />{d.versions} Version</Chip>}
             </div>
-            <div className="flex gap-[5px]">
+            <div className="ml-auto flex gap-[5px]">
               {DOC_SHAREABLE.has(d.name) && <Button variant="white" size="sm" className="border-line" onClick={() => void post(`/documents/${d.id}/share`).then(rel.reload.docs)}>{d.shared ? <><FontAwesomeIcon icon={faXmark} />Unshare</> : <><FontAwesomeIcon icon={faShare} />Share</>}</Button>}
               <Button variant="white" size="sm" className="border-line" disabled title={`Emailing a document link is not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faEnvelope} />Link</Button>
               <Dropdown align="right" trigger={() => <Button variant="white" size="sm" className="border-line"><FontAwesomeIcon icon={faEllipsis} /></Button>}>
@@ -264,7 +270,7 @@ function DiscussionTab({ rel, newLabel, startAdding = false }: { rel: Related; n
   }).then(rel.reload.discussions)
   return (
     <div className="p-[10px] pr-[5px]">
-      <div className="mb-[10px] flex items-center justify-between">
+      <div className="mb-[10px] flex flex-wrap items-center justify-between gap-[10px]">
         <div className="flex items-center gap-[14px]">
           <div className="inline-flex">
             {opts.map(([k, l], i) => (
@@ -293,7 +299,10 @@ function cfv(e: EventRow, label: string): string {
 const opt = (label: string, v?: string): [string, ReactNode][] => (v ? [[label, v]] : [])
 
 const DetailGrid = ({ main, side }: { main: ReactNode; side: ReactNode }) => (
-  <div className="grid grid-cols-[1fr_392px] gap-[30px] px-[15px] pb-[40px]"><div className="min-w-0">{main}</div><div>{side}</div></div>
+  // The side column (files, ads) sits beside the record when the page is at least 1000px wide, else under it.
+  <div className="@container px-[15px] pb-[40px]">
+    <div className="grid grid-cols-1 gap-x-[30px] @min-[1000px]:grid-cols-[minmax(0,1fr)_clamp(260px,30%,392px)]"><div className="min-w-0">{main}</div><div className="min-w-0">{side}</div></div>
+  </div>
 )
 
 const Help = () => <FontAwesomeIcon icon={faCircleQuestion} className="ml-[1px] text-[14px] text-[#444]" />
@@ -359,8 +368,8 @@ function EventActionDialog({ e, what, onClose }: { e: EventRow; what: EventDialo
     }
   }
   return (
-    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[120px]" onClick={() => !busy && onClose()}>
-      <form role="dialog" aria-label={title} onSubmit={submit} onClick={x => x.stopPropagation()} className="w-[480px] rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/30 px-[12px] pt-[min(120px,12vh)] pb-[20px]" onClick={() => !busy && onClose()}>
+      <form role="dialog" aria-label={title} onSubmit={submit} onClick={x => x.stopPropagation()} className="w-[480px] max-w-full rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
         <header className="flex items-center justify-between border-b border-line px-[15px] py-[12px]">
           <h2 className="text-[18px] leading-[22px]">{title}</h2>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer text-[16px] text-icon"><FontAwesomeIcon icon={faXmark} /></button>
@@ -438,7 +447,7 @@ export function EventDetail() {
           <section className="mt-[10px] bg-white p-[10px]">
             <div className="flex justify-end"><EditActions editTo={`/events/${e.id}/edit`} onAction={onAction} unavailable={e.bookingId ? NOT_IN_EVENTDESK : { ...NOT_IN_EVENTDESK, ...NO_BOOKING }}
               actions={['Share', 'Show on public calendar', 'Guest Portal', 'Guest Portal Links', 'Add Task', '-', 'Copy', '-', 'Booking Actions:', 'Add new Event to this Booking', 'Copy this Event to this Booking', '-', 'Delete']} /></div>
-            <TwoCol className="grid-cols-[471px_1fr] pt-[12px] pb-[22px] pl-[50px]" left={<Fields labelWidth={110} rows={[
+            <TwoCol leftWidth={471} className="pt-[12px] pb-[22px] @min-[600px]:pl-[50px]" left={<Fields labelWidth={110} rows={[
               ['Event Name', e.name],
               ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
               ['Event Id', String(e.id)],
@@ -461,7 +470,7 @@ export function EventDetail() {
             <div className="bg-white">
               {tab === 'details' && <>
                 <SectionHead>Contacts</SectionHead>
-                <TwoCol left={<Fields rows={[['Account', acc ? <NameHover kind="account" id={acc.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc.name}</NameHover> : '—']]} />} right={<div className="flex gap-[20px]"><span className="w-[130px] text-right text-[14px] font-bold text-heading">Contact</span>{c ? <ContactCard id={c.id} /> : <span>—</span>}</div>} />
+                <TwoCol left={<Fields rows={[['Account', acc ? <NameHover kind="account" id={acc.id}><FontAwesomeIcon icon={faBuilding} className="mr-[4px]" />{acc.name}</NameHover> : '—']]} />} right={<div className="flex gap-[12px] sm:gap-[20px]"><span className="w-[130px] max-w-[42%] shrink-0 text-right text-[14px] font-bold text-heading">Contact</span>{c ? <ContactCard id={c.id} /> : <span>—</span>}</div>} />
                 <SectionHead>Additional Details</SectionHead>
                 <TwoCol left={<Fields rows={[['# Expected Guests', e.guests ?? ''], ['# Guaranteed Guests', e.guaranteed ?? ''], ['Meal Periods', (e.meals ?? []).join(', ')], ['Lead Source', e.leadSources?.[0] ?? ''], ...(e.leadId ? [['Lead', <LeadName id={e.leadId} />] as [string, ReactNode]] : [])]} />}
                   right={<Fields labelWidth={160} rows={[['Owner', e.owner], ['Created On', e.created], ['Updated At', e.updated]]} />} />
@@ -542,8 +551,8 @@ export function BookingDetail() {
   const acc = accountById(b.accountId)
   return (
     <div className="pb-[40px]">
-      <div className="flex items-start justify-between px-[15px] pt-[12px]">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-[10px] px-[15px] pt-[12px]">
+        <div className="min-w-0">
           <h1 className="flex items-center gap-[8px] text-[30px] leading-[33px]"><StatusBadge status={b.status} className="px-[8px] py-[7px]" />{b.name}</h1>
           <p className="mt-[10px] text-[14px] text-heading">
             <FontAwesomeIcon icon={faCalendar} className="mr-[4px]" />{longDate(b.date)}
@@ -553,7 +562,7 @@ export function BookingDetail() {
         </div>
         <div className="pt-[8px] pr-[12px]"><EditActions editTo={`/bookings/${b.id}/edit`} onAction={a => void onAction(a)} unavailable={NOT_IN_EVENTDESK} actions={['Guest Portal', 'Guest Portal Links', 'Copy', '-', 'Delete']} /></div>
       </div>
-      <div className="px-[35px] pt-[4px]">
+      <div className="px-[15px] pt-[4px] sm:px-[35px]">
         <PillTabs value={tab} onChange={setTab} tabs={[
           { key: 'details', label: 'Details' }, { key: 'events', label: 'Events', count: evs.length }, { key: 'discussion', label: 'Discussion' },
           { key: 'payments', label: 'Payments', count: rel.payments ? rel.payments.payments.filter(p => !p.deleted_at).length : (b.deposit ? 1 : 0) }, { key: 'tasks', label: 'Tasks' }, { key: 'notes', label: 'Notes' }, { key: 'log', label: 'Log' }, { key: 'files', label: 'Attached Files' },
@@ -561,7 +570,7 @@ export function BookingDetail() {
         <div className="bg-white pb-[20px]">
           {tab === 'details' && <>
             <SectionHead>Contacts</SectionHead>
-            <TwoCol className="grid-cols-[684px_1fr]" left={<Fields rows={[['Account', <Link to={`/accounts/${acc?.id}`} className="text-primary"><FontAwesomeIcon icon={faBuilding} className="mr-[6px] text-[13px]" />{acc?.name}</Link>]]} />} right={<div className="flex gap-[20px]"><span className="w-[160px] text-right text-[14px] font-bold text-heading">Contact</span><div><Avatar initials={initials(`${contactById(b.contactId)?.first} ${contactById(b.contactId)?.last}`)} /><div className="text-[14px] leading-[20px] text-link"><Link to={`/contacts/${b.contactId}`} className="block">{contactById(b.contactId)?.first} {contactById(b.contactId)?.last}</Link><div>{contactById(b.contactId)?.phone}</div><div>{contactById(b.contactId)?.email}</div></div></div></div>} />
+            <TwoCol leftWidth={684} left={<Fields rows={[['Account', <Link to={`/accounts/${acc?.id}`} className="text-primary"><FontAwesomeIcon icon={faBuilding} className="mr-[6px] text-[13px]" />{acc?.name}</Link>]]} />} right={<div className="flex gap-[12px] sm:gap-[20px]"><span className="w-[160px] max-w-[42%] shrink-0 text-right text-[14px] font-bold text-heading">Contact</span><div><Avatar initials={initials(`${contactById(b.contactId)?.first} ${contactById(b.contactId)?.last}`)} /><div className="text-[14px] leading-[20px] text-link"><Link to={`/contacts/${b.contactId}`} className="block">{contactById(b.contactId)?.first} {contactById(b.contactId)?.last}</Link><div>{contactById(b.contactId)?.phone}</div><div>{contactById(b.contactId)?.email}</div></div></div></div>} />
             <SectionHead>Additional Details</SectionHead>
             <div className="px-[15px] py-[20px]"><Fields rows={[['Created On', b.created], ['Updated At', b.updated], ['Status History', <Button variant="white" size="xs" className="border-line">Show Status History</Button>]]} /></div>
             <SectionHead>Financials</SectionHead>
@@ -695,12 +704,12 @@ function RelatedTabs({ on, tabs, contactIds, evWidths, tab: shown, onTab, startA
         {(tab === 'Events' || tab === 'Bookings') && <div className="flex justify-end p-[15px] pb-0"><Button size="sm">View Report</Button></div>}
         {tab === 'Events' && <div className="p-[10px] pb-[32px]"><EventsTable rows={pg.rows} widths={evWidths} /><Pager page={pg.page} pages={pg.pages} onChange={pg.setPage} /></div>}
         {tab === 'Bookings' && (
-          <table className="m-[10px] w-[calc(100%-20px)] border-collapse">
+          <div className="m-[10px] overflow-x-auto"><table className="w-full min-w-[480px] border-collapse">
             <thead><tr><th className={cx(thCls, 'w-[66px]')} /><th className={thCls}>Name</th><th className={thCls}>When</th><th className={thCls}>Actual</th></tr></thead>
             <tbody>{bks.map(b => <tr key={b.id} className="border-t border-line bg-[#f9f9f9]"><td className="p-2"><StatusLetter status={b.status} /></td><td className="p-2"><Link to={`/bookings/${b.id}`} className="font-medium text-heading">{b.name}</Link></td><td className="p-2 text-[14px]">{longDate(b.date)}</td><td className="p-2 text-[14px]">{money(b.actual)}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         )}
-        {tab === 'Contacts' && <div className="grid grid-cols-2 gap-[15px] p-[15px]">{contactIds.map(id => <ContactCard key={id} id={id} />)}</div>}
+        {tab === 'Contacts' && <div className="grid grid-cols-1 gap-[15px] p-[15px] sm:grid-cols-2">{contactIds.map(id => <ContactCard key={id} id={id} />)}</div>}
         {tab === 'Discussion' && <DiscussionTab rel={rel} newLabel="New Guest Message" />}
         {tab === 'Tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
         {tab === 'Notes' && <NotesTab rel={rel} />}
@@ -768,7 +777,7 @@ export function AccountDetail() {
       <div className="border-b border-line px-[15px] pt-[12px] pb-[14px]">
         <h1 className="text-[30px] leading-[33px]">{a.name}</h1>
         {primary && (
-          <p className="mt-[6px] flex gap-[18px] text-[16px]">
+          <p className="mt-[6px] flex flex-wrap gap-x-[18px] gap-y-[4px] text-[16px]">
             <Link to={`/contacts/${primary.id}`}><FontAwesomeIcon icon={faStar} className="mr-[4px] text-heading" />{primary.first} {primary.last}</Link>
             <a href="#"><FontAwesomeIcon icon={faEnvelopeSolid} className="mr-[4px] text-heading" />{primary.email}</a>
             <a href="#"><FontAwesomeIcon icon={faPhone} className="mr-[4px] text-heading" />{primary.phone}</a>

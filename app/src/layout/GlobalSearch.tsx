@@ -34,7 +34,7 @@ export function GlobalSearch() {
   const go = (h?: Hit) => { if (!h) return; setOpen(false); setQ(''); nav(h.to) }
   const list = hits ?? []
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative w-[301px] min-w-[90px] shrink">
       <label className="sr-only" htmlFor="search_input">Search</label>
       <input
         id="search_input"
@@ -52,10 +52,10 @@ export function GlobalSearch() {
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)) }
         }}
         placeholder={`Search ${BRAND.name}`}
-        className="h-[30px] w-[301px] rounded-[4px] border border-[#dddfe2] bg-white px-2 text-[14px] text-[#262624] outline-none placeholder:text-[#8a8a8a] focus:border-primary"
+        className="h-[30px] w-full rounded-[4px] border border-[#dddfe2] bg-white px-2 text-[14px] text-[#262624] outline-none placeholder:text-[#8a8a8a] focus:border-primary"
       />
       {open && q.trim().length >= 2 && (
-        <div id="search_results" role="listbox" className="absolute top-[34px] left-0 z-[1100] max-h-[70vh] w-[420px] overflow-y-auto rounded-[4px] border border-[#e3e3e3] bg-white py-[4px] shadow-[0_4px_14px_rgba(0,0,0,0.12)]">
+        <div id="search_results" role="listbox" className="fixed inset-x-[12px] top-[50px] z-[1100] max-h-[70vh] overflow-y-auto sm:absolute sm:inset-x-auto sm:top-[34px] sm:left-0 sm:w-[420px] rounded-[4px] border border-[#e3e3e3] bg-white py-[4px] shadow-[0_4px_14px_rgba(0,0,0,0.12)]">
           {hits === null ? <p className="px-[12px] py-[8px] text-[13px] text-muted">Searching…</p>
             : list.length === 0 ? <p className="px-[12px] py-[8px] text-[13px] text-muted">No results for “{q.trim()}”</p>
             : Object.keys(KIND).filter(k => list.some(h => h.kind === k)).map(k => (

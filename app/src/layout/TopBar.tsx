@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlus, faBarsStaggered } from '@fortawesome/free-solid-svg-icons'
+import { faPlus, faBars, faBarsStaggered } from '@fortawesome/free-solid-svg-icons'
 import { faBell, faCircleQuestion } from '@fortawesome/free-regular-svg-icons'
 import { Dropdown, MenuItem } from '../components/ui'
+import { cx } from '../components/kit'
 import { BRAND } from '../brand'
 import { logout } from '../api/session'
 import { post } from '../api/client'
@@ -11,16 +12,18 @@ import { GlobalSearch } from './GlobalSearch'
 
 const iconBtn = 'inline-flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-transparent text-icon hover:bg-icon-hover'
 
-export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+/** `left` is where the page starts (the sidebar's width); on `phone` the first button opens the slide-out menu. */
+export function TopBar({ left, collapsed, phone, onToggle }: { left: number; collapsed: boolean; phone: boolean; onToggle: () => void }) {
   const nav = useNavigate()
   return (
     <header
-      className="fixed top-0 right-0 z-[1010] flex h-[54px] items-center gap-4 border-b border-topbar-line bg-white px-3"
-      style={{ left: collapsed ? 46 : 210 }}
+      className="fixed top-0 right-0 z-[1010] flex h-[54px] items-center gap-2 border-b border-topbar-line bg-white px-2 sm:gap-4 sm:px-3"
+      style={{ left }}
     >
-      <div className="flex min-w-0 flex-auto items-center gap-3">
-        <button className={iconBtn} onClick={onToggle} aria-label="Collapse sidebar">
-          {collapsed ? <FontAwesomeIcon icon={faBarsStaggered} className="text-[16px]" /> : <IcArrowToLine className="h-[16px] w-[16px]" />}
+      <div className="flex min-w-0 flex-auto items-center gap-2 sm:gap-3">
+        <button className={iconBtn} onClick={onToggle} aria-label={phone ? (collapsed ? 'Open menu' : 'Close menu') : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+          {phone ? <FontAwesomeIcon icon={faBars} className="text-[17px]" />
+            : collapsed ? <FontAwesomeIcon icon={faBarsStaggered} className="text-[16px]" /> : <IcArrowToLine className="h-[16px] w-[16px]" />}
         </button>
 
         <Dropdown
@@ -44,12 +47,12 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           <MenuItem onClick={() => nav('/notification_center')}>View all notifications</MenuItem>
         </Dropdown>
 
-        <Dropdown trigger={() => <button className={iconBtn} aria-label="Discussions"><IcBubbleLines className="h-[17px] w-[17px]" /></button>}>
+        <Dropdown className="hidden sm:block" trigger={() => <button className={iconBtn} aria-label="Discussions"><IcBubbleLines className="h-[17px] w-[17px]" /></button>}>
           <div className="px-5 py-3 text-[13px] text-muted">No unread discussions</div>
           <MenuItem onClick={() => nav('/discussion_center')}>View all Discussions</MenuItem>
         </Dropdown>
 
-        <button className={`${iconBtn} cursor-default`} aria-label="Help" title={`A help center is not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faCircleQuestion} className="text-[16px]" /></button>
+        <button className={cx(iconBtn, 'hidden cursor-default sm:inline-flex')} aria-label="Help" title={`A help center is not part of ${BRAND.name} yet`}><FontAwesomeIcon icon={faCircleQuestion} className="text-[16px]" /></button>
 
         <GlobalSearch />
       </div>

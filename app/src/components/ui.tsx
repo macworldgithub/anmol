@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { twMerge } from 'tailwind-merge'
 
 export type Status = 'pending' | 'prospect' | 'tentative' | 'definite' | 'closed' | 'lost' | 'waitlist'
@@ -119,27 +119,48 @@ export function PageHeader({ title, children, tall }: { title: ReactNode; childr
   )
 }
 
-/** Click-to-open dropdown; closes on outside click or Escape. */
+/** Click-to-open dropdown; closes on outside click, Escape or scrolling. The menu is placed against the window
+ *  (under its button, kept on screen), so a scrolling box around the button (e.g. a wide table) never cuts it off. */
 export function Dropdown({ trigger, children, align = 'left', className, menuClassName }: {
   trigger: (open: boolean) => ReactNode; children: ReactNode; align?: 'left' | 'right'; className?: string; menuClassName?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [place, setPlace] = useState<CSSProperties>({})
   const ref = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onMove = (e: Event) => { if (!menu.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+    window.addEventListener('scroll', onMove, true)
+    window.addEventListener('resize', onMove)
+    return () => {
+      document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove)
+    }
   }, [open])
+  // Under the button, lined up with its left or right edge; moved back inside the window when it would stick out,
+  // and opened upwards when there is no room below.
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !menu.current) return
+    const b = ref.current.getBoundingClientRect(), m = menu.current.getBoundingClientRect()
+    const W = document.documentElement.clientWidth, H = window.innerHeight, gap = 4
+    const left = Math.max(gap, Math.min(align === 'right' ? b.right - m.width : b.left, W - m.width - gap))
+    const up = b.bottom + m.height > H - gap && b.top - m.height > gap
+    setPlace(up ? { left, bottom: H - b.top, marginTop: 0 } : { left, top: b.bottom })
+  }, [open, align])
   return (
     <div ref={ref} className={cx('relative', className)}>
-      <div onClick={() => setOpen(o => !o)}>{trigger(open)}</div>
+      <div onClick={() => { setPlace({ visibility: 'hidden' }); setOpen(o => !o) }}>{trigger(open)}</div>
       {open && (
         <div
+          ref={menu}
           onClick={() => setOpen(false)}
-          className={cx('absolute top-full z-50 mt-[2px] min-w-[160px] rounded-[4px] border border-[rgba(0,0,0,0.15)] bg-white py-[5px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]', align === 'right' ? 'right-0' : 'left-0', menuClassName)}
+          style={place}
+          className={cx('fixed z-[1200] mt-[2px] max-h-[calc(100vh-16px)] min-w-[160px] overflow-y-auto rounded-[4px] border border-[rgba(0,0,0,0.15)] bg-white py-[5px] shadow-[0_6px_12px_rgba(0,0,0,0.175)]', menuClassName)}
         >
           {children}
         </div>

@@ -105,7 +105,7 @@ function CompactGrid({ list, q, setQ, onChanged }: { list: DiscussionRow[]; q: s
               {r.count > 0 && <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#88e5d3] text-[12px] text-heading">{r.count}</span>}
               {r.auto && <span className="shrink-0 rounded-[3px] border border-primary px-[4px] text-[11px] leading-[16px] text-primary">Auto</span>}
             </div>
-            <span className="flex w-[185px] shrink-0 items-center border-l border-[#ececec] px-[8px]"><span className="truncate">{r.who}</span></span>
+            <span className="flex w-[185px] max-w-[26%] shrink-0 items-center border-l border-[#ececec] px-[8px]"><span className="truncate">{r.who}</span></span>
             <span className="flex w-[89px] shrink-0 items-center justify-end border-l border-[#ececec] pr-[6px]">{r.date}</span>
           </div>
           {open === r.id && r.id && <Thread id={r.id} onChanged={onChanged} />}

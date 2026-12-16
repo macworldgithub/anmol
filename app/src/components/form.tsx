@@ -12,7 +12,7 @@ import { STATUS_COLOR, type Status } from './ui'
    inputs 34px tall, 1px #e5e6e7 border, radius 1px, padding 6px 12px, 14px text #5c5f70;
    labels 14px/700 right-aligned; rows 39px apart; section titles 20px/500 #31625b. */
 
-export const inputCls = 'h-[34px] w-full max-w-full rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary'
+export const inputCls = 'h-[34px] w-full max-w-full min-w-0 rounded-[1px] border border-[#e5e6e7] bg-white px-[12px] text-[14px] text-body outline-none focus:border-primary'
 const lineCls = 'border-[#e7eaec]'
 
 /** Page title + bottom-docked Create/Cancel bar. */
@@ -85,16 +85,19 @@ export function FormPage({ title, children, submit = 'Create', side, onSubmitTo,
       ))}
       <BadCtx.Provider value={bad}>
         {side ? (
-          <div className="grid grid-cols-[1fr_398px] items-start gap-[30px]">
-            <div className="min-w-0">{children}</div>
-            {side}
+          // The side box ("Events for <date>") sits beside the form when there is room for both, else under it.
+          <div className="@container">
+            <div className="grid grid-cols-1 items-start gap-[30px] @min-[900px]:grid-cols-[minmax(0,1fr)_clamp(260px,32%,398px)]">
+              <div className="min-w-0">{children}</div>
+              <div className="min-w-0">{side}</div>
+            </div>
           </div>
         ) : children}
       </BadCtx.Provider>
-      <div className="fixed right-0 bottom-0 z-[900] flex h-[55px] items-center gap-[5px] border-t border-line bg-white px-[20px]" style={{ left: 'var(--shell-left, 210px)' }}>
+      <div className="fixed right-0 bottom-0 z-[900] flex h-[55px] items-center gap-[5px] border-t border-line bg-white px-[12px] sm:px-[20px]" style={{ left: 'var(--shell-left, 210px)' }}>
         <button type="submit" disabled={busy} className="h-[34px] disabled:opacity-60 cursor-pointer rounded-[3px] border border-primary bg-primary px-[12px] text-[14px] text-white hover:bg-primary-hover">{submit}</button>
         <button type="button" onClick={() => { void draft.discard().then(() => nav(-1)) }} className="h-[34px] cursor-pointer rounded-[3px] border border-line bg-white px-[12px] text-[14px] text-primary hover:bg-[#f4f4f4]">Cancel</button>
-        {footerNote && <div className="mr-[420px] ml-auto text-[13px] text-body">{footerNote}</div>}
+        {footerNote && <div className="ml-auto hidden min-w-0 truncate text-[13px] text-body md:block xl:mr-[420px]">{footerNote}</div>}
       </div>
     </form>
   )
@@ -109,7 +112,7 @@ export function FormCard({ children, className }: { children: ReactNode; classNa
 export function FormSection({ title, right, hint, children }: { title: ReactNode; right?: ReactNode; hint?: ReactNode; children?: ReactNode }) {
   return (
     <>
-      <div className="flex items-center justify-between px-[5px] pt-[5px] pb-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-[16px] gap-y-[6px] px-[5px] pt-[5px] pb-[10px]">
         <h2 className="text-[20px] leading-[22px] text-primary">
           {title}
           {hint && <small className="ml-[10px] text-[10px] leading-none font-normal text-body italic">{hint}</small>}
@@ -124,12 +127,14 @@ export function FormSection({ title, right, hint, children }: { title: ReactNode
 
 const Ctx = createContext({ w: 140, pr: 15 })
 
-/** Two halves with a thin divider; each half sets its own label width. */
+/** Two halves with a thin divider; each half sets its own label width. The halves stack when the box is under 720px. */
 export function Halves({ left, right, lw = 156, rw = 156 }: { left: ReactNode; right: ReactNode; lw?: number; rw?: number }) {
   return (
-    <div className="-mx-[15px] grid grid-cols-2">
-      <Ctx.Provider value={{ w: lw, pr: 15 }}><div className="min-w-0">{left}</div></Ctx.Provider>
-      <Ctx.Provider value={{ w: rw, pr: 15 }}><div className={cx('min-w-0 border-l', lineCls)}>{right}</div></Ctx.Provider>
+    <div className="@container -mx-[15px]">
+      <div className="grid grid-cols-1 @min-[720px]:grid-cols-2">
+        <Ctx.Provider value={{ w: lw, pr: 15 }}><div className="min-w-0">{left}</div></Ctx.Provider>
+        <Ctx.Provider value={{ w: rw, pr: 15 }}><div className={cx('min-w-0 @min-[720px]:border-l', lineCls)}>{right}</div></Ctx.Provider>
+      </div>
     </div>
   )
 }
@@ -143,8 +148,8 @@ export function Row({ label, children, help, static: isStatic, className, requir
   const bad = useBad(field)
   return (
     <div className={cx('mb-[5px] flex', className)}>
-      <label className={cx('shrink-0 pt-[7px] pr-[15px] text-right text-[14px] leading-[20px] font-bold', bad ? 'text-[#a94442]' : 'text-body')} style={{ width: w, maxWidth: '45%' }}>{label}{required && <Req />}</label>
-      <div className={cx('min-w-0 flex-1 pl-[15px]', bad && '[&_input]:!border-[#a94442] [&_select]:!border-[#a94442] [&_span]:!border-[#a94442] [&_label]:!text-[#a94442]')} style={{ paddingRight: pr }}>
+      <label className={cx('shrink-0 pt-[7px] pr-[8px] text-right text-[14px] leading-[20px] font-bold [overflow-wrap:anywhere] sm:pr-[15px]', bad ? 'text-[#a94442]' : 'text-body')} style={{ width: w, maxWidth: '45%' }}>{label}{required && <Req />}</label>
+      <div className={cx('min-w-0 flex-1 pl-[8px] sm:pl-[15px]', bad && '[&_input]:!border-[#a94442] [&_select]:!border-[#a94442] [&_span]:!border-[#a94442] [&_label]:!text-[#a94442]')} style={{ paddingRight: pr }}>
         {isStatic ? <div className="pt-[7px] pb-[7px] text-[14px] leading-[20px]">{children}</div> : children}
         {help && <div className="mt-[4px] mb-[1px] text-[10px] leading-[14px] text-[#737373]">{help}</div>}
       </div>
@@ -289,11 +294,11 @@ const RADIO_STATUSES: Status[] = ['prospect', 'tentative', 'definite', 'closed',
 export function StatusRadios({ value, onChange }: { value?: Status; onChange?: (s: Status) => void }) {
   const [v, setV] = useState<Status | undefined>(value)
   return (
-    <div className="grid w-[220px] grid-cols-2 gap-x-[20px] gap-y-[6px] pt-[5px]">
+    <div className="grid w-[220px] max-w-full grid-cols-2 gap-x-[20px] gap-y-[6px] pt-[5px]">
       {RADIO_STATUSES.map(s => (
-        <label key={s} className="flex cursor-pointer items-center gap-[4px]">
+        <label key={s} className="flex min-w-0 cursor-pointer items-center gap-[4px]">
           <input type="radio" name="status" value={s} checked={v === s} onChange={() => { setV(s); onChange?.(s) }} className="h-[16px] w-[16px] cursor-pointer accent-primary" />
-          <span className="inline-block w-[70px] rounded-[1px] py-[2px] text-center text-[10px] leading-[12px] font-medium text-white uppercase" style={{ background: s === 'waitlist' ? '#1f1b4d' : STATUS_COLOR[s] }}>{s}</span>
+          <span className="inline-block w-[70px] min-w-[60px] shrink rounded-[1px] py-[2px] text-center text-[10px] leading-[12px] font-medium text-white uppercase" style={{ background: s === 'waitlist' ? '#1f1b4d' : STATUS_COLOR[s] }}>{s}</span>
         </label>
       ))}
     </div>
@@ -336,7 +341,7 @@ export function AddMore({ label, name, options, initial = [], width = 282, btnCl
     <>
       {rows.map(r => (
         <div key={r.k} className="mb-[5px] flex justify-between gap-[5px]">
-          <select name={name} defaultValue={r.v} aria-label={label.replace(/^Add (a|another) /, '')} className={cx(inputCls, 'appearance-auto')} style={{ width }}>
+          <select name={name} defaultValue={r.v} aria-label={label.replace(/^Add (a|another) /, '')} className={cx(inputCls, 'min-w-0 appearance-auto')} style={{ width }}>
             <option value="">Please Select</option>
             {opts.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>

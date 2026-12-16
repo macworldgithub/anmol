@@ -13,7 +13,7 @@ import { Box, Checkbox, Crumb, ErrLine, GearMenu, InlineEdit, Notice, PBtn, Sett
 
 /** Header strip: left controls, right primary action (white bar under the title). */
 function Bar({ left, right, tall }: { left?: ReactNode; right?: ReactNode; tall?: boolean }) {
-  return <div className={cx('-mx-[10px] -mt-[10px] mb-[10px] flex items-center justify-between border-b-2 border-[#f3f3f4] px-[15px] py-[6px]', tall ? 'min-h-[50px]' : 'min-h-[46px]')}>{left ?? <span />}{right}</div>
+  return <div className={cx('-mx-[10px] -mt-[10px] mb-[10px] flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[6px] border-b-2 border-[#f3f3f4] px-[15px] py-[6px]', tall ? 'min-h-[50px]' : 'min-h-[46px]')}>{left ?? <span />}{right}</div>
 }
 
 /** Name rows with Edit + trash on the right (billing details, item categories, email templates). */
@@ -28,8 +28,8 @@ function EditRows({ recs, rows, head = true, smEdit, striped = true, act }: { re
       {head && <div className="border-b border-line px-[10px] py-[8px] text-[14px] font-bold text-body">Name</div>}
       {rows.map((r, i) => (
         <Fragment key={r.id}>
-          <div className={cx('flex min-h-[52px] items-start border-b border-line px-[10px] py-[8px] text-[14px]', striped && i % 2 === 0 && 'bg-[#f9f9f9]')}>
-            <span className="pt-[2px]">{r.name}</span>
+          <div className={cx('flex min-h-[52px] items-start gap-x-[8px] border-b border-line px-[10px] py-[8px] text-[14px]', striped && i % 2 === 0 && 'bg-[#f9f9f9]')}>
+            <span className="min-w-0 pt-[2px] [overflow-wrap:anywhere]">{r.name}</span>
             <div className="ml-auto flex gap-[6px] pt-[4px]"><PBtn sm={smEdit} className={smEdit ? 'h-[30px] px-[10px]' : 'h-[30px] px-[10px] text-[12px]'} onClick={() => ed.toggle(r.id)}>Edit</PBtn>
               <TrashSq label={`Delete ${r.name}`} onClick={() => confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></div>
           </div>
@@ -72,8 +72,8 @@ export function DiscussionGroups() {
             <div className="border-b border-line px-[10px] py-[8px] text-[14px] font-bold text-body">Name</div>
             {rows.map((r, i) => (
               <Fragment key={r.id}>
-                <div className={cx('flex min-h-[52px] items-start border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
-                  <span className="pt-[2px]">{r.name}<span className="block text-[12px] text-muted">{userNames(r.data.user_ids)}</span></span>
+                <div className={cx('flex min-h-[52px] items-start gap-x-[8px] border-b border-line px-[10px] py-[8px] text-[14px]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
+                  <span className="min-w-0 pt-[2px] [overflow-wrap:anywhere]">{r.name}<span className="block text-[12px] text-muted">{userNames(r.data.user_ids)}</span></span>
                   <div className="ml-auto flex gap-[6px] pt-[4px]"><PBtn className="h-[30px] px-[10px] text-[12px]" onClick={() => ed.toggle(r.id)}>Edit</PBtn>
                     <TrashSq label={`Delete ${r.name}`} onClick={() => confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></div>
                 </div>
@@ -129,11 +129,11 @@ export function Automations() {
     <SettingsPage title="Automations">
       <Box className="pb-[25px]">
         <Bar
-          left={<div className="flex items-center gap-[10px] text-[14px]">Filter By:<select value={kind} onChange={e => setKind(e.target.value)} className={cx(selCls, 'h-[32px] w-[125px]')}><option>All</option><option>Task</option><option>Discussion</option></select><Checkbox label="Deleted" className="ml-[14px]" /></div>}
+          left={<div className="flex flex-wrap items-center gap-[10px] text-[14px]">Filter By:<select value={kind} onChange={e => setKind(e.target.value)} className={cx(selCls, 'h-[32px] w-[125px]')}><option>All</option><option>Task</option><option>Discussion</option></select><Checkbox label="Deleted" className="ml-[14px]" /></div>}
           right={<PBtn onClick={() => ed.toggle(0)}><FontAwesomeIcon icon={faPlus} />New Automation</PBtn>}
         />
         {ed.open === 0 && autoForm(null)}
-        <table className="mx-[10px] w-[calc(100%-20px)] border-collapse text-[14px]">
+        <div className="mx-[10px] overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-[14px]">
           <thead><tr>{['Automation Type', 'Name', 'Trigger', 'Due Date', 'Event Types', 'Event Styles', ''].map(h => <th key={h} className="border-b border-line px-[8px] py-[8px] text-left font-bold text-body">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
             <Fragment key={r.id}>
@@ -146,7 +146,7 @@ export function Automations() {
               {(ed.open === r.id || act.errFor(`r${r.id}`)) && <tr><td colSpan={7}><ErrLine err={act.errFor(`r${r.id}`)} />{ed.open === r.id && autoForm(r)}</td></tr>}
             </Fragment>
           ))}</tbody>
-        </table>
+        </table></div>
       </Box>
     </SettingsPage>
   )
@@ -187,23 +187,23 @@ export function Picklists() {
     <SettingsPage title="Picklists">
       <Box className="pb-[20px]">
         <Bar
-          left={<div className="flex items-center gap-[6px]">
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'h-[34px] w-[225px]')} />
+          left={<div className="flex flex-wrap items-center gap-[6px]">
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'h-[34px] w-[225px] max-w-full min-w-0')} />
             <Checkbox label={<b className="font-medium">Show deleted fields</b>} className="mx-[10px]" />
             <PBtn onClick={() => setApplied(q)}>Apply</PBtn><WBtn className="text-heading" onClick={() => { setQ(''); setApplied('') }}>clear filters</WBtn>
           </div>}
           right={<PBtn onClick={() => ed.toggle(0)}><FontAwesomeIcon icon={faPlus} />New Picklist</PBtn>}
         />
         {ed.open === 0 && <InlineEdit label="New Picklist" fields={[{ name: 'name', label: 'Name' }]} onClose={ed.close} onSave={v => recs.create(v.name, { updated_at: now() })} />}
-        <table className="mx-[10px] w-[calc(100%-20px)] border-collapse text-[14px]">
+        <div className="mx-[10px] overflow-x-auto lg:overflow-visible"><table className="w-full min-w-[560px] border-collapse text-[14px]">
           <thead><tr>{['', 'Name', 'Location Count', 'Created', ''].map((h, i) => <th key={i} className="border-b border-line px-[8px] py-[8px] text-left font-bold text-heading">{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => (
             <Fragment key={r.id}>
               <tr className={cx('border-b border-line', i % 2 === 0 && 'bg-[#f9f9f9]')}>
                 <td className="w-[50px] px-[8px] py-[8px] align-top text-heading"><FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="cursor-move text-[13px]" /></td>
-                <td className="w-[930px] px-[8px] py-[8px] align-top"><a href="#" aria-expanded={shown.open === r.id} onClick={e => { e.preventDefault(); shown.toggle(r.id) }}>{r.name}</a>
+                <td className="px-[8px] py-[8px] align-top 2xl:w-[930px]"><a href="#" aria-expanded={shown.open === r.id} onClick={e => { e.preventDefault(); shown.toggle(r.id) }}>{r.name}</a>
                   {r.data.items && <span className="ml-[8px] text-[12px] text-muted">{r.data.items.length} item{r.data.items.length === 1 ? '' : 's'}</span>}</td>
-                <td className="w-[240px] px-[8px] py-[8px] align-top">1</td>
+                <td className="px-[8px] py-[8px] align-top 2xl:w-[240px]">1</td>
                 <td className="px-[8px] py-[8px] align-top">{fmtDay(r.data.updated_at ?? r.created_at)}</td>
                 <td className="px-[8px] py-[4px] text-right"><GearMenu label={`${r.name} options`} items={['Edit', 'Delete']} onSelect={i => i === 'Edit' ? ed.toggle(r.id) : confirmRun(act, `"${r.name}"`, () => recs.remove(r), `r${r.id}`)} /></td>
               </tr>
@@ -212,7 +212,7 @@ export function Picklists() {
                 {ed.open === r.id && <InlineEdit label={`Edit ${r.name}`} fields={[{ name: 'name', label: 'Name', value: r.name }]} onClose={ed.close} onSave={v => recs.update(r, { name: v.name, data: { ...r.data, updated_at: now() } })} />}</td></tr>}
             </Fragment>
           ))}</tbody>
-        </table>
+        </table></div>
       </Box>
     </SettingsPage>
   )
@@ -233,9 +233,9 @@ export function DiscussionNotifications() {
         <div className="mt-[20px] border-b border-line px-[8px] py-[8px] text-[14px] font-bold text-heading">Name</div>
         {(locs ?? [{ id: 1, name: BRAND.location }]).map(l => (
           <Fragment key={l.id}>
-            <div className="flex h-[52px] items-center bg-[#f9f9f9] px-[8px] text-[14px]">{l.name}
-              {included(l.id).length > 0 && <span className="ml-[10px] text-[12px] text-muted">Always included: {(users ?? []).filter(u => included(l.id).includes(u.id)).map(u => u.name).join(', ')}</span>}
-              <PBtn sm className="ml-auto h-[30px] px-[10px]" onClick={() => ed.toggle(l.id)}>Edit</PBtn></div>
+            <div className="flex min-h-[52px] items-center bg-[#f9f9f9] px-[8px] py-[6px] text-[14px]">{l.name}
+              {included(l.id).length > 0 && <span className="ml-[10px] min-w-0 text-[12px] text-muted">Always included: {(users ?? []).filter(u => included(l.id).includes(u.id)).map(u => u.name).join(', ')}</span>}
+              <PBtn sm className="ml-auto h-[30px] shrink-0 px-[10px]" onClick={() => ed.toggle(l.id)}>Edit</PBtn></div>
             {ed.open === l.id && <InlineEdit label={`Users always included for ${l.name}`} onClose={ed.close}
               fields={(users ?? []).map(u => ({ name: `u${u.id}`, label: u.name, type: 'checkbox' as const, value: included(l.id).includes(u.id) }))}
               onSave={v => cfg.save({ ...cfg.data, always_included: { ...cfg.data?.always_included, [String(l.id)]: (users ?? []).filter(u => v[`u${u.id}`]).map(u => u.id) } })} />}
@@ -250,7 +250,7 @@ export function DiscussionNotifications() {
 /* The reference has no packages; items are an alphabetical list of dishes (research/screenshots/67-menus-*.png). */
 function Guide({ n, title, text, btn, art, lower }: { n: number; title: string; text: string; btn: string; art: ReactNode; lower?: boolean }) {
   return (
-    <div className={cx('flex h-[200px] w-[413px] gap-[20px] overflow-hidden rounded-[8px] border border-[#cfd8d6] bg-[#f1f7f6] px-[20px] pt-[22px] shadow-[0_2px_4px_rgba(0,0,0,0.08)]', lower && 'pt-[31px]')}>
+    <div className={cx('flex h-[200px] max-w-[413px] flex-[1_1_300px] gap-[20px] overflow-hidden rounded-[8px] border border-[#cfd8d6] bg-[#f1f7f6] px-[20px] pt-[22px] shadow-[0_2px_4px_rgba(0,0,0,0.08)]', lower && 'pt-[31px]')}>
       <div className="w-[160px] shrink-0">
         <div className="flex items-center gap-[8px] text-[17px] font-bold tracking-[0.2px] text-heading"><span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[13px] font-medium">{n}</span>{title}</div>
         <p className="mt-[8px] text-[13.5px] leading-[20px]">{text}</p>
@@ -345,7 +345,7 @@ export function Menus({ initial = 'Menus' }: { initial?: 'Menus' | 'Packages' | 
     <div className="px-[15px] pb-[40px]">
       <SettingsGear />
       <Crumb>Documents and Menus</Crumb>
-      <div className="flex justify-center gap-[48px] rounded-[4px] border border-[#c9cfce] bg-white py-[20px]">
+      <div className="flex flex-wrap justify-center gap-x-[48px] gap-y-[20px] rounded-[4px] border border-[#c9cfce] bg-white px-[10px] py-[20px] 2xl:px-0">
         <Guide n={1} title="Items" text="Add the individual items you sell and use options to set customizable selections." btn="Adding items" art={<ItemsArt />} />
         <Guide lower n={2} title="Packages" text="Choose items to offer as a collection to your guests at a unique price." btn="Using packages" art={<PackagesArt />} />
         <Guide n={3} title="Menus" text="Organize items, packages, or both in a menu for your guests to make selections." btn="Building menus" art={<MenusArt />} />
@@ -355,11 +355,11 @@ export function Menus({ initial = 'Menus' }: { initial?: 'Menus' | 'Packages' | 
           <button key={t} onClick={() => { setTab(t); ed.close() }} className={cx('-mb-px cursor-pointer border px-[8px] py-[6px] text-[14px]', t === tab ? 'rounded-t-[3px] border-line border-b-white bg-white text-heading' : 'border-transparent text-heading')}>{t}</button>
         ))}
       </div>
-      <div className="border border-line bg-white px-[25px] pt-[25px] pb-[30px]">
-        <div className="flex items-center gap-[10px]">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by Name..." className={cx(inCls, 'w-[535px] border-line')} />
-          <select className={cx(selCls, 'w-[535px] border-line')}><option>All Locations</option><option>{BRAND.location}</option></select>
-          <div className="ml-auto flex gap-[5px]">
+      <div className="border border-line bg-white px-[12px] pt-[25px] pb-[30px] md:px-[25px]">
+        <div className="flex flex-wrap items-center gap-[10px]">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by Name..." className={cx(inCls, 'max-w-[535px] min-w-0 flex-[1_1_200px] border-line')} />
+          <select className={cx(selCls, 'max-w-[535px] min-w-0 flex-[1_1_200px] border-line')}><option>All Locations</option><option>{BRAND.location}</option></select>
+          <div className="ml-auto flex flex-wrap gap-[5px]">
             <div className="flex"><button aria-label="Hide hidden" onClick={() => setShowHidden(false)} className={cx(tgl, 'w-[43px] rounded-l-[3px]', !showHidden && 'border-black')}><FontAwesomeIcon icon={faEyeSlash} /></button><button aria-label="Show hidden" onClick={() => setShowHidden(true)} className={cx(tgl, '-ml-px w-[41px] rounded-r-[3px]', showHidden && 'border-black')}><FontAwesomeIcon icon={faEye} /></button></div>
             <div className="flex">
               <button className={cx(tgl, 'rounded-l-[3px]')}><DotsIcon /></button>
@@ -375,7 +375,7 @@ export function Menus({ initial = 'Menus' }: { initial?: 'Menus' | 'Packages' | 
         ) : <div className="mt-[20px] border-b border-line px-[8px] py-[8px] text-[14px] font-bold text-heading">Name</div>)}
         {rows.map((r, i) => (
           <Fragment key={r.id}>
-            <div className={cx('flex min-h-[52px] items-start border-b border-line px-[8px] py-[8px] text-[14px] text-heading', i % 2 === 0 && 'bg-[#f9f9f9]')}>
+            <div className={cx('flex min-h-[52px] items-start border-b border-line px-[8px] py-[8px] text-[14px] text-heading [overflow-wrap:anywhere]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
               {tab === 'Menus' && <FontAwesomeIcon icon={faArrowsUpDownLeftRight} className="mt-[3px] mr-[1px] cursor-move text-[13px] text-black" />}{r.name}{!r.active && <i className="ml-[6px] text-muted">(hidden)</i>}
               <div className="ml-auto pt-[4px]"><GearMenu label={`${r.name} options`} items={['Edit', 'Duplicate', r.active ? 'Hide' : 'Unhide', 'Delete']} onSelect={onGear(r)} /></div>
             </div>
@@ -407,8 +407,8 @@ export function LeadForms() {
   return (
     <SettingsPage title={<>Lead Forms <HelpBulb /></>}>
       <Box className="pb-[16px]">
-        <Bar right={<div className="flex gap-[4px]"><PBtn><FontAwesomeIcon icon={faPlus} />New Event Form</PBtn><WBtn className="text-heading">View All Setup Codes</WBtn></div>} />
-        <table className="w-full border-collapse text-[14px]">
+        <Bar right={<div className="flex flex-wrap gap-[4px]"><PBtn><FontAwesomeIcon icon={faPlus} />New Event Form</PBtn><WBtn className="text-heading">View All Setup Codes</WBtn></div>} />
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-[14px]">
           <thead><tr>{['Date Created', 'Location(s)', 'Captured Leads', ''].map(h => <th key={h} className="border-b border-line px-[8px] py-[8px] text-left font-bold text-heading">{h}</th>)}</tr></thead>
           <tbody><tr className="bg-[#f9f9f9]">
             <td className="w-[205px] px-[8px] py-[10px] text-[12px]">Tue, Oct 1, 2019</td>
@@ -416,7 +416,7 @@ export function LeadForms() {
             <td className="w-[205px] px-[8px] py-[8px]">1140</td>
             <td className="px-[8px] py-[8px]"><div className="flex gap-[4px]"><WBtn sm className="text-heading">View Live Page</WBtn><WBtn sm className="text-heading"><FontAwesomeIcon icon={faPencil} /></WBtn><WBtn sm className="text-heading"><FontAwesomeIcon icon={faEllipsisVertical} /></WBtn></div></td>
           </tr></tbody>
-        </table>
+        </table></div>
       </Box>
     </SettingsPage>
   )
@@ -480,7 +480,7 @@ export function FileLibrary() {
           <button key={k} onClick={() => setTab(k)} className={cx('cursor-pointer px-[10px] py-[7px] text-[14px] font-semibold', tab === k ? 'bg-primary text-white' : 'bg-white text-heading')}>{l}</button>
         ))}
       </div>
-      <div className="h-[560px] overflow-auto bg-white px-[25px] pt-[29px] pb-[30px]">
+      <div className="@container h-[560px] overflow-auto bg-white px-[12px] pt-[29px] pb-[30px] md:px-[25px]">
         {tab === 'upload' ? (
           <>
             <label className="flex h-[200px] items-center justify-center rounded-[4px] border-2 border-dashed border-line text-[14px] text-muted"
@@ -491,8 +491,8 @@ export function FileLibrary() {
             <ErrLine err={act.errFor('upload')} />
           </>
         ) : (
-          <div className="flex gap-[25px]">
-            <div className="w-[242px] shrink-0">
+          <div className="flex flex-col gap-[25px] @min-[600px]:flex-row">
+            <div className="w-full shrink-0 @min-[600px]:w-[242px]">
               <div className="mb-[8px] text-[14px] text-heading">Folders</div>
               {(folders.rows ?? []).map(f => (
                 <button key={f.id} onClick={() => { setFolder(f.name); ed.close() }} className={cx(folderBtn, f.name === folder ? 'border-primary bg-primary text-white' : 'border-[#d5dad9] bg-white text-[#3a6b63] hover:bg-[#f4f8f7]')}>
@@ -500,7 +500,7 @@ export function FileLibrary() {
                 </button>
               ))}
             </div>
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               {folder !== 'General' && folder !== 'My Files' && (
                 <div className="absolute top-0 right-0">
                   <Dropdown align="right" trigger={() => <PBtn sm className="px-[10px] text-[13px] leading-[26px]">Folder Options <FontAwesomeIcon icon={faCaretDown} className="ml-[2px] text-[10px]" /></PBtn>}>
@@ -509,9 +509,9 @@ export function FileLibrary() {
                 </div>
               )}
               <ErrLine err={act.errFor('folder')} />
-              {ed.open === 'folder' && cur && <InlineEdit className="mr-[140px]" label={`Rename ${cur.name}`} fields={[{ name: 'name', label: 'Folder Name', value: cur.name }]} onClose={ed.close}
+              {ed.open === 'folder' && cur && <InlineEdit className="mt-[40px] @min-[600px]:mt-[10px] @min-[600px]:mr-[140px]" label={`Rename ${cur.name}`} fields={[{ name: 'name', label: 'Folder Name', value: cur.name }]} onClose={ed.close}
                 onSave={async v => { await folders.update(cur, { name: v.name }); for (const f of list) await files.update(f, { data: { folder: v.name } }); setFolder(v.name.trim()) }} />}
-              {ed.open === 'newFolder' && <InlineEdit className="mr-[140px]" label="New Folder" fields={[{ name: 'name', label: 'Folder Name' }]} onClose={ed.close} onSave={v => folders.create(v.name, { pages: 1 })} />}
+              {ed.open === 'newFolder' && <InlineEdit className="mt-[40px] @min-[600px]:mt-[10px] @min-[600px]:mr-[140px]" label="New Folder" fields={[{ name: 'name', label: 'Folder Name' }]} onClose={ed.close} onSave={v => folders.create(v.name, { pages: 1 })} />}
               {files.rows && (list.length === 0 ? <p className="pt-[30px] text-[14px] text-muted">This folder is empty.</p> : (
                 <>
                   <div className="flex flex-wrap items-end gap-x-[24px] gap-y-[20px] pt-[10px]">
@@ -561,7 +561,7 @@ export function EmailTemplates() {
       <div className="mb-[25px] bg-white px-[15px] py-[12px]"><Checkbox label="Show deleted templates" /></div>
       {recs.rows && groups.map(title => (
         <div key={title} className="mb-[20px] bg-white px-[10px] pt-[12px] pb-[30px]">
-          <div className="flex items-center gap-[8px] border-b border-line px-[10px] pb-[8px]">
+          <div className="flex flex-wrap items-center gap-[8px] border-b border-line px-[10px] pb-[8px]">
             <h2 className="text-[20px] leading-[22px] text-primary">{title}</h2><PBtn sm className="h-[30px] px-[10px]" onClick={() => ed.toggle(title)}>Add Template</PBtn>
           </div>
           <NewName open={ed.open === title} label={`New ${title.replace(/s$/, '')}`} recs={recs} onClose={ed.close} data={{ group: title }} />

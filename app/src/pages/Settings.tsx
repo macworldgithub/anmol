@@ -52,13 +52,13 @@ export default function Settings() {
       <PageHeader title="Settings" />
       <div className="space-y-[25px] px-[15px] pt-[20px]">
         {GROUPS.map(([g, items]) => (
-          <section key={g} className="border-t border-line bg-white">
+          <section key={g} className="@container border-t border-line bg-white">
             <h2 className="border-b border-line px-[15px] py-[12px] text-[20px] leading-[22px]">{g}</h2>
-            <div className="grid grid-cols-2 gap-x-[30px] gap-y-[20px] px-[24px] pt-[26px] pb-[36px]">
+            <div className="grid grid-cols-1 gap-x-[30px] gap-y-[20px] px-[24px] pt-[26px] pb-[36px] @min-[640px]:grid-cols-2">
               {items.map(([icon, title, to, desc]) => (
                 <Link key={title} to={to} className="flex gap-[12px] hover:no-underline">
                   <FontAwesomeIcon icon={icon} className="mt-[2px] w-[30px] text-[24px] text-[#4b5563]" />
-                  <span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
                     <span className="block text-[16px] leading-[20px] font-medium text-primary">{title}</span>
                     <span className="block text-[14px] leading-[20px] text-heading">{desc}</span>
                   </span>

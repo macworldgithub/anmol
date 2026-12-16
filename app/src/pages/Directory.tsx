@@ -26,11 +26,11 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
       <nav className="px-[15px] pt-[10px] text-[14px]"><Link to="/settings" className="text-body">Settings</Link><span className="mx-[8px] text-[#ccc]">/</span><span className="text-body">Directory</span></nav>
       <h1 className="pt-[22px] pb-[30px] text-[30px] leading-[33px]">Directory</h1>
       <NavTabs tabs={[{ key: 'accounts', label: 'Accounts' }, { key: 'contacts', label: 'Contacts' }]} value={tab} onChange={k => nav(`/${k}`)} tabCls="pr-[20px] pl-[25px]" />
-      <div className="border border-t-0 border-line bg-white p-[20px]">
+      <div className="border border-t-0 border-line bg-white p-[12px] sm:p-[20px]">
         <ViewDropdown value={view} onChange={setView} options={[{ value: 'recent', label: `Recent ${noun}` }, { value: 'mine', label: `My ${noun}` }, { value: 'all', label: `All ${noun}` }]} />
         <form className="mt-[30px]" onSubmit={e => { e.preventDefault(); setApplied(q) }}>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder={`Search ${noun}...`} className="h-[34px] w-[520px] max-w-full border border-[#e5e6e7] px-3 text-[14px] outline-none focus:border-primary" />
-          <div className="mt-[10px] flex gap-[4px]">
+          <div className="mt-[10px] flex flex-wrap gap-[4px]">
             <Button type="submit">Search</Button>
             <Button type="button" variant="white" className="border-line"><FontAwesomeIcon icon={faFilter} className="text-[12px]" />Filters</Button>
             <Button type="button" variant="white" className="border-line" onClick={() => { setQ(''); setApplied('') }}>Clear All</Button>
@@ -42,11 +42,11 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
         </div>
 
         {isC ? (
-          <div className="mt-[11px] grid grid-cols-3 gap-x-[30px] gap-y-[20px] border-x border-b border-line px-[20px] pt-[40px] pb-[20px]">
+          <div className="mt-[11px] grid grid-cols-1 gap-x-[30px] gap-y-[20px] border-x border-b border-line px-[10px] pt-[20px] pb-[20px] sm:px-[20px] sm:pt-[40px] md:grid-cols-2 xl:grid-cols-3">
             {contacts.map(c => {
               const acc = accountById(c.accountId)
               return (
-                <div key={c.id} className="flex h-[170px] min-w-0 gap-[20px] border border-line p-[20px] 2xl:pl-[70px]">
+                <div key={c.id} className="flex min-h-[170px] min-w-0 gap-[20px] border border-line p-[20px] 2xl:pl-[70px]">
                   <Avatar initials={initials(`${c.first} ${c.last}`)} size={50} fontSize={20} />
                   <div className="min-w-0 break-words 2xl:pl-[48px]">
                     <Link to={`/contacts/${c.id}`} className="block h-[20px] text-[16px] leading-[20px] font-semibold text-heading">{c.first} {c.last}{c.star && <FontAwesomeIcon icon={faStar} className="ml-[4px] text-[14px]" />}</Link>
@@ -59,7 +59,7 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
             })}
           </div>
         ) : (
-          <table className="mx-[10px] mt-[16px] mb-[40px] w-[calc(100%-20px)] table-fixed border-collapse">
+          <div className="overflow-x-auto"><table className="mx-[10px] mt-[16px] mb-[40px] w-[calc(100%-20px)] min-w-[520px] table-fixed border-collapse">
             <thead>
               <tr className="text-left text-[14px] font-bold text-heading">
                 <th className="w-[55%] border-b border-line px-[8px] py-[7px]">Name</th>
@@ -76,7 +76,7 @@ export default function Directory({ tab }: { tab: 'contacts' | 'accounts' }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </div>

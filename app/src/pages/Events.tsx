@@ -80,8 +80,8 @@ export default function Events() {
         <Button variant="white" onClick={() => exportEventsCsv(rows)} disabled={!rows.length}><FontAwesomeIcon icon={faFileExcel} />Export</Button>
       </div>
       {docs && (
-        <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[120px]" onClick={() => !docs.busy && setDocs(null)}>
-          <div role="dialog" aria-label="Download Documents" onClick={e => e.stopPropagation()} className="w-[480px] rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
+        <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/30 px-[12px] pt-[min(120px,12vh)] pb-[20px]" onClick={() => !docs.busy && setDocs(null)}>
+          <div role="dialog" aria-label="Download Documents" onClick={e => e.stopPropagation()} className="w-[480px] max-w-full rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]">
             <header className="flex items-center justify-between border-b border-line px-[15px] py-[12px]">
               <h2 className="text-[18px] leading-[22px]">Download Documents</h2>
               <button aria-label="Close" disabled={docs.busy} onClick={() => setDocs(null)} className="cursor-pointer text-[16px] text-icon"><FontAwesomeIcon icon={faXmark} /></button>

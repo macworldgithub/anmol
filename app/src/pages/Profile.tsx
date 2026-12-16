@@ -11,8 +11,8 @@ const input = 'h-[34px] w-full max-w-[445px] border border-[#e5e6e7] px-3 text-[
 
 function Row({ label, children, hint, labelW = 184, className }: { label: ReactNode; children: ReactNode; hint?: ReactNode; labelW?: number; className?: string }) {
   return (
-    <div className={cx('mb-[5px] flex gap-[30px]', className)}>
-      <label className="shrink-0 pt-[7px] text-right text-[14px] font-bold text-[#555]" style={{ width: labelW }}>{label}</label>
+    <div className={cx('mb-[5px] flex gap-[12px] sm:gap-[30px]', className)}>
+      <label className="shrink-0 pt-[7px] text-right text-[14px] font-bold [overflow-wrap:anywhere] text-[#555]" style={{ width: labelW, maxWidth: '40%' }}>{label}</label>
       <div className="min-w-0 flex-1">{children}{hint && <small className="mt-[2px] block text-[10px] text-[#5b7a9a]">{hint}</small>}</div>
     </div>
   )
@@ -22,7 +22,7 @@ function Block({ title, children, lineInset = 20, className, headPt = 30 }: { ti
   return (
     <div className={className}>
       <h2 className="border-b border-line pb-[12px] pl-[15px] text-[20px] leading-[22px] text-primary" style={{ marginLeft: lineInset, marginRight: lineInset, paddingTop: headPt }}>{title}</h2>
-      <div className="px-[20px] pt-[16px]">{children}</div>
+      <div className="@container px-[10px] pt-[16px] sm:px-[20px]">{children}</div>
     </div>
   )
 }
@@ -106,8 +106,8 @@ function MyAccount() {
     <form key={key} onSubmit={onSubmit} noValidate>
       {msg && <div role={msg.ok ? 'status' : 'alert'} className={cx('mx-[20px] mt-[15px] rounded-[3px] border px-[15px] py-[10px] text-[14px]', msg.ok ? 'border-[#d6e9c6] bg-[#dff0d8] text-[#3c763d]' : 'border-[#ebccd1] bg-[#f2dede] text-[#a94442]')}>{msg.lines.map(l => <div key={l}>{l}</div>)}</div>}
       <Block title="Personal Information">
-        <div className="grid grid-cols-2">
-          <div className="border-r border-line pr-[15px]">
+        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2">
+          <div className="@min-[900px]:border-r @min-[900px]:border-line @min-[900px]:pr-[15px]">
             <Row label="First name"><input name="first_name" className={input} defaultValue={p.first_name} /></Row>
             <Row label="Last name"><input name="last_name" className={input} defaultValue={p.last_name} /></Row>
             <Row label="Title" hint="e.g., General Manager"><input name="title" className={input} defaultValue={p.title} /></Row>
@@ -116,26 +116,26 @@ function MyAccount() {
             <Row label="Phone Numbers" className="mb-0">
               <input name="phone" className={cx(input, 'max-w-[581px]')} defaultValue={ph?.number} />
               <div className="mt-[5px] flex max-w-[581px] gap-[4px]">
-                <input name="phone_ext" className={cx(input, 'w-[100px]')} placeholder="Ext" defaultValue={ph?.extension} />
-                <select name="phone_type" className={cx(input, 'w-[100px]')} defaultValue={ph?.phone_number_type ?? 'Main'}>{['Main', 'Mobile', 'Fax', 'Work', 'Home', 'Pager', 'Skype'].map(o => <option key={o}>{o}</option>)}</select>
-                <button type="button" aria-label="Delete phone number" className="ml-auto flex h-[34px] w-[39px] cursor-pointer items-center justify-center rounded-[3px] border border-line bg-white text-[14px] text-[#b34949]"><FontAwesomeIcon icon={faTrash} /></button>
+                <input name="phone_ext" className={cx(input, 'w-[100px] min-w-0 shrink')} placeholder="Ext" defaultValue={ph?.extension} />
+                <select name="phone_type" className={cx(input, 'w-[100px] min-w-0 shrink')} defaultValue={ph?.phone_number_type ?? 'Main'}>{['Main', 'Mobile', 'Fax', 'Work', 'Home', 'Pager', 'Skype'].map(o => <option key={o}>{o}</option>)}</select>
+                <button type="button" aria-label="Delete phone number" className="ml-auto flex h-[34px] w-[39px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border border-line bg-white text-[14px] text-[#b34949]"><FontAwesomeIcon icon={faTrash} /></button>
               </div>
               <Button variant="white" size="xs" className="mt-[8px] border-line text-[11px]">+ Add another Phone Number</Button>
             </Row>
           </div>
-          <div className="flex gap-[30px] pl-[4px]">
-            <label className="w-[184px] shrink-0 pt-[7px] text-right text-[14px] font-bold text-[#555]">Avatar Image</label>
-            <div>
+          <div className="flex gap-[12px] pl-[4px] sm:gap-[30px]">
+            <label className="w-[184px] max-w-[40%] shrink-0 pt-[7px] text-right text-[14px] font-bold text-[#555]">Avatar Image</label>
+            <div className="min-w-0">
               <Avatar initials={`${p.first_name[0] ?? ''}${p.last_name[0] ?? ''}`.toUpperCase() || BRAND.user.initials} size={108} fontSize={30} />
               <small className="mt-[4px] block text-[10px] text-[#666]">Drag and Drop a new image file here or select a new file below.</small>
-              <input type="file" className="mt-[4px] text-[14px]" />
+              <input type="file" className="mt-[4px] max-w-full text-[14px]" />
             </div>
           </div>
         </div>
       </Block>
       <Block title="Password" className="-mb-[9px]">
-        <div className="grid grid-cols-2">
-          <div className="border-r border-line pr-[15px]"><Row label="Current Password"><input name="current_password" type="password" autoComplete="current-password" className={input} /></Row></div>
+        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2">
+          <div className="@min-[900px]:border-r @min-[900px]:border-line @min-[900px]:pr-[15px]"><Row label="Current Password"><input name="current_password" type="password" autoComplete="current-password" className={input} /></Row></div>
           <div className="pl-[4px]">
             <Row label="New Password" hint={<span className="mt-[8px] mb-[14px] block max-w-[445px] text-[12px] leading-[20px] text-[#666]">Use 12-32 characters and include at least two types of characters (upper case letters, lower case letters, numbers, or symbols).</span>}><input name="password" type="password" autoComplete="new-password" className={input} /></Row>
             <Row label="Confirm New Password"><input name="password_confirmation" type="password" autoComplete="new-password" className={input} /></Row>
@@ -143,20 +143,20 @@ function MyAccount() {
         </div>
       </Block>
       <Block title="Two-Factor Authentication">
-        <div className="flex gap-[20px] pt-[54px] pb-[35px] pl-[11px]">
-          <div className="h-[81px] w-[270px] rounded-[3px] border border-[#2b4a45] bg-white p-[10px] shadow-[0_2px_6px_rgba(0,0,0,0.3)]">
+        <div className="flex flex-wrap gap-[20px] pt-[54px] pb-[35px] pl-[11px]">
+          <div className="h-[81px] w-[270px] max-w-full rounded-[3px] border border-[#2b4a45] bg-white p-[10px] shadow-[0_2px_6px_rgba(0,0,0,0.3)]">
             <div className="text-[14px] leading-[20px]">Mobile App Authenticator</div>
             <Button variant="white" size="xs" className="mt-[8px] border-line text-[12px]">Reset</Button>
           </div>
-          <div className="h-[81px] w-[270px] rounded-[3px] border border-[#e5e5e5] bg-white p-[10px]">
+          <div className="h-[81px] w-[270px] max-w-full rounded-[3px] border border-[#e5e5e5] bg-white p-[10px]">
             <div className="text-[14px] leading-[20px]">Text Message (SMS)</div>
             <Button variant="white" size="xs" className="mt-[8px] border-line text-[12px]">Switch to this</Button>
           </div>
         </div>
       </Block>
       <Block title="Access / Preferences" lineInset={7} className="[&>h2]:pl-[14px]">
-        <div className="grid grid-cols-2">
-          <div className="border-r border-line pr-[15px]">
+        <div className="grid grid-cols-1 @min-[900px]:grid-cols-2">
+          <div className="@min-[900px]:border-r @min-[900px]:border-line @min-[900px]:pr-[15px]">
             <div>
               <Row label="Role" labelW={172} className="mb-[12px]"><p className="pt-[7px] text-[14px]">{me?.role === 'Admin' ? 'Administrator' : me?.role}</p></Row>
               <Row label={<><FontAwesomeIcon icon={faCircleHalfStroke} className="mr-[6px] text-[13px]" />Dark Mode</>} labelW={172}>
@@ -178,7 +178,7 @@ function MyAccount() {
       </Block>
       <Block title="Event, Booking, & Lead Tab Layouts" lineInset={16} headPt={14}>
         <InfoAlert className="mb-[23px] px-[11px] py-[10px]" noIcon>Drag/Drop to re-order the tabs - use the checkbox to turn off any that you will not use.</InfoAlert>
-        <div className="grid grid-cols-[547px_547px_1fr] pl-[5px]">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),547px))] gap-y-[20px] pl-[5px]">
           <div>
             <TabList title="Event Tabs" items={EVENT_TABS} name="event_parts" on={pr.event_parts} />
             <div className="mt-[20px]"><PrefCheck label="Always show event/booking details" field="notify" value="always_show_details" help /></div>
@@ -222,7 +222,7 @@ export default function Profile() {
     <div className="pb-[70px]">
       <PageHeader title="My Profile" />
       <div className="px-[15px] pt-[20px]">
-        <NavTabs value={tab} onChange={setTab} tabCls="mr-[1px] px-[24px]" tabs={[
+        <NavTabs value={tab} onChange={setTab} tabCls="mr-[1px] px-[24px] max-sm:px-[12px]" tabs={[
           { key: 'account', label: 'My Account' }, { key: 'digest', label: 'Digest Emails' }, { key: 'templates', label: 'Email Templates' },
           { key: 'signature', label: 'Email Signature' }, { key: 'ooo', label: 'Out of Office' }, { key: 'notifications', label: 'Notifications' },
         ]} />

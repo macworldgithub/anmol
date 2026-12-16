@@ -48,12 +48,12 @@ export function Users() {
   const rows = (users ?? []).filter(u => u.name.toLowerCase().includes(q.toLowerCase()) && (!role || u.role === role))
   return (
     <SettingsPage title="Users">
-      <Box className="px-[10px] pt-[20px] pb-[20px]">
-        <div className="grid grid-cols-[1fr_1fr_1fr_1fr] gap-x-[30px]">
+      <Box className="@container px-[10px] pt-[20px] pb-[20px]">
+        <div className="grid grid-cols-1 gap-x-[30px] gap-y-[10px] @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-[1fr_1fr_1fr_1fr] @min-[900px]:gap-y-0">
           <label className="block"><span className="mb-[5px] block text-[14px] font-bold text-heading">Search by Name</span><input value={q} onChange={e => setQ(e.target.value)} className={cx(inCls, 'w-full')} /></label>
           <label className="block"><span className="mb-[5px] block text-[14px] font-bold text-heading">Filter by Location</span><select className={cx(selCls, 'w-full')}><option>All Locations</option><option>{BRAND.location}</option></select></label>
           <label className="block"><span className="mb-[5px] block text-[14px] font-bold text-heading">Filter by Role</span><select value={role} onChange={e => setRole(e.target.value)} className={cx(selCls, 'w-full')}><option value="">All Roles</option>{ROLES.map(r => <option key={r}>{r}</option>)}</select></label>
-          <div />
+          <div className="hidden @min-[900px]:block" />
           <Checkbox label="Show Entire List" className="mt-[16px]" />
           <Checkbox label="Display Suspended Users" className="mt-[16px]" checked={suspended} onChange={setSuspended} />
         </div>
@@ -62,14 +62,14 @@ export function Users() {
         <div className="-mx-[10px] flex justify-end border-b border-line px-[10px] pb-[6px]"><PBtn className="h-[32px]" onClick={() => ed.toggle('new')}><FontAwesomeIcon icon={faUser} />New User</PBtn></div>
         {ed.open === 'new' && <InlineEdit label="New User" fields={userFields()} onClose={ed.close} onSave={v => post('/settings/users', userBody({}, v)).then(done)} />}
         <ErrLine err={act.errFor()} />
-        <table className="mt-[14px] w-full table-fixed border-collapse">
-          <thead><tr className="text-left text-[14px] text-body">{['Name', 'Email', 'Title', 'Role', ''].map((h, i) => <th key={h} style={{ width: [334, 417, 295][i] }} className="border-b border-line px-[8px] py-[8px] font-bold">{h}</th>)}</tr></thead>
+        <div className="mt-[14px] overflow-x-auto"><table className="w-full min-w-[800px] table-fixed border-collapse">
+          <thead><tr className="text-left text-[14px] text-body">{['Name', 'Email', 'Title', 'Role', ''].map((h, i) => <th key={h} className={cx('border-b border-line px-[8px] py-[8px] font-bold', ['w-[22%] 2xl:w-[334px]', 'w-[26%] 2xl:w-[417px]', 'w-[16%] 2xl:w-[295px]', 'w-[18%] 2xl:w-auto', 'w-[18%] 2xl:w-auto'][i])}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((u, i) => (
               <Fragment key={u.id}>
                 <tr className={cx('border-b border-[#e7eaec]', i % 2 === 0 && 'bg-[#f9f9f9]')}>
                   <td className="px-[8px] py-[8px]"><a href="#" onClick={e => { e.preventDefault(); ed.toggle(`u${u.id}`) }} className="text-[14px] text-link">{u.name}</a>{!u.active && <i className="ml-[6px] text-[12px] text-muted">(suspended)</i>}<div className="text-[10px] text-body">created {fmtCreated(u.created_at)}</div></td>
-                  <td className="px-[8px] py-[8px] align-top text-[14px]">{u.email}</td>
+                  <td className="px-[8px] py-[8px] align-top text-[14px] [overflow-wrap:anywhere]">{u.email}</td>
                   <td className="px-[8px] py-[8px] align-top text-[10px]"><span className="block pt-[3px]">{u.title}</span></td>
                   <td className="px-[8px] py-[8px] align-top text-[10px]"><span className="block pt-[3px]"><b>{BRAND.location}: {u.role}</b> (1 location)</span></td>
                   <td className="px-[8px] py-[8px] text-right align-top"><WBtn sm className="h-[30px]" onClick={() => ed.toggle(`p${u.id}`)}><FontAwesomeIcon icon={faKey} className="text-[11px]" />Reset Password</WBtn></td>
@@ -82,7 +82,7 @@ export function Users() {
               </Fragment>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Box>
     </SettingsPage>
   )
@@ -109,15 +109,15 @@ export function Locations() {
     <SettingsPage title="Locations">
       <Box className="px-[15px] pt-[6px] pb-[20px]">
         <Notice tone="success">Need to add a location? Please <a href="#" className="text-[#3c763d]">submit a ticket.</a></Notice>
-        <div className="-mx-[15px] mt-[20px] flex items-center border-b border-line px-[15px] pb-[8px]">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'w-[675px]')} /><PBtn sm className="h-[30px] px-[10px]" onClick={() => setApplied(q)}>Apply</PBtn>
+        <div className="-mx-[15px] mt-[20px] flex flex-wrap items-center gap-y-[8px] border-b border-line px-[15px] pb-[8px]">
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'min-w-0 max-w-[675px] flex-[1_1_220px]')} /><PBtn sm className="h-[30px] px-[10px]" onClick={() => setApplied(q)}>Apply</PBtn>
           <WBtn className="mr-[14px] ml-auto text-heading" onClick={() => ed.toggle('ids')}>View Location and Room IDs</WBtn>
         </div>
         {ed.open === 'ids' && <div className="my-[10px] border border-line bg-[#f9f9f9] p-[10px] text-[13px]">{(locs ?? []).map(l => <div key={l.id}><b>{l.name}</b>: location ID {l.id}</div>)}{rooms.map(r => <div key={r.id}>{r.name}: room ID {r.id}</div>)}</div>}
-        {locs && <Table className="-mx-[5px] mt-[18px] w-[calc(100%+11px)] table-fixed [&_th:first-child]:w-[661px]" cellCls="py-[6px] leading-[20px] align-top" head={['Name', 'Rooms']} rows={shown.map(l => [
+        {locs && <div className="-mr-[6px] -ml-[5px] mt-[18px] overflow-x-auto"><Table className="min-w-[460px] table-fixed [&_th:first-child]:w-[55%] 2xl:[&_th:first-child]:w-[661px]" cellCls="py-[6px] leading-[20px] align-top" head={['Name', 'Rooms']} rows={shown.map(l => [
           <><span className="mr-[6px] inline-block h-[10px] w-[10px] bg-[#c0392b]" /><span className="text-body">{l.name}</span><div className="mt-[2px] pl-[16px]"><PBtn sm onClick={() => ed.toggle(`loc${l.id}`)}>Edit Details</PBtn></div></>,
-          <>{andList(rooms.filter(r => r.location_id === l.id).map(r => r.name))}<div className="mt-[2px] flex gap-[4px]"><PBtn sm onClick={() => ed.toggle('order')}>Organize Rooms</PBtn><PBtn sm onClick={() => ed.toggle('rooms')}>Edit Room Details</PBtn></div></>,
-        ])} striped />}
+          <>{andList(rooms.filter(r => r.location_id === l.id).map(r => r.name))}<div className="mt-[2px] flex flex-wrap gap-[4px]"><PBtn sm onClick={() => ed.toggle('order')}>Organize Rooms</PBtn><PBtn sm onClick={() => ed.toggle('rooms')}>Edit Room Details</PBtn></div></>,
+        ])} striped /></div>}
         {shown.map(l => ed.open === `loc${l.id}` && (
           <InlineEdit key={l.id} label={`Edit ${l.name}`} onClose={ed.close}
             fields={[{ name: 'name', label: 'Name', value: l.name }, { name: 'company', label: 'Company', value: l.company }, { name: 'phone', label: 'Phone', value: l.phone },
@@ -143,21 +143,21 @@ export function Locations() {
             <div className="mb-[8px] font-bold text-heading">Edit Room Details</div>
             <ErrLine err={act.errFor('rooms')} />
             {rooms.map(r => (
-              <form key={r.id} className="flex items-center gap-[6px] border-b border-line py-[4px]" onSubmit={e => {
+              <form key={r.id} className="flex flex-wrap items-center gap-[6px] border-b border-line py-[4px]" onSubmit={e => {
                 e.preventDefault(); const f = new FormData(e.currentTarget); const cap = String(f.get('capacity') ?? '').trim()
                 void act.run(() => put(`/settings/rooms/${r.id}`, { name: String(f.get('name')), location_id: r.location_id, capacity: cap ? Number(cap) : null }).then(roomsDone), 'rooms')
               }}>
-                <input name="name" aria-label="Room name" defaultValue={r.name} className={cx(inCls, 'h-[28px] w-[300px]')} />
-                <input name="capacity" aria-label="Capacity" placeholder="Capacity" defaultValue={r.capacity ?? ''} className={cx(inCls, 'h-[28px] w-[110px]')} />
+                <input name="name" aria-label="Room name" defaultValue={r.name} className={cx(inCls, 'h-[28px] w-[300px] max-w-full min-w-0')} />
+                <input name="capacity" aria-label="Capacity" placeholder="Capacity" defaultValue={r.capacity ?? ''} className={cx(inCls, 'h-[28px] w-[110px] min-w-0')} />
                 <button type="submit" className={roomBtn}>Save</button>
                 <button type="button" aria-label={`Delete ${r.name}`} className={cx(roomBtn, 'text-[#b34949]')} onClick={() => confirmRun(act, `room "${r.name}"`, () => del(`/settings/rooms/${r.id}`).then(roomsDone), 'rooms')}>Delete</button>
               </form>
             ))}
-            <form className="mt-[8px] flex items-center gap-[6px]" onSubmit={e => {
+            <form className="mt-[8px] flex flex-wrap items-center gap-[6px]" onSubmit={e => {
               e.preventDefault(); const form = e.currentTarget; const name = String(new FormData(form).get('name') ?? '')
               void act.run(() => post('/settings/rooms', { name, location_id: locs?.[0]?.id ?? 1 }).then(() => { form.reset(); roomsDone() }), 'rooms')
             }}>
-              <input name="name" aria-label="New room name" placeholder="New room name" className={cx(inCls, 'h-[28px] w-[300px]')} />
+              <input name="name" aria-label="New room name" placeholder="New room name" className={cx(inCls, 'h-[28px] w-[300px] max-w-full min-w-0')} />
               <button type="submit" className={roomBtn}>Add Room</button><button type="button" className={roomBtn} onClick={ed.close}>Done</button>
             </form>
           </div>
@@ -210,9 +210,9 @@ export function CustomFields() {
     <SettingsPage title={`${tab} Fields`}>
       <div><LinkTabs bold tabs={FIELD_TABS.map(t => ({ key: t, label: `${t} Fields` }))} active={tab} onChange={setTab} /></div>
       <Box className="px-[15px] pt-[6px] pb-[35px]">
-        <div className="-mx-[15px] flex items-center justify-between border-b border-line px-[15px] pb-[6px]">
+        <div className="-mx-[15px] flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[8px] border-b border-line px-[15px] pb-[6px]">
           <Checkbox disabled label="Show retired/deleted fields" className="text-[14px] text-muted" />
-          <div className="flex gap-[14px]">{tab !== 'Lead' && <PBtn onClick={() => ed.toggle('newField')}>+ New {tab} Field</PBtn>}<PBtn onClick={() => ed.toggle('newCat')}>+ New {tab} Category</PBtn></div>
+          <div className="flex flex-wrap gap-[14px] gap-y-[8px]">{tab !== 'Lead' && <PBtn onClick={() => ed.toggle('newField')}>+ New {tab} Field</PBtn>}<PBtn onClick={() => ed.toggle('newCat')}>+ New {tab} Category</PBtn></div>
         </div>
         {ed.open === 'newField' && fieldForm(null, null)}
         {ed.open === 'newCat' && <InlineEdit label={`New ${tab} Category`} fields={[{ name: 'name', label: 'Name' }]} onClose={ed.close} onSave={v => post('/settings/custom_field_categories', { record_type: rt, name: v.name }).then(reloadCats)} />}
@@ -223,9 +223,9 @@ export function CustomFields() {
         const split = Math.ceil(fs.length / 2)
         const key = `c${cat?.id ?? 0}`
         return (
-          <Box key={key} className={cx('pt-[29px]', fs.length ? 'pb-[35px]' : 'pb-[25px]')}>
-            <div className="flex items-center pb-[18px] pl-[25px]">
-              <h2 className="w-[822px] text-[20px] leading-[22px] text-[#31625b]">{cat && <Grip big />}{name}</h2>
+          <Box key={key} className={cx('@container pt-[29px]', fs.length ? 'pb-[35px]' : 'pb-[25px]')}>
+            <div className="flex flex-wrap items-center gap-y-[8px] pb-[18px] pl-[25px]">
+              <h2 className="w-full min-w-0 text-[20px] leading-[22px] text-[#31625b] [overflow-wrap:anywhere] @min-[760px]:w-[min(822px,calc(67cqw-20px))]">{cat && <Grip big />}{name}</h2>
               <span className="text-[14px] font-bold text-heading">Type</span>
               {cat && <div className="ml-auto flex gap-[10px] pr-[8px]"><WBtn onClick={() => ed.toggle(`add${cat.id}`)}>+ Add Field</WBtn><PBtn onClick={() => ed.toggle(`cat${cat.id}`)}>Edit</PBtn>
                 <TrashSq label={`Delete ${name}`} onClick={() => confirmRun(act, `category "${name}"`, () => del(`/settings/custom_field_categories/${cat.id}`).then(reloadCats), key)} /></div>}
@@ -236,9 +236,9 @@ export function CustomFields() {
             {fs.length === 0 && <div className="border-t border-line pb-[35px]" />}
             {fs.map((f, i) => (
               <Fragment key={f.id}>
-                <div className={cx('flex h-[41px] items-center border-t text-[14px]', i === split ? 'border-t-2 border-heading' : 'border-line', i % 2 === 0 && 'bg-[#f9f9f9]')}>
-                  <span className="w-[842px] pl-[5px]"><Grip />{f.name}</span>
-                  <span>{TYPE_LABEL[f.field_type] ?? f.field_type}{REQUIRED.has(f.name) && <small className="ml-[4px] text-[10px] text-[#a94442]">(required)</small>}</span>
+                <div className={cx('flex min-h-[41px] flex-wrap items-center gap-y-[4px] border-t py-[4px] text-[14px] @min-[760px]:py-0', i === split ? 'border-t-2 border-heading' : 'border-line', i % 2 === 0 && 'bg-[#f9f9f9]')}>
+                  <span className="w-full min-w-0 pl-[5px] [overflow-wrap:anywhere] @min-[760px]:w-[min(842px,67cqw)]"><Grip />{f.name}</span>
+                  <span className="pl-[5px] @min-[760px]:pl-0">{TYPE_LABEL[f.field_type] ?? f.field_type}{REQUIRED.has(f.name) && <small className="ml-[4px] text-[10px] text-[#a94442]">(required)</small>}</span>
                   <div className="ml-auto flex gap-[6px] pr-[3px]"><PBtn className="h-[34px]" onClick={() => ed.toggle(`f${f.id}`)}>Edit</PBtn>
                     <TrashSq label={`Retire ${f.name}`} onClick={() => { if (confirm(`Retire the field "${f.name}"?`)) void act.run(() => post(`/settings/custom_fields/${f.id}/retire`).then(reloadFields), `f${f.id}`) }} /></div>
                 </div>
@@ -268,18 +268,18 @@ function DirectBook({ tab, children, t13 }: { tab: string; children: React.React
   return (
     <div className={cx('pr-[7px] pl-[15px] pb-[40px]', t13 && '[&_.text-\\[14px\\]:not(.font-bold):not(.font-semibold)]:text-[13px]')}>
       <SettingsGear />
-      <Crumb className="mb-[21px]">Direct Book</Crumb>
+      <Crumb className="mb-[21px] -mr-[7px]">Direct Book</Crumb>
       <LinkTabs tabs={DB_TABS} active={tab} />
-      <div className="border border-t-0 border-line bg-white px-[25px] pt-[21px] pb-[30px]">{children}</div>
+      <div className="@container border border-t-0 border-line bg-white px-[12px] pt-[21px] pb-[30px] md:px-[25px]">{children}</div>
     </div>
   )
 }
 
 function Side({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[389px_1fr] gap-[15px] px-[10px] pt-[25px]">
+    <div className="grid grid-cols-1 gap-[15px] px-[10px] pt-[25px] @min-[860px]:grid-cols-[389px_1fr]">
       <div><h3 className="text-[16px] leading-[20px] font-normal">{title}</h3><p className="mt-[8px] text-[14px] text-heading">{text}</p></div>
-      <div>{children}</div>
+      <div className="@container min-w-0">{children}</div>
     </div>
   )
 }
@@ -342,36 +342,36 @@ export function DirectBookConfigure() {
   return (
     <DirectBook tab="configure" t13>
       <label className="block text-[14px] font-bold text-heading">Location</label>
-      <div className="mt-[6px] flex gap-[6px]">
-        <div className={cx(selCls, 'flex h-[28px] w-[660px] items-center justify-between bg-[#f5f5f5] px-[8px]')}><span>All locations <span className="ml-[3px] inline-flex h-[20px] w-[50px] items-center justify-center rounded-full bg-rv-chip text-[9px] text-rv-chip-text">defaults</span></span><FontAwesomeIcon icon={faCaretDown} className="text-[11px] text-black" /></div>
+      <div className="mt-[6px] flex flex-wrap gap-[6px]">
+        <div className={cx(selCls, 'flex h-[28px] w-[660px] max-w-full items-center justify-between bg-[#f5f5f5] px-[8px]')}><span>All locations <span className="ml-[3px] inline-flex h-[20px] w-[50px] items-center justify-center rounded-full bg-rv-chip text-[9px] text-rv-chip-text">defaults</span></span><FontAwesomeIcon icon={faCaretDown} className="text-[11px] text-black" /></div>
         <PBtn sm className="px-[10px] text-[14px] leading-[26px]">Copy to locations</PBtn>
       </div>
       <Notice tone="warning" className="mt-[16px] py-[12px] leading-[25px]">Please note you are viewing the default settings for all locations that do not have override settings applied.<br /><i>Default settings can only be edited by Customer Admins.</i></Notice>
       <h2 className="mt-[20px] border-y border-line px-[15px] py-[14px] text-[20px] leading-[22px]">General</h2>
       <Side title="Event duration limits" text="Configure the minimum and maximum event durations in hours for Direct Book events.">
-        <div className="grid grid-cols-[484px_1fr_1fr] gap-x-[16px] border-b border-line px-[10px] pt-[28px] pb-[10px] text-[14px] font-bold text-heading"><span /><span>Minimum</span><span>Maximum</span></div>
+        <div className="grid grid-cols-2 gap-x-[16px] @min-[420px]:grid-cols-[minmax(0,484px)_minmax(110px,1fr)_minmax(110px,1fr)] border-b border-line px-[10px] pt-[28px] pb-[10px] text-[14px] font-bold text-heading"><span className="hidden @min-[420px]:block" /><span>Minimum</span><span>Maximum</span></div>
         {DB_STYLES.map(s => (
-          <div key={s} className="grid grid-cols-[484px_1fr_1fr] gap-x-[16px] border-b border-line px-[10px] pt-[8px] pb-[16px] last:border-b-0">
-            <b className="pt-0 text-[14px] text-heading">{s}</b>
+          <div key={s} className="grid grid-cols-2 gap-x-[16px] @min-[420px]:grid-cols-[minmax(0,484px)_minmax(110px,1fr)_minmax(110px,1fr)] gap-y-[6px] border-b border-line px-[10px] pt-[8px] pb-[16px] last:border-b-0">
+            <b className="col-span-2 pt-0 text-[14px] text-heading @min-[420px]:col-span-1">{s}</b>
             <div><select aria-label={`${s} minimum hours`} disabled={off} value={range(s).min_duration_hours} onChange={e => setRange(s, { min_duration_hours: +e.target.value })} className={cx(selCls, 'w-full')}>{HRS.map((h, i) => <option key={h} value={i}>{h}</option>)}</select><Checkbox disabled={off} checked={range(s).hide_end_time} onChange={x => setRange(s, { hide_end_time: x })} label={<>DO NOT Display End Time <FontAwesomeIcon icon={faCircleQuestion} className="text-[13px] text-[#999]" /></>} className="mt-[10px] text-muted" /></div>
             <select aria-label={`${s} maximum hours`} disabled={off} value={range(s).max_duration_hours} onChange={e => setRange(s, { max_duration_hours: +e.target.value })} className={cx(selCls, 'w-full')}>{HRS.map((h, i) => <option key={h} value={i}>{h}</option>)}</select>
           </div>
         ))}
       </Side>
       <Side title="Lead time limits" text="Configure the lead time required for Direct Book events in number of days. Leave the fields blank for no minimum or maximum.">
-        <div className="grid grid-cols-[333px_1fr_1fr] gap-x-[16px] border-b border-line px-[10px] pt-[28px] pb-[10px] text-[14px] font-bold text-heading"><span /><span>Minimum</span><span>Maximum</span></div>
+        <div className="grid grid-cols-2 gap-x-[16px] @min-[420px]:grid-cols-[minmax(0,333px)_minmax(80px,1fr)_minmax(80px,1fr)] border-b border-line px-[10px] pt-[28px] pb-[10px] text-[14px] font-bold text-heading"><span className="hidden @min-[420px]:block" /><span>Minimum</span><span>Maximum</span></div>
         {DEP_STYLES.map(s => (
-          <div key={s} className="grid grid-cols-[333px_1fr_1fr] gap-x-[16px] border-b border-line px-[10px] pt-[8px] pb-[13px] last:border-b-0">
-            <b className="pt-0 text-[14px] text-heading">{s}</b>
-            <input aria-label={`${s} minimum days`} disabled={off} value={lt(s).min_days ?? ''} onChange={e => setLt(s, { min_days: numOrNull(e.target.value) })} className={cx(inCls, 'h-[34px]')} />
-            <input aria-label={`${s} maximum days`} disabled={off} value={lt(s).max_days ?? ''} onChange={e => setLt(s, { max_days: numOrNull(e.target.value) })} className={cx(inCls, 'h-[34px]')} />
+          <div key={s} className="grid grid-cols-2 gap-x-[16px] @min-[420px]:grid-cols-[minmax(0,333px)_minmax(80px,1fr)_minmax(80px,1fr)] gap-y-[6px] border-b border-line px-[10px] pt-[8px] pb-[13px] last:border-b-0">
+            <b className="col-span-2 pt-0 text-[14px] text-heading @min-[420px]:col-span-1">{s}</b>
+            <input aria-label={`${s} minimum days`} disabled={off} value={lt(s).min_days ?? ''} onChange={e => setLt(s, { min_days: numOrNull(e.target.value) })} className={cx(inCls, 'h-[34px] min-w-0')} />
+            <input aria-label={`${s} maximum days`} disabled={off} value={lt(s).max_days ?? ''} onChange={e => setLt(s, { max_days: numOrNull(e.target.value) })} className={cx(inCls, 'h-[34px] min-w-0')} />
           </div>
         ))}
       </Side>
       <Side title="Billing Details" text="Select all that would apply for the event style in question. When an event request gets submitted, only the Billing Details available for that location will populate on the Direct Book event documents.">
         <div className="pt-[30px]">
           <LinkTabs tabs={['On-Premise Events', 'Large Party Reservation', 'Full-Service Catering', 'Drop-Off Catering', 'Pick-Up Catering'].map(k => ({ key: k, label: k }))} active={bt} onChange={setBt} />
-          <div className="grid grid-cols-2 gap-[30px] border border-t-0 border-line px-[30px] py-[25px]">
+          <div className="grid grid-cols-1 gap-[30px] border border-t-0 border-line px-[15px] py-[25px] @min-[600px]:grid-cols-2 @min-[600px]:px-[30px]">
             <div>
               <h3 className="text-[20px] leading-[22px] font-normal">Billing Details</h3>
               <p className="mt-[12px] text-[14px] text-heading">Choose all applicable billing details for the specified event style. Note: only billing details relevant to the event location will populate in your Direct Book documents.</p>
@@ -381,7 +381,7 @@ export function DirectBookConfigure() {
               <h3 className="text-[20px] leading-[22px] font-normal">Room Rental</h3>
               <div className="mt-[16px] grid grid-cols-2 gap-[20px]"><Checkbox disabled label="Enable Room Rental" className="text-muted" /><Checkbox disabled label="Exclude Room Rental from F&B Minimum" defaultChecked className="text-muted" /></div>
             </div>
-            <div className="col-span-2 pt-[30px]">
+            <div className="pt-[30px] @min-[600px]:col-span-2">
               <h3 className="text-[20px] leading-[22px] font-normal">F&B Minimum</h3>
               <p className="mt-[12px] text-[14px] text-heading">By selecting items, you are restricting the categories that will contribute to the F&B minimum amount for the specified event style. If no items are selected, all categories will be counted towards the F&B minimum amount. Note: only selections relevant to the event location will populate in your Direct Book documents.</p>
               <div className="mt-[14px] flex flex-col items-start gap-[4px]">{['Food', 'Beverage', 'Heading', 'Labor', 'Equipment', 'Delivery'].map(b => <Checkbox disabled key={b} label={b} className="flex" />)}</div>
@@ -395,25 +395,25 @@ export function DirectBookConfigure() {
         </div>
       </Side>
       <Side title="Deposit" text="Set a deposit amount for each Direct Book event.">
-        <div className="w-[508px] pt-[30px]">
-          <div className="grid grid-cols-[147px_170px_1fr] border-b border-line px-[8px] pb-[6px] text-[14px] leading-[20px] font-bold text-heading"><span /><span>Full Payment Due<br />Upon Booking?</span><span>Percentage</span></div>
+        <div className="w-full max-w-[508px] pt-[30px]">
+          <div className="grid grid-cols-[minmax(0,147px)_minmax(0,170px)_1fr] @min-[500px]:grid-cols-[147px_170px_1fr] border-b border-line px-[8px] pb-[6px] text-[14px] leading-[20px] font-bold text-heading"><span /><span>Full Payment Due<br />Upon Booking?</span><span>Percentage</span></div>
           {DEP_STYLES.map(st => {
             const full = !!v.full_payment_on_booking?.[st]
             return (
-              <div key={st} className="grid h-[76px] grid-cols-[147px_170px_1fr] border-b border-line px-[8px] pt-[8px] text-[14px] text-heading last:border-b-0">
+              <div key={st} className="grid min-h-[76px] grid-cols-[minmax(0,147px)_minmax(0,170px)_1fr] @min-[500px]:grid-cols-[147px_170px_1fr] border-b border-line px-[8px] pt-[8px] text-[14px] text-heading last:border-b-0">
                 <span className="pr-[10px] leading-[20px]">{st}</span>
                 <span><span role="switch" aria-checked={full} aria-label={`${st} full payment`} onClick={() => { if (!off) set(d => ({ ...d, full_payment_on_booking: { ...d.full_payment_on_booking, [st]: !full } })) }}
                   className={cx('relative inline-block h-[24px] w-[50px] rounded-full', full ? 'bg-primary' : 'bg-[#cfcfcf]', !off && 'cursor-pointer')}><span className={cx('absolute top-[2px] h-[20px] w-[20px] rounded-full bg-white', full ? 'left-[2px]' : 'right-[2px]')} /></span></span>
-                <span className="flex h-[34px]"><input aria-label={`${st} deposit percentage`} disabled={off} value={pct(st)} onChange={e => set(d => ({ ...d, deposit_percentages: { ...Object.fromEntries(DEP_STYLES.map(x => [x, pct(x)])), ...d.deposit_percentages, [st]: Number(e.target.value) || 0 } }))} className={cx(inCls, 'w-[144px]')} /><span className="flex w-[38px] items-center justify-center border border-l-0 border-[#e5e6e7]">%</span></span>
+                <span className="flex h-[34px]"><input aria-label={`${st} deposit percentage`} disabled={off} value={pct(st)} onChange={e => set(d => ({ ...d, deposit_percentages: { ...Object.fromEntries(DEP_STYLES.map(x => [x, pct(x)])), ...d.deposit_percentages, [st]: Number(e.target.value) || 0 } }))} className={cx(inCls, 'w-[90px] min-w-0 @min-[480px]:w-[144px]')} /><span className="flex w-[38px] shrink-0 items-center justify-center border border-l-0 border-[#e5e6e7]">%</span></span>
               </div>
             )
           })}
         </div>
       </Side>
       <Side title="Blackout Dates" text="Dates selected here will be unavailable for online booking.">
-        <div className="flex gap-[20px] pt-[10px]">
+        <div className="flex flex-wrap gap-[20px] pt-[10px]">
           <MiniMonth onPick={off ? undefined : toggleDate} />
-          <div className="grid grid-cols-[repeat(8,100px)] content-start gap-x-[10px] gap-y-[5px]">{ds.map(d => <span key={d} title={off ? undefined : 'Remove'} onClick={off ? undefined : () => toggleDate(d)} className={cx('bg-[#e6e6e6] py-[2px] text-center text-[15px] leading-[18px] text-heading', !off && 'cursor-pointer hover:line-through')}>{d}</span>)}</div>
+          <div className="grid max-w-[870px] min-w-0 flex-[1_1_100px] grid-cols-[repeat(auto-fill,100px)] content-start gap-x-[10px] gap-y-[5px]">{ds.map(d => <span key={d} title={off ? undefined : 'Remove'} onClick={off ? undefined : () => toggleDate(d)} className={cx('bg-[#e6e6e6] py-[2px] text-center text-[15px] leading-[18px] text-heading', !off && 'cursor-pointer hover:line-through')}>{d}</span>)}</div>
         </div>
       </Side>
       {editing && <p className="mt-[16px] text-right text-[13px] text-muted">Editing the default settings: change the values above, then click Save.</p>}
@@ -434,20 +434,20 @@ export function DirectBookHours() {
   return (
     <DirectBook tab="hours">
       <h2 className="border-y border-line px-[15px] py-[12px] text-[20px] leading-[22px]">Location Hours</h2>
-      <div className="grid grid-cols-[410px_1fr] gap-[30px] px-[10px] pt-[14px] pb-[40px]">
-        <label className="block"><span className="mb-[6px] block text-[14px] font-bold text-heading">Location</span><select value={loc} onChange={e => setLoc(e.target.value)} className={cx(selCls, 'w-[378px]')}><option value="">Select a Location</option>{(locs ?? [{ id: 1, name: BRAND.location }]).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+      <div className="grid grid-cols-1 gap-[30px] px-[10px] pt-[14px] pb-[40px] @min-[860px]:grid-cols-[410px_1fr]">
+        <label className="block"><span className="mb-[6px] block text-[14px] font-bold text-heading">Location</span><select value={loc} onChange={e => setLoc(e.target.value)} className={cx(selCls, 'w-[378px] max-w-full')}><option value="">Select a Location</option>{(locs ?? [{ id: 1, name: BRAND.location }]).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
         {!loc ? <p className="text-[14px] text-heading">Please select a location to set hours.</p> : (
-          <form key={loc} aria-label="Location hours" className="text-[14px] text-heading" onSubmit={e => {
+          <form key={loc} aria-label="Location hours" className="@container min-w-0 text-[14px] text-heading" onSubmit={e => {
             e.preventDefault(); const f = new FormData(e.currentTarget)
             const next = Object.fromEntries(WEEKDAYS.map(d => [d, { open: String(f.get(`${d}-open`) ?? ''), close: String(f.get(`${d}-close`) ?? ''), closed: !!f.get(`${d}-closed`) }]))
             void act.run(() => cfg.save({ ...cfg.data, locations: { ...cfg.data?.locations, [loc]: next } }))
           }}>
-            <div className="grid grid-cols-[140px_130px_130px_1fr] gap-x-[10px] border-b border-line pb-[6px] font-bold"><span>Day</span><span>Opens</span><span>Closes</span><span>Closed</span></div>
+            <div className="grid grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-[10px] border-b border-line pb-[6px] font-bold @min-[480px]:grid-cols-[140px_130px_130px_1fr]"><span>Day</span><span>Opens</span><span>Closes</span><span>Closed</span></div>
             {WEEKDAYS.map(d => (
-              <div key={d} className="grid grid-cols-[140px_130px_130px_1fr] items-center gap-x-[10px] border-b border-line py-[5px]">
+              <div key={d} className="grid grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-[10px] border-b border-line py-[5px] @min-[480px]:grid-cols-[140px_130px_130px_1fr]">
                 <span>{d}</span>
-                <input type="time" name={`${d}-open`} aria-label={`${d} opens`} defaultValue={hours[d]?.open ?? ''} className={cx(inCls, 'h-[30px] px-[6px]')} />
-                <input type="time" name={`${d}-close`} aria-label={`${d} closes`} defaultValue={hours[d]?.close ?? ''} className={cx(inCls, 'h-[30px] px-[6px]')} />
+                <input type="time" name={`${d}-open`} aria-label={`${d} opens`} defaultValue={hours[d]?.open ?? ''} className={cx(inCls, 'h-[30px] w-full min-w-0 px-[6px]')} />
+                <input type="time" name={`${d}-close`} aria-label={`${d} closes`} defaultValue={hours[d]?.close ?? ''} className={cx(inCls, 'h-[30px] w-full min-w-0 px-[6px]')} />
                 <input type="checkbox" name={`${d}-closed`} aria-label={`${d} closed`} defaultChecked={hours[d]?.closed} className="h-[16px] w-[16px] accent-primary" />
               </div>
             ))}
@@ -485,26 +485,26 @@ export function DirectBookCapacity() {
   return (
     <DirectBook tab="capacity">
       <label className="block text-[14px] font-bold text-heading">Location</label>
-      <div className="mt-[6px] flex items-center gap-[43px]">
-        <div className={cx(selCls, 'flex h-[28px] w-[400px] items-center justify-between bg-[#f5f5f5] px-[8px]')}><span>All locations <span className="ml-[3px] inline-flex h-[20px] w-[50px] items-center justify-center rounded-full bg-rv-chip text-[9px] text-rv-chip-text">defaults</span></span><FontAwesomeIcon icon={faCaretDown} className="text-[11px] text-black" /></div>
+      <div className="mt-[6px] flex flex-wrap items-center gap-x-[43px] gap-y-[8px]">
+        <div className={cx(selCls, 'flex h-[28px] w-[400px] max-w-full items-center justify-between bg-[#f5f5f5] px-[8px]')}><span>All locations <span className="ml-[3px] inline-flex h-[20px] w-[50px] items-center justify-center rounded-full bg-rv-chip text-[9px] text-rv-chip-text">defaults</span></span><FontAwesomeIcon icon={faCaretDown} className="text-[11px] text-black" /></div>
         <PBtn sm className="px-[10px] text-[14px] leading-[26px]">Copy to locations</PBtn>
       </div>
-      <div className="mt-[22px] grid grid-cols-[388px_1fr] gap-[17px]">
+      <div className="mt-[22px] grid grid-cols-1 gap-[17px] @min-[860px]:grid-cols-[388px_1fr]">
         <div>{CAP_STYLES.map(x => (
           <button key={x} onClick={() => { setSt(x); ed.close() }} className={cx('block h-[40px] w-full cursor-pointer border-l-[3px] px-[16px] text-left text-[14px] text-heading', x === st ? 'border-primary bg-[#f2f2f2] font-semibold' : 'border-transparent hover:bg-[#f7f7f7]')}>{x}</button>
         ))}</div>
-        <div>
+        <div className="min-w-0">
           <h2 className="text-[18px] leading-[22px] font-semibold text-heading">Default &amp; Seasonal Capacity Planning</h2>
           <p className="mt-[18px] text-[14px] text-body">Configure default capacity rules and seasonal overrides for this event style.</p>
           <h3 className="mt-[22px] text-[16px] font-semibold text-heading">Default</h3>
-          <div className="mt-[22px] grid grid-cols-[304px_360px_1fr] border-b border-line px-[12px] pb-[8px] text-[14px] font-semibold text-heading"><span>Day of Week</span><span>Available Hours</span><span>Max. Events</span></div>
+          <div className="mt-[22px] grid grid-cols-[minmax(0,304px)_minmax(0,360px)_minmax(140px,1fr)] border-b border-line px-[12px] pb-[8px] text-[14px] font-semibold text-heading"><span className="pr-[8px]">Day of Week</span><span className="pr-[8px]">Available Hours</span><span>Max. Events</span></div>
           {WEEKDAYS.map(d => {
             const c = cur.default?.[d]
             return (
               <Fragment key={d}>
-                <div className="grid h-[49px] grid-cols-[304px_360px_1fr] items-start border-b border-line px-[12px] pt-[10px] text-[14px]">
-                  <span className="text-heading">{d}</span>{c ? <span className="text-heading">{c.start} - {c.end}</span> : <i className="text-muted">No capacity set</i>}
-                  <span className="flex items-start justify-end gap-[10px]">{c && <span className="mr-auto pt-[4px] text-heading">{c.max_events}</span>}
+                <div className="grid min-h-[49px] grid-cols-[minmax(0,304px)_minmax(0,360px)_minmax(140px,1fr)] items-start border-b border-line px-[12px] pt-[10px] text-[14px]">
+                  <span className="pr-[8px] text-heading">{d}</span>{c ? <span className="pr-[8px] text-heading">{c.start} - {c.end}</span> : <i className="pr-[8px] text-muted">No capacity set</i>}
+                  <span className="flex flex-wrap items-start justify-end gap-[10px] pb-[6px]">{c && <span className="mr-auto pt-[4px] text-heading">{c.max_events}</span>}
                     {c && <button className={addBtn} aria-label={`Clear ${d}`} onClick={() => { const { [d]: _, ...rest } = cur.default ?? {}; void _; setCur({ ...cur, default: rest }) }}>Clear</button>}
                     <button className={addBtn} aria-label={`${c ? 'Edit' : 'Add'} ${d} capacity`} onClick={() => ed.toggle(d)}>{c ? 'Edit' : '+ Add'}</button></span>
                 </div>
@@ -549,7 +549,7 @@ export function PromoCodes() {
   )
   return (
     <DirectBook tab="promo" t13>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-[8px]">
         <div className="inline-flex">
           <button onClick={() => setActive(true)} className={cx('h-[30px] cursor-pointer rounded-l-[3px] border px-[8px] text-[14px]', active ? 'border-primary bg-primary text-white' : 'border-line bg-white text-heading')}>Active</button>
           <button onClick={() => setActive(false)} className={cx('h-[30px] cursor-pointer rounded-r-[3px] border px-[8px] text-[14px]', !active ? 'border-primary bg-primary text-white' : 'border-line bg-white text-heading')}>Inactive</button>
@@ -559,15 +559,14 @@ export function PromoCodes() {
       {ed.open === 0 && promoForm(null)}
       <ErrLine err={act.errFor()} />
       <div className="mt-[16px] border border-line">
-        <div className="grid grid-cols-[287px_127px_175px_160px_141px_222px_222px_1fr_48px] border-b border-line bg-[#fafafa] text-[14px] font-bold text-heading">
+        <div className="@container overflow-x-auto"><div className="min-w-[900px]">
+        <div className="grid grid-cols-[minmax(120px,287fr)_minmax(70px,127fr)_minmax(100px,175fr)_minmax(100px,160fr)_minmax(80px,141fr)_minmax(120px,222fr)_minmax(120px,222fr)_minmax(110px,252fr)_48px] @min-[1600px]:grid-cols-[287px_127px_175px_160px_141px_222px_222px_1fr_48px] border-b border-line bg-[#fafafa] text-[14px] font-bold text-heading">
           {['Promo Code', 'Status', 'Start Date', 'End Date', 'Discount', 'Conditions', 'Location(s)'].map(h => <div key={h} className="border-r border-line px-[8px] py-[4px]">{h}</div>)}
           <div className="border-r border-line px-[8px] py-[4px]">Redemptions <FontAwesomeIcon icon={faCircleInfo} className="text-[12px]" /></div><div />
         </div>
-        {rows.length === 0
-          ? <div className="relative py-[18px] text-center text-[14px] text-heading">No {active ? 'active' : 'inactive'} promo codes<span className="absolute top-[6px] right-[8px] text-[8px] text-[#888]">▲</span><span className="absolute right-[8px] bottom-[6px] text-[8px] text-[#888]">▼</span></div>
-          : rows.map(r => (
+        {rows.map(r => (
             <Fragment key={r.id}>
-              <div className="grid grid-cols-[287px_127px_175px_160px_141px_222px_222px_1fr_48px] border-b border-line text-[14px] text-heading">
+              <div className="grid grid-cols-[minmax(120px,287fr)_minmax(70px,127fr)_minmax(100px,175fr)_minmax(100px,160fr)_minmax(80px,141fr)_minmax(120px,222fr)_minmax(120px,222fr)_minmax(110px,252fr)_48px] @min-[1600px]:grid-cols-[287px_127px_175px_160px_141px_222px_222px_1fr_48px] border-b border-line text-[14px] text-heading">
                 <div className={cell}><a href="#" onClick={e => { e.preventDefault(); ed.toggle(r.id) }}>{r.name}</a></div>
                 <div className={cell}><button className="cursor-pointer text-link" title={r.active ? 'Deactivate' : 'Activate'} onClick={() => void act.run(() => recs.update(r, { active: !r.active }))}>{r.active ? 'Active' : 'Inactive'}</button></div>
                 <div className={cell}>{r.data.start_date}</div><div className={cell}>{r.data.end_date}</div><div className={cell}>{r.data.discount}</div>
@@ -577,7 +576,9 @@ export function PromoCodes() {
               {ed.open === r.id && promoForm(r)}
             </Fragment>
           ))}
-        <div className="flex items-center gap-[4px] border-t border-line bg-[#fafafa] px-[10px] py-[8px] text-[14px]">
+        </div></div>
+        {rows.length === 0 && <div className="relative py-[18px] text-center text-[14px] text-heading">No {active ? 'active' : 'inactive'} promo codes<span className="absolute top-[6px] right-[8px] text-[8px] text-[#888]">▲</span><span className="absolute right-[8px] bottom-[6px] text-[8px] text-[#888]">▼</span></div>}
+        <div className="flex flex-wrap items-center gap-[4px] border-t border-line bg-[#fafafa] px-[10px] py-[8px] text-[14px]">
           <FontAwesomeIcon icon={faBackwardStep} className={pager} /><FontAwesomeIcon icon={faCaretLeft} className={pager} /><FontAwesomeIcon icon={faCaretRight} className={pager} /><FontAwesomeIcon icon={faForwardStep} className={pager} />
           <span className="relative ml-[10px] inline-block"><select className="h-[24px] w-[70px] appearance-none border border-line bg-[#eee] px-[8px] text-[14px]"><option>25</option><option>50</option><option>100</option></select><FontAwesomeIcon icon={faCaretDown} className="pointer-events-none absolute top-[7px] right-[7px] text-[10px] text-black" /></span>
           <span className="ml-[6px]">per page</span><span className="ml-auto">{rows.length ? 1 : 0} - {rows.length} of {rows.length} codes</span>
@@ -604,9 +605,9 @@ export function DirectBookForms() {
   }
   return (
     <DirectBook tab="forms" t13>
-      <div className="flex items-center">
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'h-[26px] w-[810px] border-line')} />
-        <div className="ml-auto flex gap-[6px]">
+      <div className="flex flex-wrap items-center gap-[6px]">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name..." className={cx(inCls, 'h-[26px] max-w-[810px] min-w-0 flex-[1_1_220px] border-line')} />
+        <div className="ml-auto flex flex-wrap gap-[6px]">
           <WBtn sm className="h-[29px] bg-[#f5f5f5] text-[14px] text-heading">Sort: Created <FontAwesomeIcon icon={faArrowDown} className="text-[11px]" /></WBtn>
           <WBtn sm className="h-[29px] bg-[#f5f5f5] text-[14px] text-heading">Filters</WBtn>
           <PBtn sm className="px-[8px] text-[14px] leading-[22px]" onClick={() => ed.toggle(0)}>+ New Form</PBtn>
@@ -615,10 +616,10 @@ export function DirectBookForms() {
       {ed.open === 0 && <InlineEdit label="New Direct Book Form" fields={[{ name: 'name', label: 'Name' }]} onClose={ed.close}
         onSave={v => recs.create(v.name, { events_submitted: 0, created: new Date().toISOString().slice(0, 10), location: BRAND.location })} />}
       {rows.map(r => <Fragment key={r.id}><ErrLine err={act.errFor(`f${r.id}`)} />{ed.open === r.id && <InlineEdit label={`Edit ${r.name}`} fields={[{ name: 'name', label: 'Name', value: r.name }]} onClose={ed.close} onSave={v => recs.update(r, { name: v.name })} />}</Fragment>)}
-      <Table className="mt-[18px] table-fixed [&_th:nth-child(1)]:w-[510px] [&_th:nth-child(2)]:w-[354px] [&_th:nth-child(3)]:w-[300px]" headCls="font-normal text-[#3d3d3d]" head={['Name', 'Events Submitted', 'Created', '']} rows={rows.map(r => [
+      <div className="@container mt-[18px] overflow-x-auto lg:overflow-visible"><Table className="min-w-[640px] table-fixed [&_th:nth-child(1)]:w-[34%] [&_th:nth-child(2)]:w-[17%] [&_th:nth-child(3)]:w-[20%] @min-[1440px]:[&_th:nth-child(1)]:w-[510px] @min-[1440px]:[&_th:nth-child(2)]:w-[354px] @min-[1440px]:[&_th:nth-child(3)]:w-[300px]" headCls="font-normal text-[#3d3d3d]" head={['Name', 'Events Submitted', 'Created', '']} rows={rows.map(r => [
         <><span className="text-heading">{r.name}</span><div className="text-[10px] text-link">{r.data.location ?? BRAND.location}</div></>, String(r.data.events_submitted ?? 0), fmtDay2(r.data.created ?? r.created_at),
-        <div className="flex justify-end gap-[6px]"><WBtn sm className="h-[30px] text-[#262624]">View Live Page</WBtn><WBtn sm className="h-[30px] text-[#262624]">Setup Codes</WBtn><GearMenu label={`${r.name} options`} items={['Edit', 'Duplicate', 'Archive']} onSelect={onGear(r)} /></div>,
-      ])} striped />
+        <div className="flex flex-wrap justify-end gap-[6px]"><WBtn sm className="h-[30px] text-[#262624]">View Live Page</WBtn><WBtn sm className="h-[30px] text-[#262624]">Setup Codes</WBtn><GearMenu label={`${r.name} options`} items={['Edit', 'Duplicate', 'Archive']} onSelect={onGear(r)} /></div>,
+      ])} striped /></div>
     </DirectBook>
   )
 }

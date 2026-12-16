@@ -46,12 +46,12 @@ export default function Calendar() {
 
   return (
     <div className="min-h-[calc(100vh-54px)] bg-white px-[10px] pt-[5px] pb-[20px]">
-      <div className="flex items-center justify-between px-[10px]">
-        <div className="flex gap-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-[10px] px-[10px]">
+        <div className="flex flex-wrap gap-[10px]">
           <ViewDropdown icon={faEye} value={mode} onChange={setMode} options={[{ value: 'month', label: 'Month View' }, { value: 'week', label: 'Week View' }, { value: 'day', label: 'Day View' }, { value: 'timeline', label: 'Timeline View' }]} />
           <ViewDropdown icon={faFileLines} value={styles} onChange={setStyles} options={[{ value: 'all', label: 'All Event Styles' }, { value: 'onsite', label: 'On-Site Events' }, { value: 'catering', label: 'Catering Events' }]} />
         </div>
-        <div className="flex items-center gap-[10px]">
+        <div className="flex min-w-0 flex-wrap items-center gap-[10px]">
           <SearchBox value={q} onChange={setQ} width={196} />
           <button className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full bg-primary text-[12px] text-white" title="Color key"><FontAwesomeIcon icon={faPencil} /></button>
           <FiltersButton page="calendar" onApply={setF} sections={[
@@ -66,7 +66,7 @@ export default function Calendar() {
         </div>
       </div>
 
-      <div className="mt-[5px] flex items-center justify-between px-[10px]">
+      <div className="mt-[5px] flex flex-wrap items-center justify-between gap-[8px] px-[10px]">
         <Button variant="white" size="sm" className="text-heading" onClick={() => shift(-1)}><FontAwesomeIcon icon={faChevronLeft} className="text-[9px]" />Previous {unit}</Button>
         {mode !== 'month' ? (
           <div className="flex items-center gap-[5px]">
@@ -93,7 +93,7 @@ export default function Calendar() {
       </div>
 
       {mode !== 'month' && (
-        <div className="mt-[10px] border-t border-[#ddd] pt-[14px]">
+        <div className="mt-[10px] overflow-x-auto border-t border-[#ddd] pt-[14px]">
           {mode === 'week' && <WeekView cursor={cursor} events={events} />}
           {mode === 'day' && <DayView cursor={cursor} events={events} />}
           {mode === 'timeline' && <TimelineView cursor={cursor} events={events} />}
@@ -101,7 +101,9 @@ export default function Calendar() {
       )}
       {mode === 'month' && <>
       <div className="mt-[5px] h-[8px] bg-[#f4f4f0]" />
-      <table className="mt-[8px] w-full table-fixed border-collapse font-[Arial,Helvetica,sans-serif]">
+      {/* On phones the month scrolls sideways so each day stays readable */}
+      <div className="overflow-x-auto">
+      <table className="mt-[8px] w-full min-w-[700px] table-fixed border-collapse font-[Arial,Helvetica,sans-serif]">
         <thead>
           <tr>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <th key={d} className="border border-[#ddd] text-[14px] leading-[20px] font-bold text-heading">{d}</th>)}</tr>
         </thead>
@@ -142,6 +144,7 @@ export default function Calendar() {
           ))}
         </tbody>
       </table>
+      </div>
       <div className="mt-[10px] flex justify-end"><Button variant="white" className="border-line"><FontAwesomeIcon icon={faFileExcel} />Export</Button></div>
       </>}
       <span className="hidden"><FontAwesomeIcon icon={faCaretDown} /></span>

@@ -197,7 +197,9 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, 
   return (
     <section aria-label={label} className="mt-[5px] mb-[35px] last:mb-0">
       <div className="relative z-[1] -mb-px inline-block rounded-tr-[14px] border border-b-0 border-[#e7e7e7] bg-white px-[10px] pt-[10px] pb-[5px] text-[14px]">{label}</div>
-      <div className="border border-[#e7e7e7] px-[15px] pt-[12px] pb-[20px]">
+      <div className="border border-[#e7e7e7] px-[8px] pt-[12px] pb-[20px] sm:px-[15px]">
+        {/* The lines keep their columns; on a phone they scroll sideways inside the box */}
+        <div className="max-sm:overflow-x-auto"><div className="min-w-[560px]">
         <div className={cx(GRID, 'items-center border-b border-[#ddd] px-[3.5px] pb-[8px] text-[14px]')}>
           <span /><strong>Qty.</strong><strong className="pl-[21px]">Description</strong><strong>Price</strong><strong className="pr-[10px] text-right">Total</strong>
           <span className="text-right">
@@ -216,9 +218,10 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, 
         {drafts.map(d => (
           <DraftRow key={d} sk={sk} eventId={eventId} onDone={saved => { setDrafts(x => x.filter(y => y !== d)); if (saved) onChanged() }} />
         ))}
+        </div></div>
         {!lines.length && !drafts.length && <p className="my-[10px] text-center text-[14px]">No items selected.</p>}
         <p className="mt-[8px] mb-[10px] text-right text-[14px]"><strong>Total:</strong>&nbsp;{money(total / 100)}</p>
-        <div className="flex gap-[7px]">
+        <div className="flex flex-wrap gap-[7px]">
           <button type="button" className={cx(BTN, 'bg-primary text-white')} onClick={onAddFromMenu}>Add from Menu</button>
           <button type="button" className={cx(BTN, 'bg-[#f5f5f5]')} onClick={() => setDrafts(x => [...x, ++seq.current])}>Add Freehand</button>
         </div>
@@ -534,9 +537,9 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
   }
   const loading = !picklists
   return (
-    <div className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/30 pt-[42px]" onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/30 px-[12px] pt-[min(42px,5vh)] pb-[20px]" onClick={() => !busy && onClose()}>
       <div role="dialog" aria-label="Select Items to Add" onClick={e => e.stopPropagation()}
-        className={cx('flex max-h-[calc(100vh-84px)] w-[920px] flex-col rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]', TEXT)}>
+        className={cx('flex max-h-[calc(100vh-40px)] w-[920px] max-w-full flex-col rounded-[3px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]', TEXT)}>
         <header className="flex items-center justify-between border-b border-black/[0.08] px-[12px] py-[8px]">
           <h2 className="text-[16px] leading-[22px]">Select Items to Add</h2>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="cursor-pointer px-[4px] text-[15px]"><FontAwesomeIcon icon={faXmark} /></button>

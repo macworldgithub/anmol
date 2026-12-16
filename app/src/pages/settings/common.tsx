@@ -38,7 +38,7 @@ export function SettingsGear() {
         <FontAwesomeIcon icon={faGear} className="text-[16px]" />
       </button>
       {open && <div className="fixed inset-0 z-[1100] bg-black/20" onClick={() => setOpen(false)} />}
-      <aside className={cx('fixed top-0 right-0 bottom-0 z-[1101] w-[280px] overflow-y-auto bg-white shadow-[-4px_0_12px_rgba(0,0,0,0.15)] transition-transform', open ? 'translate-x-0' : 'translate-x-full')}>
+      <aside className={cx('fixed top-0 right-0 bottom-0 z-[1101] w-[min(280px,100vw)] overflow-y-auto bg-white shadow-[-4px_0_12px_rgba(0,0,0,0.15)] transition-transform', open ? 'translate-x-0' : 'translate-x-full')}>
         <div className="flex items-center justify-between border-b border-line px-[20px] py-[16px]">
           <Link to="/settings" onClick={() => setOpen(false)} className="text-[18px] font-medium text-heading">Settings</Link>
           <button onClick={() => setOpen(false)} aria-label="Close" className="cursor-pointer text-[16px] text-body"><FontAwesomeIcon icon={faXmark} /></button>
@@ -62,8 +62,8 @@ export function SettingsPage({ title, children, crumb, titleGap = 32 }: { title?
   return (
     <div className="pr-[7px] pl-[15px] pb-[40px]">
       <SettingsGear />
-      {crumb && <Crumb>{crumb}</Crumb>}
-      {title && <h1 className="pt-[13px] text-[30px] leading-[33px]" style={{ paddingBottom: titleGap }}>{title}</h1>}
+      {crumb && <Crumb className="-mr-[7px]">{crumb}</Crumb>}
+      {title && <h1 className="pt-[13px] text-[30px] leading-[33px] [overflow-wrap:anywhere]" style={{ paddingBottom: titleGap }}>{title}</h1>}
       {children}
     </div>
   )
@@ -85,7 +85,7 @@ export function Box({ children, className }: { children: ReactNode; className?: 
 /** Bootstrap-like tabs: active tab is white with border, others plain links. */
 export function LinkTabs({ tabs, active, onChange, bold }: { tabs: { key: string; label: string; to?: string }[]; active: string; onChange?: (k: string) => void; bold?: boolean }) {
   return (
-    <div className="flex border-b border-line">
+    <div className="flex flex-wrap border-b border-line">
       {tabs.map(t => {
         const cls = cx('-mb-px block border px-[8px] py-[4px] text-[14px] leading-[20px] hover:no-underline', bold && 'px-[25px] py-[10px] font-bold',
           t.key === active ? 'rounded-t-[3px] border-line border-b-white bg-white text-primary' : cx('border-transparent', bold ? 'text-body' : 'text-heading'))
@@ -205,7 +205,7 @@ export function InlineEdit({ label, fields, onSave, onClose, extra, className }:
     <form onSubmit={submit} aria-label={label} className={cx('my-[10px] border border-line bg-[#f9f9f9] p-[10px] text-left text-[14px] font-normal', className)}>
       <div className="mb-[8px] text-[14px] font-bold text-heading">{label}</div>
       <ErrLine err={err} className="mb-[8px]" />
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-[12px]">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-x-[12px]">
         {fields.map((f, i) => f.type === 'checkbox'
           ? <label key={f.name} className="mb-[8px] flex items-center gap-[6px] self-end text-[13px] text-heading"><input type="checkbox" name={f.name} defaultChecked={!!f.value} className="h-[16px] w-[16px] accent-primary" />{f.label}</label>
           : (
@@ -216,7 +216,7 @@ export function InlineEdit({ label, fields, onSave, onClose, extra, className }:
             </label>
           ))}
       </div>
-      <div className="flex gap-[5px]">
+      <div className="flex flex-wrap gap-[5px]">
         <button type="submit" disabled={busy} className="h-[30px] cursor-pointer rounded-[3px] border border-primary bg-primary px-[10px] text-[13px] text-white hover:bg-primary-hover disabled:opacity-60">Save</button>
         <button type="button" onClick={onClose} className="h-[30px] cursor-pointer rounded-[3px] border border-line bg-white px-[10px] text-[13px] text-heading hover:bg-[#f4f4f4]">Cancel</button>
         {extra}

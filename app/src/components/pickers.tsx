@@ -180,7 +180,8 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
     if (!el) return
     const cur = parseDate(el.value) ?? sel ?? (min && min > localToday() ? min : localToday())
     setView([+cur.slice(0, 4), +cur.slice(5, 7) - 1])
-    setPos(place(el, 524, 290))
+    // phones show one month (see below), so the pop-up is half as wide there
+    setPos(place(el, window.innerWidth < 640 ? 266 : 524, 290))
     setOpen(true)
   }
   const choose = (v: string) => {
@@ -209,11 +210,13 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
     const arrow = 'absolute top-[3px] flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[4px] text-[15.4px] font-bold text-[#222] hover:bg-[#f1efec] disabled:cursor-default disabled:opacity-30'
     const pick = 'h-[21px] cursor-pointer rounded-[1px] border border-[#e5e6e7] bg-white text-[14px] font-bold text-[#222] outline-none focus:border-[#1ab394]'
     return (
-      <div className={cx('w-[256px] px-[2px]', first && 'border-r border-[#ccc]')}>
+      <div className={cx('w-[256px] px-[2px]', first ? 'sm:border-r sm:border-[#ccc]' : 'max-sm:hidden')}>
         <div className="relative flex h-[32px] items-center justify-center text-[#222]">
-          {first ? (
+          {first ? (<>
             <button type="button" title="Prev" aria-label="Previous month" disabled={atStart(y, m)} onClick={() => step(-1)} className={cx(arrow, 'left-[3px]')}>«</button>
-          ) : (
+            {/* on phones the second month is hidden, so the first one carries the "next" arrow */}
+            <button type="button" title="Next" aria-label="Next month" onClick={() => step(1)} className={cx(arrow, 'right-[3px] sm:hidden')}>»</button>
+          </>) : (
             <button type="button" title="Next" aria-label="Next month" onClick={() => step(1)} className={cx(arrow, 'right-[3px]')}>»</button>
           )}
           {first ? (
@@ -268,7 +271,7 @@ export function DateInput({ name, defaultValue, width, blank, min, onDate }: {
           className={cx(inputCls, 'min-w-0 flex-1')} />
         {open && (
           <div role="dialog" aria-label="Choose a date"
-            className={cx('absolute z-[1000] w-[524px] rounded-[5px] border border-[#ccc] bg-white px-[3px] pt-[3px] text-[15.4px] leading-[22px] shadow-[0_5px_10px_rgba(0,0,0,0.2)]',
+            className={cx('absolute z-[1000] w-[524px] rounded-[5px] border max-sm:w-[266px] border-[#ccc] bg-white px-[3px] pt-[3px] text-[15.4px] leading-[22px] shadow-[0_5px_10px_rgba(0,0,0,0.2)]',
               pos.up ? 'bottom-full mb-[2px]' : 'top-full mt-[2px]', pos.right ? 'right-0' : 'left-0')}>
             <div className="flex">{month(y, m, true)}{month(next[0], next[1], false)}</div>
             <div className="mt-[6px] flex justify-between px-[3px] pb-[6px]">

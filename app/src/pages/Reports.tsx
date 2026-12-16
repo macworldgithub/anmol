@@ -248,7 +248,7 @@ function ReportCard({ card, saved, err, onRun, onDelete }: {
         <h3 className="text-[16px] leading-[17.6px]">Saved Reports</h3>
         {err && <p role="alert" className="mt-[8px] text-[13px] text-[#a94442]">{err}</p>}
         {live && saved === null ? null : saved?.length ? (
-          <table className="mt-[15px] w-full text-[14px]">
+          <div className="overflow-x-auto"><table className="mt-[15px] w-full min-w-[560px] text-[14px]">
             <thead><tr className="text-left font-bold text-heading"><th className="border-b border-line p-2">Report Name</th><th className="w-[160px] border-b border-line p-2">Schedule Status</th><th className="w-[80px] border-b border-line p-2 text-right">Actions</th></tr></thead>
             <tbody>
               {saved.map((s, i) => (
@@ -265,7 +265,7 @@ function ReportCard({ card, saved, err, onRun, onDelete }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : <p className="mt-[12px] mb-[4px] text-[14px]">You do not have any saved reports for this type of report. To create one, start with one of the base reports listed to the left.</p>}
       </div>
     </div>

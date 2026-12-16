@@ -165,7 +165,7 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
             right={<>
               <Row label="Email"><Input name="email_address" defaultValue={l?.email} /></Row>
               <Row label=""><div className="pt-[7px] pb-[3px]"><Check name="email_opt_in" label="Opt in for Mass Emails (e.g., newsletters)?" /></div></Row>
-              <Row label="Phone"><div className="flex gap-[30px]"><Input name="phone_number" width={282} defaultValue={l?.phone} /><div className="flex-1"><Input name="phone_number_extension" placeholder="Ext" /></div></div></Row>
+              <Row label="Phone"><div className="flex gap-[10px] lg:gap-[30px]"><div className="min-w-0 flex-[3_1_0%]" style={{ maxWidth: 282 }}><Input name="phone_number" defaultValue={l?.phone} /></div><div className="min-w-[64px] flex-1"><Input name="phone_number_extension" placeholder="Ext" /></div></div></Row>
             </>}
           />
         </div>
@@ -190,7 +190,7 @@ export function LeadForm({ edit = false }: { edit?: boolean }) {
           <Halves lw={156} rw={156}
             left={<>
               <Row label="Lead Sources">
-                <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={l && (l.source === 'Web Lead' ? LEAD_SOURCES[5] : l.source)} /><TrashBtn /></div>
+                <div className="flex justify-between gap-[5px]"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={l && (l.source === 'Web Lead' ? LEAD_SOURCES[5] : l.source)} /><TrashBtn /></div>
                 <AddMore label="Add a Lead Source" name="lead_source" options={LEAD_SOURCES.filter(o => !/^Please/.test(o))} width={320} btnClass="mt-[5px]" />
               </Row>
               <Row label="Referred By"><Select name="referral_source" options={REFERRED_BY} width={282} defaultValue={l?.referredBy} /></Row>
@@ -398,7 +398,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
           right={<>
             <OwnerManagers owner={ev?.owner} roundRobin={!ev} managers={ev?.managers} />
             <Row label="Lead Sources">
-              <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={ev && (ev.leadSource === 'Web Lead' ? LEAD_SOURCES[5] : ev.leadSource)} /><TrashBtn onClick={e => { const sel = e.currentTarget.parentElement?.querySelector('select'); if (sel) { sel.value = LEAD_SOURCES[0]; sel.dispatchEvent(new Event('change', { bubbles: true })) } }} /></div>
+              <div className="flex justify-between gap-[5px]"><Select name="lead_source" options={LEAD_SOURCES} width={320} defaultValue={ev && (ev.leadSource === 'Web Lead' ? LEAD_SOURCES[5] : ev.leadSource)} /><TrashBtn onClick={e => { const sel = e.currentTarget.parentElement?.querySelector('select'); if (sel) { sel.value = LEAD_SOURCES[0]; sel.dispatchEvent(new Event('change', { bubbles: true })) } }} /></div>
               <AddMore label="Add a Lead Source" name="lead_source" options={LEAD_SOURCES.filter(o => !/^Please/.test(o))} initial={(ev?.leadSources ?? []).slice(1).map(n => n === 'Web Lead' ? LEAD_SOURCES[5] : n)} width={320} btnClass="mt-[5px]" />
             </Row>
           </>}
@@ -514,7 +514,7 @@ function PhoneRows({ initial }: { initial?: Phone[] }) {
     <Repeat initial={initial ?? []} add="Add another Phone Number" addClass="mt-[12px]">
       {(ph, remove) => <>
         <Input name="phone_number" defaultValue={ph?.number} />
-        <div className="mt-[5px] flex gap-[5px]"><Input name="phone_number_extension" width={100} placeholder="Ext" defaultValue={ph?.extension} /><Select name="phone_number_type" options={PHONE_TYPES} width={100} defaultValue={ph?.phone_number_type || undefined} /><div className="ml-auto"><TrashBtn onClick={remove} /></div></div>
+        <div className="mt-[5px] flex gap-[5px]"><Input name="phone_number_extension" width={100} placeholder="Ext" defaultValue={ph?.extension} /><Select name="phone_number_type" options={PHONE_TYPES} width={100} defaultValue={ph?.phone_number_type || undefined} /><div className="ml-auto shrink-0"><TrashBtn onClick={remove} /></div></div>
       </>}
     </Repeat>
   )
@@ -670,7 +670,7 @@ export function BookingForm() {
               <Row label="Primary Location"><Select options={[BRAND.location]} /></Row>
               <Row label="Owner"><Select name="owner" options={ownerOpts()} defaultValue={b.owner} width={386} /></Row>
               <Row label="Lead Sources">
-                <div className="flex justify-between"><Select name="lead_source" options={LEAD_SOURCES} width={438} /><TrashBtn /></div>
+                <div className="flex justify-between gap-[5px]"><Select name="lead_source" options={LEAD_SOURCES} width={438} /><TrashBtn /></div>
                 <AddMore label="Add a Lead Source" name="lead_source" options={LEAD_SOURCES.filter(o => !/^Please/.test(o))} width={438} btnClass="mt-[5px]" />
               </Row>
               <Row label="Managers"><Managers /></Row>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ApiError, api, del, post } from '../api/client'
 import { useApi } from '../api/related'
 import { Link, useNavigate } from 'react-router-dom'
@@ -18,9 +18,9 @@ export const cx = (...c: (string | false | undefined | null)[]) => twMerge(c.fil
 /* ---------- toolbar (white band under the page title) ---------- */
 export function Toolbar({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-[10px] bg-white px-[10px] py-[20px]">
-      <div className="flex items-center gap-[10px]">{left}</div>
-      <div className="flex items-center gap-[10px]">{right}</div>
+    <div className="flex flex-wrap items-center justify-between gap-[10px] bg-white px-[10px] py-[20px]">
+      <div className="flex min-w-0 flex-wrap items-center gap-[10px]">{left}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-[10px]">{right}</div>
     </div>
   )
 }
@@ -48,7 +48,7 @@ export function SearchBox({ value, onChange, placeholder = 'Search by Name...', 
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
       style={{ width }}
-      className="h-[34px] rounded-[1px] border border-line-input bg-white px-3 text-[14px] text-body outline-none placeholder:text-[#999] focus:border-primary"
+      className="h-[34px] max-w-full min-w-0 rounded-[1px] border border-line-input bg-white px-3 text-[14px] text-body outline-none placeholder:text-[#999] focus:border-primary"
     />
   )
 }
@@ -97,7 +97,7 @@ export function FiltersButton({ sections, page, onApply }: { sections: FilterSec
       <Button onClick={() => { setDraft(applied); setOpen(true) }}><FontAwesomeIcon icon={faSliders} className="text-[13px]" />Filters</Button>
       {open && (
         <div className="fixed inset-0 z-[1100]" onClick={() => setOpen(false)}>
-          <aside onClick={e => e.stopPropagation()} className="absolute top-0 right-0 bottom-0 flex w-[340px] flex-col bg-white shadow-[-4px_0_16px_rgba(0,0,0,0.15)]">
+          <aside onClick={e => e.stopPropagation()} className="absolute top-0 right-0 bottom-0 flex w-[min(340px,100vw)] flex-col bg-white shadow-[-4px_0_16px_rgba(0,0,0,0.15)]">
             <header className="flex items-center justify-between border-b border-line px-[15px] py-[14px]">
               <h2 className="text-[20px] leading-[22px]">Filters</h2>
               <button onClick={() => setOpen(false)} className="cursor-pointer text-[18px] text-icon" aria-label="Close"><FontAwesomeIcon icon={faXmark} /></button>
@@ -222,14 +222,21 @@ export const thCls = 'border-b border-[#ddd] p-2 text-left text-[14px] font-bold
 
 /** Status | Name | Who | When | Where table used on Dashboard, Events and contact/account pages. */
 export function EventsTable({ rows, className, widths }: { rows: EventRow[]; className?: string; widths?: [number, number, number, number] }) {
+  // `widths` are the reference's column widths (px) in its 1238px-wide table (a 1920px screen). In a box at least
+  // 1200px wide they are used as they are, as on the reference; in a narrower box they become shares of the row, so the
+  // table shrinks instead of spilling. Below 640px the table scrolls sideways inside its box instead of widening the page.
+  const col = (i: number) => widths
+    ? { className: 'w-[var(--pc)] @min-[1200px]:w-[var(--px)]', style: { '--pc': `${(widths[i] / 1238 * 100).toFixed(2)}%`, '--px': `${widths[i]}px` } as CSSProperties }
+    : undefined
   return (
-    <table className={cx('w-full border-collapse', widths && 'table-fixed', className)}>
+    <div className="@container overflow-x-auto">
+    <table className={cx('w-full min-w-[640px] border-collapse', widths && 'table-fixed', className)}>
       <thead>
         <tr>
           <th className={cx(thCls, 'w-[66px]')} style={widths ? { width: widths[0] } : undefined}><span className="sr-only">Status</span></th>
-          <th className={cx(thCls, 'w-[39%]')} style={widths ? { width: widths[1] } : undefined}>Name</th>
-          <th className={cx(thCls, 'w-[20%]')} style={widths ? { width: widths[2] } : undefined}>Who</th>
-          <th className={cx(thCls, 'w-[15%]')} style={widths ? { width: widths[3] } : undefined}>When</th>
+          <th className={cx(thCls, 'w-[39%]', col(1)?.className)} style={col(1)?.style}>Name</th>
+          <th className={cx(thCls, 'w-[20%]', col(2)?.className)} style={col(2)?.style}>Who</th>
+          <th className={cx(thCls, 'w-[15%]', col(3)?.className)} style={col(3)?.style}>When</th>
           <th className={thCls}>Where</th>
         </tr>
       </thead>
@@ -268,6 +275,7 @@ export function EventsTable({ rows, className, widths }: { rows: EventRow[]; cla
         })}
       </tbody>
     </table>
+    </div>
   )
 }
 
@@ -318,7 +326,7 @@ export function NameHover({ kind, id, children, className }: { kind: 'account' |
     <span className="relative inline-block" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <Link to={to} className={className}>{children}</Link>
       {open && (
-        <div className="absolute top-full left-0 z-30 w-[432px] pt-[6px]">
+        <div className="absolute top-full left-0 z-30 w-[min(432px,calc(100vw-24px))] pt-[6px]">
           <div className="relative rounded-[2px] border border-[#ddd] bg-white p-[20px] pb-[18px] text-left font-normal shadow-[0_3px_10px_rgba(0,0,0,0.18)]">
             <button aria-label="Close" onClick={() => setOpen(false)} className="absolute top-[20px] right-[20px] h-[30px] w-[29px] cursor-pointer rounded-[3px] bg-primary text-[16px] leading-none font-bold text-white">×</button>
             <h3 className="text-[24px] leading-[30px] font-normal text-[#555]">{name}</h3>
@@ -345,7 +353,7 @@ export interface TabDef { key: string; label: string; count?: number }
 /** Detail-page tabs: bordered buttons, active = green fill + white text, count pills. */
 export function PillTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: string; onChange: (k: string) => void }) {
   return (
-    <div className="flex border-b border-line">
+    <div className="flex flex-wrap border-b border-line">
       {tabs.map(t => {
         const active = t.key === value
         return (
@@ -353,7 +361,7 @@ export function PillTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: str
             key={t.key}
             onClick={() => onChange(t.key)}
             className={cx(
-              'mb-[-1px] flex cursor-pointer items-center gap-[4px] border border-line px-[10px] py-[7px] text-[14px] leading-[20px] font-semibold',
+              'mb-[-1px] flex cursor-pointer items-center gap-[4px] border border-line px-[10px] py-[7px] text-[14px] leading-[20px] font-semibold whitespace-nowrap',
               active ? 'border-primary bg-primary text-white' : 'border-b-line bg-white text-body hover:bg-[#f4f4f4]',
             )}
           >
@@ -371,7 +379,7 @@ export function PillTabs({ tabs, value, onChange }: { tabs: TabDef[]; value: str
 /** Bootstrap nav-tabs (Directory, Profile, Payments sub-tabs). */
 export function NavTabs({ tabs, value, onChange, className, tabCls }: { tabs: TabDef[]; value: string; onChange: (k: string) => void; className?: string; tabCls?: string }) {
   return (
-    <div className={cx('flex border-b border-line', className)}>
+    <div className={cx('flex flex-wrap border-b border-line', className)}>
       {tabs.map(t => {
         const active = t.key === value
         return (
@@ -379,7 +387,7 @@ export function NavTabs({ tabs, value, onChange, className, tabCls }: { tabs: Ta
             key={t.key}
             onClick={() => onChange(t.key)}
             className={cx(
-              'mr-[2px] mb-[-1px] flex cursor-pointer items-center gap-[5px] rounded-t-[4px] border px-[25px] py-[10px] text-[14px] leading-[20px] font-semibold',
+              'mr-[2px] mb-[-1px] flex cursor-pointer items-center gap-[5px] rounded-t-[4px] border px-[25px] py-[10px] text-[14px] leading-[20px] font-semibold whitespace-nowrap max-sm:px-[14px]',
               tabCls,
               active ? 'border-line border-b-white bg-white text-heading' : 'border-transparent text-body hover:bg-[#eee]',
             )}
@@ -396,29 +404,43 @@ export function NavTabs({ tabs, value, onChange, className, tabCls }: { tabs: Ta
 /* ---------- detail pages ---------- */
 export function SectionHead({ children, right, className }: { children: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <div className={cx('flex items-center justify-between border-b border-line px-[15px] pt-[16px] pb-[10px]', className)}>
+    <div className={cx('flex flex-wrap items-center justify-between gap-x-[10px] gap-y-[8px] border-b border-line px-[15px] pt-[16px] pb-[10px]', className)}>
       <h2 className="text-[20px] leading-[22px] text-primary">{children}</h2>
       {right}
     </div>
   )
 }
 
-/** Two-column definition list: bold right-aligned label, value. */
+/** Two-column definition list: bold right-aligned label, value (Bootstrap's dl-horizontal, as on the reference: a
+ *  label too long for its column ends in "…" and shows in full on hover). Labels give up room before values do, and
+ *  in a box under 300px wide each label sits above its value. */
 export function Fields({ rows, labelWidth = 160 }: { rows: [ReactNode, ReactNode][]; labelWidth?: number }) {
   return (
-    <dl className="m-0">
-      {rows.map(([k, v], i) => (
-        <div key={i} className="flex min-h-[28px] gap-[20px]">
-          <dt className="shrink-0 truncate text-right text-[14px] leading-[20px] font-bold text-[#555]" style={{ width: labelWidth }}>{k}</dt>
-          <dd className="m-0 min-w-0 flex-1 text-[14px] leading-[20px] whitespace-pre-line">{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="@container">
+      <dl className="m-0" style={{ '--lw': `${labelWidth}px` } as CSSProperties}>
+        {rows.map(([k, v], i) => (
+          <div key={i} className="flex min-h-[28px] flex-col @min-[300px]:flex-row @min-[300px]:gap-[20px]">
+            <dt title={typeof k === 'string' ? k : undefined}
+              className="text-[14px] leading-[20px] font-bold text-[#555] @min-[300px]:w-[var(--lw)] @min-[300px]:max-w-[42%] @min-[300px]:shrink-0 @min-[300px]:truncate @min-[300px]:text-right">{k}</dt>
+            <dd className="m-0 mb-[6px] min-w-0 flex-1 text-[14px] leading-[20px] [overflow-wrap:anywhere] whitespace-pre-line @min-[300px]:mb-0">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }
 
-export function TwoCol({ left, right, className }: { left: ReactNode; right: ReactNode; className?: string }) {
-  return <div className={cx('grid grid-cols-[521px_1fr] pt-[14px] pr-0 pb-[4px] pl-[10px]', className)}>{left}<div>{right}</div></div>
+/** Left and right halves of a detail section. The left keeps the reference's `leftWidth` while there is room, never
+ *  more than half; when the section itself is narrower than 600px the halves stack. */
+export function TwoCol({ left, right, className, leftWidth = 521 }: { left: ReactNode; right: ReactNode; className?: string; leftWidth?: number }) {
+  return (
+    <div className="@container">
+      <div className={cx('grid grid-cols-1 gap-y-[4px] pt-[14px] pr-0 pb-[4px] pl-[10px] @min-[600px]:grid-cols-[min(var(--left),50%)_minmax(0,1fr)]', className)}
+        style={{ '--left': `${leftWidth}px` } as CSSProperties}>
+        <div className="min-w-0">{left}</div><div className="min-w-0">{right}</div>
+      </div>
+    </div>
+  )
 }
 
 /** Edit button + "Actions" menu. '-' draws a divider and a name ending in ':' a heading; `onAction` runs a picked item,
