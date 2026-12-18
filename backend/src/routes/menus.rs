@@ -4,6 +4,8 @@
 //! Heading lines only carry a title. The calculators below use the Food section's items only.
 //! `GET /events/{id}/serviceware` fills the serviceware templates for those items (see `crate::serviceware`);
 //! `GET /events/{id}/catering` works out how much of each item to send (see `crate::catering`).
+//! `GET /events/{id}/equipment` counts every `(X)` on the Equipment lines (see `crate::equipment`); staff may type
+//! the event's own station / server / table numbers with `PUT /events/{id}/equipment_units`.
 
 use axum::{
     Json, Router,
@@ -23,6 +25,7 @@ use crate::{
     auth::CurrentUser,
     catering as food,
     db::{find_all, next_id},
+    equipment as eq,
     error::{AppError, AppResult, Errors},
     models::*,
     serviceware as ware,
@@ -130,6 +133,8 @@ pub fn router() -> Router<AppState> {
         .route("/serviceware/preview", get(preview))
         .route("/events/{id}/catering", get(catering))
         .route("/catering/preview", get(catering_preview))
+        .route("/events/{id}/equipment", get(equipment))
+        .route("/events/{id}/equipment_units", put(equipment_units))
         .route("/menu_selections/{id}", put(update).delete(remove))
 }
 
@@ -733,6 +738,165 @@ async fn catering_preview(
     };
     let (items, rules) = food_setup(&st).await?;
     Ok(Json(food::report(q.guests, &[pick], &items, &rules)))
+}
+
+/// The event's Equipment lines with every `(X)` counted from the guest count and the equipment rules.
+async fn equipment(
+    State(st): State<AppState>,
+    _u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<Json<eq::Report>> {
+    Ok(Json(equipment_report(&st, id).await?))
+}
+
+async fn equipment_report(st: &AppState, id: i64) -> AppResult<eq::Report> {
+    let guests = event_guests(st, id).await?;
+    let lines: Vec<eq::Line> = find_all::<MenuSelection>(
+        &st.db,
+        "menu_selections",
+        doc! { "event_id": id },
+        doc! { "position": 1, "id": 1 },
+    )
+    .await?
+    .into_iter()
+    .filter(|m| m.section == Section::Equipment)
+    .map(|m| eq::Line {
+        id: m.id,
+        name: m.name,
+        list: m.picklist,
+        long_description: m.long_description,
+        guests: m.guest_count.map(i64::from),
+    })
+    .collect();
+    let (rows, units) = equipment_setup(st).await?;
+    let typed = equipment_typed(st, id).await?;
+    Ok(eq::report(guests, &lines, &rows, &units, &typed))
+}
+
+/// The equipment rules in use: menu rows with their pieces, and the station / server / table rules.
+async fn equipment_setup(st: &AppState) -> AppResult<(Vec<eq::Row>, Vec<eq::Unit>)> {
+    let recs: Vec<SettingsRecord> = find_all(
+        &st.db,
+        "settings_records",
+        doc! { "section": { "$in": ["equipment_row", "equipment_unit"] }, "active": true, "deleted_at": null },
+        doc! { "position": 1, "id": 1 },
+    )
+    .await?;
+    let (mut rows, mut units) = (Vec::new(), Vec::new());
+    for r in recs {
+        if r.section == "equipment_row" {
+            if let Ok(mut x) = serde_json::from_value::<eq::Row>(r.data) {
+                x.id = r.id;
+                rows.push(x);
+            }
+        } else if let Ok(mut x) = serde_json::from_value::<eq::Unit>(r.data) {
+            x.id = r.id;
+            if x.name.trim().is_empty() {
+                x.name = r.name;
+            }
+            units.push(x);
+        }
+    }
+    Ok((rows, units))
+}
+
+/// Station / server / table numbers staff typed for the event (collection `event_equipment`).
+async fn equipment_typed(
+    st: &AppState,
+    id: i64,
+) -> AppResult<std::collections::HashMap<String, i64>> {
+    let mut out = std::collections::HashMap::new();
+    if let Some(d) = st
+        .db
+        .collection::<Document>("event_equipment")
+        .find_one(doc! { "event_id": id })
+        .await?
+        && let Ok(u) = d.get_document("units")
+    {
+        for (k, v) in u {
+            let n = match v {
+                Bson::Int32(n) => Some(i64::from(*n)),
+                Bson::Int64(n) => Some(*n),
+                Bson::Double(n) => Some(*n as i64),
+                _ => None,
+            };
+            if let Some(n) = n {
+                out.insert(k.clone(), n);
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Deserialize)]
+struct UnitsInput {
+    /// Unit name -> the number staff want, or null to go back to the suggestion.
+    units: std::collections::HashMap<String, Option<i64>>,
+}
+
+/// Saves the event's own station / server / table numbers; the equipment counts follow them.
+async fn equipment_units(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+    Json(i): Json<UnitsInput>,
+) -> AppResult<Json<eq::Report>> {
+    editable_event(&st, &u, id).await?;
+    let (_, units) = equipment_setup(&st).await?;
+    let mut e = Errors::default();
+    let mut typed = equipment_typed(&st, id).await?;
+    let mut said = Vec::new();
+    for (name, v) in &i.units {
+        let Some(unit) = units
+            .iter()
+            .find(|x| x.kind != "steps" && eq::norm(&x.name) == eq::norm(name))
+        else {
+            e.add(
+                "units",
+                &format!("{name} is not a station, server or table count"),
+            );
+            continue;
+        };
+        typed.retain(|k, _| eq::norm(k) != eq::norm(&unit.name));
+        match v {
+            Some(n) if !(0..=1000).contains(n) => e.add(
+                "units",
+                &format!("{} must be between 0 and 1000", unit.name),
+            ),
+            Some(n) => {
+                typed.insert(unit.name.clone(), *n);
+                said.push(format!("{} {n}", unit.name));
+            }
+            None => said.push(format!("{} back to the suggestion", unit.name)),
+        }
+    }
+    e.finish()?;
+    let mut d = Document::new();
+    for (k, v) in &typed {
+        d.insert(k.clone(), *v);
+    }
+    let now = Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+    st.db
+        .collection::<Document>("event_equipment")
+        .update_one(
+            doc! { "event_id": id },
+            doc! { "$set": { "event_id": id, "units": d, "updated_at": now, "updated_by": u.id() } },
+        )
+        .upsert(true)
+        .await?;
+    if !said.is_empty() {
+        activity::log(
+            &st,
+            Some(&u),
+            Kind::Event,
+            id,
+            "updated",
+            format!("changed the equipment counts: {}", said.join(", ")),
+            vec![],
+        )
+        .await?;
+    }
+    Ok(Json(equipment_report(&st, id).await?))
 }
 
 #[cfg(test)]

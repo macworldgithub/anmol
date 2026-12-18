@@ -5,6 +5,7 @@ pub mod auth;
 pub mod catering;
 pub mod config;
 pub mod db;
+pub mod equipment;
 pub mod error;
 pub mod models;
 pub mod routes;

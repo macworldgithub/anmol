@@ -93,6 +93,10 @@ pub const SECTIONS: &[&str] = &[
     // Catering calculator (see `crate::catering`): the Excel's food table and the rules for what it does not say.
     "food_item",
     "food_rule",
+    // Equipment counts (see `crate::equipment`): the menu rows' (X) pieces with their rules, and the station /
+    // server / table rules.
+    "equipment_row",
+    "equipment_unit",
 ];
 /// Config documents stored in `venue_settings` under these ids.
 pub const CONFIG_KEYS: &[&str] = &[
@@ -1022,6 +1026,47 @@ fn check_ware(section: &str, data: &serde_json::Value) -> AppResult<()> {
             }
             if f.components.len() > 60 {
                 e.add("components", "must be 60 or fewer");
+            }
+        }
+        "equipment_row" => {
+            let r: crate::equipment::Row =
+                serde_json::from_value(data.clone()).map_err(unreadable)?;
+            if r.row.trim().is_empty() {
+                e.add("row", "can't be blank");
+            }
+            for (f, v) in [("list", &r.list), ("row", &r.row), ("unit", &r.unit)] {
+                e.max_len(f, v, 200);
+            }
+            if r.pieces.len() > 200 {
+                e.add("pieces", "must be 200 or fewer");
+            }
+            for p in &r.pieces {
+                if !["fixed", "per_unit", "per_guest", "bands", "none"].contains(&p.kind.as_str()) {
+                    e.add(
+                        "pieces",
+                        "kind must be fixed, per_unit, per_guest, bands or none",
+                    );
+                }
+                let bad = |x: Option<f64>| x.is_some_and(|v| !v.is_finite() || v < 0.0);
+                if bad(p.fixed)
+                    || bad(p.per_unit)
+                    || bad(p.per_guest)
+                    || bad(p.round)
+                    || p.steps.iter().any(|v| !v.is_finite() || *v < 0.0)
+                {
+                    e.add("pieces", "numbers can't be negative");
+                }
+                e.max_len("pieces", &p.text, 300);
+            }
+        }
+        "equipment_unit" => {
+            let u: crate::equipment::Unit =
+                serde_json::from_value(data.clone()).map_err(unreadable)?;
+            if !["stations", "per_guests", "guests", "steps"].contains(&u.kind.as_str()) {
+                e.add("kind", "must be stations, per_guests, guests or steps");
+            }
+            if u.kind == "per_guests" && !u.guests_per.is_some_and(|d| d.is_finite() && d > 0.0) {
+                e.add("guests_per", "must be greater than 0");
             }
         }
         "food_rule" => {

@@ -1,6 +1,6 @@
 // The event's Menu Selections tab, laid out like Tripleseat's: one document panel with five sections, each with
 // Qty. / Description / Price / Total lines, "Add from Menu" (picklist items with their prices) and "Add Freehand".
-// Below it, the catering amounts and serviceware worked out from the Food lines.
+// Below it, the catering amounts and serviceware worked out from the Food lines, and the equipment counts.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -15,6 +15,7 @@ import { PACKAGING, type Packaging } from '../data/catering'
 import { styleMismatches } from '../data/styleOfService'
 import { ServicewarePanel, type WareReport } from './EventServiceware'
 import { CateringPanel, type CateringReport } from './EventCatering'
+import { CountedLines, EquipmentPanel, EquipmentUnits, type EquipmentLine, type EquipmentReport } from './EventEquipment'
 
 export type SectionKey = 'food' | 'beverage' | 'misc' | 'service_reps' | 'equipment'
 /** Tripleseat's line item components on the client's "Catering Contract & Event Order", in its order. */
@@ -104,6 +105,7 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
   const [rows, reload] = useApi<MenuLine[]>(`/events/${eventId}/menu_selections`)
   const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
   const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
+  const [equip, reloadEquip] = useApi<EquipmentReport>(`/events/${eventId}/equipment`)
   const [picklists] = useApi<Picklist[]>('/settings/records/picklist_category')
   const [billing] = useApi<Rec[]>('/settings/records/billing_detail')
   const [categories] = useApi<Rec[]>('/settings/records/line_item_category')
@@ -111,11 +113,12 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
   const [open, setOpen] = useState(true)
   const [adding, setAdding] = useState<SectionKey | null>(null)
   const list = rows ?? []
-  const changed = () => { reload(); reloadWare(); reloadFood() }
+  const changed = () => { reload(); reloadWare(); reloadFood(); reloadEquip() }
   const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
   const foodLines = list.filter(l => l.section === 'food' && !l.heading)
   const clashes = styleMismatches(foodLines, cf)
   const calc = new Map((food?.lines ?? []).map(l => [l.pick_id, l.lines]))
+  const eqLines = new Map((equip?.lines ?? []).map(l => [l.line_id, l]))
   return (
     <div className={cx('p-[10px]', TEXT)}>
       <div className="mt-[10px] border border-black/[0.08] bg-white">
@@ -128,7 +131,8 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
           <div className="p-[15px]">
             {!rows ? <p className="text-[14px] text-muted">Loading…</p> : MENU_SECTIONS.map(([k, label]) => (
               <SectionBox key={k} sk={k} label={label} eventId={eventId} lines={list.filter(l => l.section === k)} styles={styles}
-                calc={calc} opts={opts} onChanged={changed} onAddFromMenu={() => setAdding(k)} />
+                calc={calc} eq={eqLines} opts={opts} onChanged={changed} onAddFromMenu={() => setAdding(k)}
+                top={k === 'equipment' && equip && list.some(l => l.section === 'equipment') ? <EquipmentUnits eventId={eventId} report={equip} onChanged={changed} /> : null} />
             ))}
           </div>
         )}
@@ -143,6 +147,7 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
       <div className="px-[5px]">
         <CateringPanel report={food} />
         <ServicewarePanel report={ware} />
+        <EquipmentPanel report={equip} />
       </div>
       {adding && (
         <AddFromMenu eventId={eventId} section={adding} picklists={picklists} onClose={() => setAdding(null)} onAdded={changed} />
@@ -154,9 +159,9 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
 /** What a line's ··· details offer: Tripleseat's "Applicable Taxes, Fees, Gratuity, etc." and Category lists. */
 type LineOpts = { billing: Rec[]; categories: string[] }
 
-function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, onAddFromMenu }: {
-  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, string[]>; opts: LineOpts
-  onChanged: () => void; onAddFromMenu: () => void
+function SectionBox({ sk, label, eventId, lines, styles, calc, eq, opts, onChanged, onAddFromMenu, top }: {
+  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, string[]>; eq: Map<number, EquipmentLine>
+  opts: LineOpts; onChanged: () => void; onAddFromMenu: () => void; top?: ReactNode
 }) {
   const [exp, setExp] = useState<Set<number>>(new Set())
   const [drafts, setDrafts] = useState<number[]>([])
@@ -198,6 +203,7 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, 
     <section aria-label={label} className="mt-[5px] mb-[35px] last:mb-0">
       <div className="relative z-[1] -mb-px inline-block rounded-tr-[14px] border border-b-0 border-[#e7e7e7] bg-white px-[10px] pt-[10px] pb-[5px] text-[14px]">{label}</div>
       <div className="border border-[#e7e7e7] px-[8px] pt-[12px] pb-[20px] sm:px-[15px]">
+        {top}
         {/* The lines keep their columns; on a phone they scroll sideways inside the box */}
         <div className="max-sm:overflow-x-auto"><div className="min-w-[560px]">
         <div className={cx(GRID, 'items-center border-b border-[#ddd] px-[3.5px] pb-[8px] text-[14px]')}>
@@ -212,7 +218,7 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, opts, onChanged, 
         {err && <p role="alert" className="mt-[6px] text-[13px] text-[#a94442]">{err}</p>}
         {shown.map((l, i) => (
           <LineRow key={l.id} line={l} alt={i % 2 === 0} expanded={exp.has(l.id)} onToggle={() => toggle(l.id)} styles={styles}
-            calc={calc.get(l.id)} opts={opts} onChanged={onChanged}
+            calc={calc.get(l.id)} eq={eq.get(l.id)} opts={opts} onChanged={onChanged}
             move={{ start: () => { dragged.current = l.id }, over: () => dragOver(l.id), end: dragEnd, step: d => step(l.id, d) }} />
         ))}
         {drafts.map(d => (
@@ -246,8 +252,9 @@ function MoneyBox({ label, title, value, onChange, onBlur, onKeyDown, disabled, 
   )
 }
 
-function LineRow({ line, alt, expanded, onToggle, styles, calc, opts, onChanged, move }: {
-  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: string[]; opts: LineOpts; onChanged: () => void; move: Move
+function LineRow({ line, alt, expanded, onToggle, styles, calc, eq, opts, onChanged, move }: {
+  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: string[]; eq?: EquipmentLine; opts: LineOpts
+  onChanged: () => void; move: Move
 }) {
   const priceText = (l: MenuLine) => (l.price_blank ? '' : price2(l.unit_price))
   const totalText = (l: MenuLine) => (l.total_price == null ? '' : price2(l.total_price))
@@ -322,14 +329,17 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, opts, onChanged,
         </span>
       </div>
       {err && <p role="alert" className="mt-[4px] pl-[40px] text-[13px] text-[#a94442]">{err}</p>}
-      {expanded && <LineDetails line={line} styles={styles} calc={calc} opts={opts} save={save} />}
+      {expanded && <LineDetails line={line} styles={styles} calc={calc} eq={eq} opts={opts} save={save} />}
     </div>
   )
 }
 
 /** What Tripleseat keeps behind a line's ··· button (Add Discount, Alternate (Long) Description, Category, Applicable
- *  Taxes, Fees, Gratuity), then EventDesk's calculator settings for Food items. */
-function LineDetails({ line, styles, calc, opts, save }: { line: MenuLine; styles: string[]; calc?: string[]; opts: LineOpts; save: (p: Partial<MenuLine>) => Promise<void> }) {
+ *  Taxes, Fees, Gratuity), then EventDesk's calculator settings for Food items. Equipment lines show their pieces with
+ *  every (X) counted. */
+function LineDetails({ line, styles, calc, eq, opts, save }: {
+  line: MenuLine; styles: string[]; calc?: string[]; eq?: EquipmentLine; opts: LineOpts; save: (p: Partial<MenuLine>) => Promise<void>
+}) {
   const [long, setLong] = useState(line.long_description)
   const [notes, setNotes] = useState(line.notes)
   const [g, setG] = useState(line.guest_count ? String(line.guest_count) : '')
@@ -382,6 +392,18 @@ function LineDetails({ line, styles, calc, opts, save }: { line: MenuLine; style
               className={cx(field, 'mt-[5px] h-auto min-h-[27px] py-[3px] leading-[20px]')} />
             <p className="mt-[3px] text-[12px] text-muted">The amounts follow the guest count. They and any lines typed here are written to Tripleseat for you.</p>
           </div>
+        ) : eq ? (
+          <div className="text-[14px]">
+            <b className="text-heading">Alternate (Long) Description</b>
+            <div className="mt-[3px]"><CountedLines line={eq} label={`Equipment for ${line.name}`} /></div>
+            <textarea aria-label={`Pieces of ${line.name}`} value={long} rows={Math.min(8, Math.max(2, long.split('\n').length))}
+              onChange={e => setLong(e.target.value)} onBlur={() => { if (long.trim() !== line.long_description.trim()) void save({ long_description: long }) }}
+              className={cx(field, 'mt-[5px] h-auto min-h-[27px] py-[3px] leading-[20px]')} />
+            <p className="mt-[3px] text-[12px] text-muted">
+              The pieces as on the menu. Each (X) is counted for you ({eq.counted} of {eq.counted + eq.not_counted}); type a number in place
+              of an (X) to fix it. The counts are written to Tripleseat for you.
+            </p>
+          </div>
         ) : row('Alternate (Long) Description',
           <textarea aria-label={`Alternate (Long) Description of ${line.name}`} value={long} rows={1} onChange={e => setLong(e.target.value)}
             onBlur={() => { if (long.trim() !== line.long_description) void save({ long_description: long }) }}
@@ -402,6 +424,10 @@ function LineDetails({ line, styles, calc, opts, save }: { line: MenuLine; style
         </fieldset>
       </div>
       <div className="col-start-2 grid grid-cols-2 gap-x-[20px] gap-y-[10px] border-t border-black/[0.08] pt-[10px] pr-[70px] pl-[121px] max-lg:pl-0">
+        {!isFood && eq && row('Guests for this line (blank: all)', (
+          <input value={g} inputMode="numeric" onChange={e => setG(e.target.value)}
+            onBlur={() => { const n = g.trim() ? Number(g) : null; if (n !== line.guest_count) void save({ guest_count: n }) }} className={field} />
+        ))}
         {isFood && <>
           {row('Service style', (
             <select value={line.style} onChange={e => void save({ style: e.target.value })} className={field}>
