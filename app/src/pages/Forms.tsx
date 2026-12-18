@@ -311,7 +311,7 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
     >
       <div className="bg-white">
         <div className="px-[10px] pt-[5px] pb-[5px]">
-          <div className="flex items-center justify-between px-[5px] pt-[16px] pb-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-x-[16px] gap-y-[6px] px-[5px] pt-[16px] pb-[10px]">
             <h2 className="text-[20px] leading-[22px] text-primary">Event Details</h2>
             <h2 className="flex items-center pr-[15px] text-[20px] leading-[22px] text-primary">Ticketed Event<Toggle name="ticketed_event" defaultOn={ev?.ticketed} /></h2>
           </div>

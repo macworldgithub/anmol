@@ -98,13 +98,18 @@ with sync_playwright() as p:
     check('activities logged for event 1011', db.activities.count_documents({'subject_type': 'event', 'subject_id': 1011}) >= 3)
 
     # 3b. menu selections
-    tab(pg, 'Menu Selections'); pg.get_by_role('button', name='Add Menu Item').click()
-    f = inline(pg, 'New menu item'); f.locator('[name=item]').select_option('Aaloo Boti Kabab'); f.locator('[name=quantity]').fill('40'); f.locator('[name=unit_price]').fill('3.25'); f.get_by_role('button', name='Save').click()
+    tab(pg, 'Menu Selections')
+    # Tripleseat-style: each section has "Add from Menu" (picklist items in a dialog) and "Add Freehand"
+    pg.locator('section[aria-label="Food"]').get_by_role('button', name='Add from Menu').click()
+    dlg = pg.get_by_role('dialog', name='Select Items to Add'); dlg.locator('button[aria-expanded]').first.click()
+    box = dlg.locator('input[type=checkbox][aria-label^="Select "]').first; item = box.get_attribute('aria-label')[len('Select '):]
+    box.check(); dlg.get_by_label(f'Qty. for {item}').fill('40'); dlg.get_by_label(f'Price for {item}').fill('3.25')
+    dlg.get_by_role('button', name='Add Selected').click(); expect(dlg).to_be_hidden()
     expect(pg.get_by_text('$130.00').first).to_be_visible()
-    ms = db.menu_selections.find_one({'event_id': 1011})
-    check('menu selection stored', ms and ms['name'] == 'Aaloo Boti Kabab' and ms['quantity'] == 40 and ms['unit_price'] == 325, ms)
-    pg.get_by_role('button', name='Remove Aaloo Boti Kabab').click()
-    check('menu selection removed', wait_for(lambda: db.menu_selections.count_documents({'event_id': 1011}) == 0))
+    ms = db.menu_selections.find_one({'event_id': 1011, 'name': item})
+    check('menu selection stored', ms and ms['quantity'] == 40 and ms['unit_price'] == 325, ms)
+    pg.get_by_role('button', name=f'Remove {item}').click()
+    check('menu selection removed', wait_for(lambda: db.menu_selections.count_documents({'event_id': 1011, 'name': item}) == 0))
 
     # 4. attach a file to the event
     tmp = os.path.join(tempfile.gettempdir(), 'testwell-floorplan.txt'); open(tmp, 'w').write('fake floor plan')

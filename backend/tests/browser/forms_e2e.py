@@ -26,6 +26,16 @@ def field(pg, name, value): pg.locator(f'[name="{name}"]').first.fill(value)
 def submit(pg): pg.locator('button[type=submit]').click()
 def saved_id(pg, kind):
     pg.wait_for_url(re.compile(rf'/{kind}/\d+$'), timeout=TIMEOUT * 2); return int(pg.url.rsplit('/', 1)[1])
+def event_musts(pg):
+    """Like Tripleseat, an event is refused without a contact and the four Offsite Location fields: fill any that are empty."""
+    cf = {c['name']: c['id'] for c in db.custom_fields.find({'record_type': 'event'})}
+    for n, v in {'Offsite Location Name': 'Testwell Hall', 'Offsite Location Address': '1 Testwell Street',
+                 'Offsite Location Contact': 'Testwell Person', 'Offsite Location Phone': '555-0100'}.items():
+        box = pg.locator(f'[name=cf_{cf[n]}]')
+        if box.count() and not box.input_value(): box.fill(v)
+    if not pg.locator('input[type=hidden][name=contact_ids]').count() and not pg.get_by_label('Contact').count():
+        pg.get_by_role('button', name='+ Add a Contact').click(); c = pg.get_by_label('Contact').last
+        c.select_option(c.locator('option').nth(1).get_attribute('value'))
 
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000}); pg.set_default_timeout(TIMEOUT * 6)
@@ -64,7 +74,7 @@ with sync_playwright() as p:
     pg.goto(APP + '/events/new')
     for k, v in {'name': 'Testwell Gala', 'event_date': '3/6/2027', 'start_time': '7pm', 'end_time': '11pm', 'guest_count': '120', 'grand_total': '$4,250.50', 'description': 'Stage needed'}.items(): field(pg, k, v)
     pg.locator('[name=room][value="Banquets"]').check(); pg.locator('[name=status][value=tentative]').check()
-    submit(pg); eid = saved_id(pg, 'events')
+    event_musts(pg); submit(pg); eid = saved_id(pg, 'events')
     e = db.events.find_one({'id': eid})
     check('event stored', e and e['name'] == 'Testwell Gala' and e['event_date'] == '2027-03-06' and e['status'] == 'tentative', e)
     check('event money in cents + room', e['grand_total'] == 425050 and len(e['room_ids']) == 1, (e['grand_total'], e['room_ids']))
@@ -78,7 +88,7 @@ with sync_playwright() as p:
 
     # 6. edit an open event (status change)
     pg.goto(APP + '/events/1011/edit'); before = db.events.find_one({'id': 1011})
-    pg.locator('[name=status][value=tentative]').check(); field(pg, 'guest_count', '77'); submit(pg); saved_id(pg, 'events')
+    pg.locator('[name=status][value=tentative]').check(); field(pg, 'guest_count', '77'); event_musts(pg); submit(pg); saved_id(pg, 'events')
     e = db.events.find_one({'id': 1011})
     check('event edit stored', e['status'] == 'tentative' and e['guest_count'] == 77, (e['status'], e['guest_count']))
     check('event edit kept untouched fields', e['contact_ids'] == before['contact_ids'] and e['booking_id'] == before['booking_id'])
@@ -99,7 +109,7 @@ with sync_playwright() as p:
     extra_id = int(extra.locator('option').nth(2).get_attribute('value')); extra.select_option(str(extra_id))
     pg.locator(f'[name=cf_{cf["Exit Time"]}]').fill('11:15 pm'); pg.locator(f'[name=cf_{cf["Offsite Location Name"]}]').fill('Testwell Hall')
     pg.locator(f'select[name=cf_{cf["Appetizer"]}]').select_option(['Buffet', 'Platted'])
-    submit(pg); saved_id(pg, 'events')
+    event_musts(pg); submit(pg); saved_id(pg, 'events')
     e = db.events.find_one({'id': 1011}); vals = {v['custom_field_id']: v['value'] for v in e.get('custom_field_values', [])}
     ali = db.users.find_one({'email': 'ali.raza@eventdesk.example'})['id']
     check('ticketed stored', e['ticketed_event'] is True)
@@ -109,8 +119,8 @@ with sync_playwright() as p:
     check('custom fields stored', vals.get(cf['Exit Time']) == '23:15' and vals.get(cf['Offsite Location Name']) == 'Testwell Hall' and vals.get(cf['Appetizer']) == ['Buffet', 'Platted'], vals)
     expect(pg.get_by_text('11:15 PM')).to_be_visible(); expect(pg.get_by_text('Buffet, Platted')).to_be_visible(); check('detail shows custom fields', True)
     pg.goto(APP + '/events/1011/edit'); pg.wait_for_selector('[name=name]')
-    check('edit form shows stored extras', pg.locator(f'[name=cf_{cf["Exit Time"]}]').input_value() == '11:15 pm' and pg.get_by_label('Manager').count() == 1 and pg.locator('button[aria-pressed=true]').count() == 1)
-    pg.locator(f'select[name=cf_{cf["Appetizer"]}]').select_option([]); submit(pg); saved_id(pg, 'events')
+    check('edit form shows stored extras', pg.locator(f'[name=cf_{cf["Exit Time"]}]').input_value().lower() == '11:15 pm' and pg.get_by_label('Manager').count() == 1 and pg.locator('button[aria-pressed=true]').count() == 1)
+    pg.locator(f'select[name=cf_{cf["Appetizer"]}]').select_option([]); event_musts(pg); submit(pg); saved_id(pg, 'events')
     vals = {v['custom_field_id']: v['value'] for v in db.events.find_one({'id': 1011}).get('custom_field_values', [])}
     check('cleared multi-select removed, others kept', cf['Appetizer'] not in vals and vals.get(cf['Exit Time']) == '23:15', vals)
 

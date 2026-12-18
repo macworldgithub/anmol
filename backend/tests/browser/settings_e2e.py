@@ -53,7 +53,11 @@ def fill_save(pg, label, **values):
     return f
 def click_text(pg, text, exact=True): pg.get_by_role('button', name=text, exact=exact).first.click()
 def gear(pg, row_name, item):
-    pg.get_by_role('button', name=f'{row_name} options').click(); pg.get_by_role('button', name=item, exact=True).last.click()
+    # menus close when the page scrolls, so bring the row into view before opening its options
+    b = pg.get_by_role('button', name=f'{row_name} options'); b.scroll_into_view_if_needed(); pg.wait_for_timeout(300); b.click()
+    # the options open as a menu (menuitem); older screens used plain buttons
+    m = pg.get_by_role('menuitem', name=item, exact=True)
+    (m if m.count() else pg.get_by_role('button', name=item, exact=True)).last.click()
 
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1903, 'height': 1000}); pg.set_default_timeout(TIMEOUT * 6)

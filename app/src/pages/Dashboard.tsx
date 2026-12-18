@@ -30,7 +30,8 @@ function AreaChart({ labels, data, line, fill }: { labels: string[]; data: numbe
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { color: '#e5e5e5' }, ticks: { color: '#666', font: { size: 12 } } },
-          y: { beginAtZero: true, grid: { color: '#e5e5e5' }, ticks: { color: '#666', font: { size: 12 } } },
+          // the charts count leads / events, so the axis shows whole numbers only (no 0.2, 0.4 …)
+          y: { beginAtZero: true, grid: { color: '#e5e5e5' }, ticks: { color: '#666', font: { size: 12 }, precision: 0 } },
         },
       }}
     />

@@ -1,8 +1,8 @@
 // Turns the create/edit forms' inputs into API requests. Each save returns the page to open next.
 // Edits send the stored record with the form's values on top, because PUT replaces the whole form.
 import { ApiError, get, post, put } from './client'
-import { STYLE_KEY, customField, lookups, parseDate, parseIntOrNull, parseMoney, parseTime, pickId, refresh, roomId, userId, type CfValue } from './store'
-import { contactById } from '../data/seed'
+import { STYLE_KEY, customField, lookups, me, parseDate, parseIntOrNull, parseMoney, parseTime, pickId, refresh, roomId, userId, type CfValue } from './store'
+import { EVENTS, contactById } from '../data/seed'
 
 type Rec = Record<string, unknown>
 const PLACEHOLDERS = new Set(['Please Select', 'Please select', 'Select an option', ''])
@@ -133,6 +133,10 @@ export async function saveEvent(fd: FormData, id?: number) {
   if (f.has('address1')) { body.offsite_address = offsite(f); body.delivery_instructions = f.str('delivery_instructions') }
   else body.room_ids = f.all('room').map(roomId).filter((r): r is number => r !== null)
   const cf = f.customFields('event')
+  // A closed event is locked for everyone but administrators (the server refuses it too): say that first, rather than
+  // listing fields to fill in that could never be saved anyway.
+  if (id !== undefined && me?.role !== 'Admin' && EVENTS.find(e => e.id === id)?.status === 'closed')
+    throw new ApiError(403, 'forbidden', 'This event is closed and is only editable by administrators.')
   const problems = eventProblems(f, body, cf, id === undefined)
   if (Object.keys(problems).length) throw new ApiError(422, 'validation', 'Please check the following issue(s)', problems)
   return done('events', await upsert('/events', id, body, cur => ({ custom_field_values: mergeCf(cur, cf) })))

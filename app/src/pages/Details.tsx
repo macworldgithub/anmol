@@ -451,7 +451,7 @@ export function EventDetail() {
               ['Event Name', e.name],
               ['Booking', booking ? <Link to={`/bookings/${booking.id}`}>{booking.name}</Link> : '—'],
               ['Event Id', String(e.id)],
-              ['When', <>{longDate(e.date)}<div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` to ${e.end}`}</div>
+              ['When', <>{longDate(e.date)}{(e.start || e.end) && <div className="text-[#888]"><FontAwesomeIcon icon={faClock} className="mr-[4px]" />{e.start}{e.end && ` to ${e.end}`}</div>}
                 {(e.setup || e.teardown) && <div className="text-[13px] text-[#888]">{[e.setup && `Setup from ${e.setup}`, e.teardown && `Teardown until ${e.teardown}`].filter(Boolean).join(' · ')}</div>}</>],
               ['Status', <><StatusBadge status={e.status} className="mr-[4px]" /><Button variant="white" size="xs" className="border-line text-[#31625b]" aria-expanded={history} onClick={() => setHistory(h => !h)}>{history ? 'hide status history' : 'show status history'}</Button>
                 {history && <StatusHistory log={rel.log} now={e.status} />}</>],
