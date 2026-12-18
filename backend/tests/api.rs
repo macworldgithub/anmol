@@ -1286,6 +1286,16 @@ async fn hardening_saved_filters_menu_selections() {
         order(t.get("/events/1011/menu_selections").await),
         vec![h, k, c]
     );
+    // A line that moves counts as changed (the Tripleseat sync then writes the new order); the rest keep theirs.
+    let stamps = |t: Value| -> Vec<(i64, String)> {
+        t.as_array()
+            .unwrap()
+            .iter()
+            .map(|m| (m["id"].as_i64().unwrap(), m["updated_at"].as_str().unwrap().to_string()))
+            .collect()
+    };
+    let before = stamps(t.get("/events/1011/menu_selections").await);
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     let (s, _) = t
         .call(
             Method::POST,
@@ -1298,6 +1308,21 @@ async fn hardening_saved_filters_menu_selections() {
         order(t.get("/events/1011/menu_selections").await),
         vec![k, h, c]
     );
+    let after = stamps(t.get("/events/1011/menu_selections").await);
+    let stamp = |v: &[(i64, String)], id: i64| v.iter().find(|x| x.0 == id).unwrap().1.clone();
+    assert_ne!(stamp(&before, k), stamp(&after, k));
+    assert_ne!(stamp(&before, h), stamp(&after, h));
+    assert_eq!(stamp(&before, c), stamp(&after, c));
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections/order",
+            Some(json!({ "ids": [k, h] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(stamps(t.get("/events/1011/menu_selections").await), after);
     let (s, _) = t
         .call(
             Method::POST,
@@ -1306,7 +1331,45 @@ async fn hardening_saved_filters_menu_selections() {
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
-    // The calculators only see Food items: not the heading, not the equipment line.
+    // A picklist title or sub-heading that Tripleseat files under "Food" (e.g. "Rice/Noodles") is a heading too,
+    // and stays one while its category is kept; choosing another category decides it again.
+    let (s, title) = t
+        .call(
+            Method::POST,
+            "/events/1011/menu_selections",
+            Some(json!({ "name": "Rice/Noodles", "category": "Food", "heading": true, "format": "buc",
+                         "quantity": null, "price_blank": true, "picklist": "Main Course - Family Style - (X - Tables)" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{title}");
+    assert_eq!(
+        (title["heading"].as_bool(), title["category"].as_str()),
+        (Some(true), Some("Food"))
+    );
+    let put_title = |body: Value| {
+        let path = format!("/menu_selections/{}", title["id"]);
+        let t = &t;
+        async move { t.call(Method::PUT, &path, Some(body)).await }
+    };
+    let (s, t2) = put_title(json!({ "name": "Rice / Noodles", "heading": true, "category": "Food",
+                                     "quantity": null, "price_blank": true }))
+    .await;
+    assert_eq!(s, StatusCode::OK, "{t2}");
+    assert_eq!(
+        (t2["heading"].as_bool(), t2["name"].as_str()),
+        (Some(true), Some("Rice / Noodles"))
+    );
+    let (_, t3) = put_title(json!({ "heading": true, "category": "Beverage", "quantity": null, "price_blank": true })).await;
+    assert_eq!(t3["heading"].as_bool(), Some(false), "{t3}");
+    let (_, t4) = put_title(json!({ "heading": false, "category": "Heading", "quantity": null, "price_blank": true })).await;
+    assert_eq!(t4["heading"].as_bool(), Some(true), "{t4}");
+    let (_, t5) = put_title(json!({ "heading": false, "category": "Heading", "quantity": null, "price_blank": true })).await;
+    assert_eq!(t5["heading"].as_bool(), Some(true), "the Heading category is always a heading: {t5}");
+    let (_, t6) = put_title(json!({ "heading": true, "category": "Food", "quantity": null, "price_blank": true })).await;
+    assert_eq!(t6["heading"].as_bool(), Some(false), "{t6}");
+    let (_, t7) = put_title(json!({ "heading": true, "category": "Food", "quantity": null, "price_blank": true })).await;
+    assert_eq!(t7["heading"].as_bool(), Some(true), "{t7}");
+    // The calculators only see Food items: not the headings, not the equipment line.
     let food = t.get("/events/1011/catering").await;
     let names: Vec<&str> = food["lines"]
         .as_array()
@@ -1315,7 +1378,7 @@ async fn hardening_saved_filters_menu_selections() {
         .map(|l| l["item"].as_str().unwrap())
         .collect();
     assert_eq!(names, vec!["Beef Seekh kabab"], "{food}");
-    for m in [&head, &kabab, &chafer] {
+    for m in [&head, &kabab, &chafer, &title] {
         let (s, _) = t
             .call(
                 Method::DELETE,

@@ -7,7 +7,7 @@ import Fuse from 'fuse.js'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronDown, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { cx } from '../components/kit'
-import { del, post, put } from '../api/client'
+import { del, get, post, put } from '../api/client'
 import { useApi } from '../api/related'
 import { errText, isFoodStyle } from '../api/settings'
 import { parseMoney } from '../api/store'
@@ -15,7 +15,7 @@ import { money } from '../data/seed'
 import { PACKAGING, type Packaging } from '../data/catering'
 import { styleMismatches } from '../data/styleOfService'
 import { ServicewarePanel, type WareReport } from './EventServiceware'
-import { CateringPanel, type CateringReport } from './EventCatering'
+import { CateringPanel, type CateringLine, type CateringReport } from './EventCatering'
 import { CountedLines, EquipmentPanel, EquipmentUnits, type EquipmentLine, type EquipmentReport } from './EventEquipment'
 
 export type SectionKey = 'food' | 'beverage' | 'misc' | 'service_reps' | 'equipment'
@@ -40,6 +40,31 @@ type Rec = { id: number; name: string; active?: boolean }
 /** Tripleseat's line item categories of this venue (Settings › Line Item Categories), per section and picklist category. */
 const SECTION_CATEGORY: Record<SectionKey, string> = { food: 'Food', beverage: 'Beverage', misc: 'Delivery', service_reps: 'Labor', equipment: 'Equiptment' }
 const ITEM_CATEGORY: Record<string, string> = { ...SECTION_CATEGORY, heading: 'Heading' }
+/** Taxes and fees Tripleseat ticks for its "Heading" category; a style heading EventDesk adds gets the same ticks. */
+const HEADING_TICKS = ['credit card processing fee', 'sales tax']
+/** What the Tripleseat sync writes in a Food item's Alternate (Long) Description when it can't work out the amounts
+ *  (sync/menu.py NO_GUESTS and NOT_CALCULATED); shown here as written there. */
+const NO_GUESTS = '(No guest count yet - the amounts are filled in once the guest count is entered in EventDesk)'
+const NOT_CALCULATED = '(EventDesk has no amount for this item yet - please fill in)'
+
+/** A picklist row that is a title, not a dish: a list's own title ("Main Course - Family Style - (X) Tables") or a
+ *  sub-heading ("Rice/Noodles"). In Tripleseat they have no price and are underlined or centred; some are filed under
+ *  "Heading", others under "Food". Picked into the Food section they become heading lines (nothing to work out). */
+const isTitleItem = (it: Pick<PickItem, 'category' | 'price' | 'format'>) => {
+  const f = it.format ?? 'b'
+  return it.category === 'heading' || (it.category === 'food' && it.price == null && (f.includes('u') || f.includes('c')))
+}
+/** The course and style of a heading or food style list without its counts, so "Appetizer - Buffet Style - 1 Station",
+ *  "Appetizer - Buffet Style - () Stations" and "Appetizer - Buffet Style - (X - Station)" all give "appetizer|buffet"
+ *  (the same comparison the Tripleseat sync used for headings). */
+const styleKey = (s: string) =>
+  (s || '').replace(/\u00a0/g, ' ').replace(/\([^)]*\)/g, ' ').toLowerCase()
+    .split(/\s*-\s+|\s+-\s*/)
+    .map(p => p.split(/\s+/).filter(Boolean).join(' '))
+    .filter(p => p && !/^(\d+|x)?\s*(stations?|servers?|tables?|guests?)?$/.test(p))
+    .map(p => p.split(' ').filter(w => w !== 'style').map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)).join(' ').replace(/[^a-z0-9]/g, ''))
+    .filter(Boolean)
+    .join('|')
 
 const TEXT = 'text-[#3d3d3d]'
 const BOX = 'h-[27px] rounded-[2.5px] border border-black/[0.08] bg-white px-[5px] text-[14px] text-[#3d3d3d] outline-none focus:border-primary disabled:bg-[#f5f5f5] disabled:text-[#999]'
@@ -118,7 +143,7 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
   const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
   const foodLines = list.filter(l => l.section === 'food' && !l.heading)
   const clashes = styleMismatches(foodLines, cf)
-  const calc = new Map((food?.lines ?? []).map(l => [l.pick_id, l.lines]))
+  const calc = new Map((food?.lines ?? []).map(l => [l.pick_id, l]))
   const eqLines = new Map((equip?.lines ?? []).map(l => [l.line_id, l]))
   return (
     <div className={cx('p-[10px]', TEXT)}>
@@ -151,7 +176,7 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
         <EquipmentPanel report={equip} />
       </div>
       {adding && (
-        <AddFromMenu eventId={eventId} section={adding} picklists={picklists} onClose={() => setAdding(null)} onAdded={changed} />
+        <AddFromMenu eventId={eventId} section={adding} picklists={picklists} billing={billing} onClose={() => setAdding(null)} onAdded={changed} />
       )}
     </div>
   )
@@ -161,7 +186,7 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
 type LineOpts = { billing: Rec[]; categories: string[] }
 
 function SectionBox({ sk, label, eventId, lines, styles, calc, eq, opts, onChanged, onAddFromMenu, top }: {
-  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, string[]>; eq: Map<number, EquipmentLine>
+  sk: SectionKey; label: string; eventId: number; lines: MenuLine[]; styles: string[]; calc: Map<number, CateringLine>; eq: Map<number, EquipmentLine>
   opts: LineOpts; onChanged: () => void; onAddFromMenu: () => void; top?: ReactNode
 }) {
   const [exp, setExp] = useState<Set<number>>(new Set())
@@ -254,7 +279,7 @@ function MoneyBox({ label, title, value, onChange, onBlur, onKeyDown, disabled, 
 }
 
 function LineRow({ line, alt, expanded, onToggle, styles, calc, eq, opts, onChanged, move }: {
-  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: string[]; eq?: EquipmentLine; opts: LineOpts
+  line: MenuLine; alt: boolean; expanded: boolean; onToggle: () => void; styles: string[]; calc?: CateringLine; eq?: EquipmentLine; opts: LineOpts
   onChanged: () => void; move: Move
 }) {
   const priceText = (l: MenuLine) => (l.price_blank ? '' : price2(l.unit_price))
@@ -335,11 +360,38 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, eq, opts, onChan
   )
 }
 
+/** A Food item's calculated amounts, or the note Tripleseat gets in their place (as the sync writes it). */
+function FoodAmounts({ line, calc }: { line: MenuLine; calc?: CateringLine }) {
+  const box = 'mt-[3px] rounded-[2.5px] border px-[5px] py-[3px] text-[14px] leading-[20px]'
+  const note = 'border-[#faebcc] bg-[#fcf8e3] text-[#8a6d3b]'
+  const hint = (t: string) => <p className="mt-[3px] text-[12px] text-muted">{t}</p>
+  if (!calc) return hint('Worked out from the guest count in Catering amounts below.')
+  if (calc.found && calc.guests === 0) return (
+    <>
+      <p aria-label={`Amounts for ${line.name}`} className={cx(box, note)}>{NO_GUESTS}</p>
+      {hint("Enter the event's guest count (or this item's own guests below); the amounts then take this note's place, here and in Tripleseat.")}
+    </>
+  )
+  if (calc.found && calc.lines.length) return (
+    <ul aria-label={`Amounts for ${line.name}`} className={cx(box, 'border-black/[0.08] bg-white')}>{calc.lines.map((x, i) => <li key={i}>{x}</li>)}</ul>
+  )
+  // Not in the food table: Tripleseat gets the typed lines, or (for a Food line with none) a note asking for them.
+  if (line.long_description.trim() || (line.category || 'Food').toLowerCase() !== 'food') {
+    return hint('Not in the food table, so nothing is calculated; the lines typed below are written to Tripleseat.')
+  }
+  return (
+    <>
+      <p aria-label={`Amounts for ${line.name}`} className={cx(box, note)}>{NOT_CALCULATED}</p>
+      {hint('Not in the food table, so nothing is calculated. Type the amounts below; Tripleseat shows this note until then.')}
+    </>
+  )
+}
+
 /** What Tripleseat keeps behind a line's ··· button (Add Discount, Alternate (Long) Description, Category, Applicable
  *  Taxes, Fees, Gratuity), then EventDesk's calculator settings for Food items. Equipment lines show their pieces with
  *  every (X) counted. */
 function LineDetails({ line, styles, calc, eq, opts, save }: {
-  line: MenuLine; styles: string[]; calc?: string[]; eq?: EquipmentLine; opts: LineOpts; save: (p: Partial<MenuLine>) => Promise<void>
+  line: MenuLine; styles: string[]; calc?: CateringLine; eq?: EquipmentLine; opts: LineOpts; save: (p: Partial<MenuLine>) => Promise<void>
 }) {
   const [long, setLong] = useState(line.long_description)
   const [notes, setNotes] = useState(line.notes)
@@ -385,9 +437,7 @@ function LineDetails({ line, styles, calc, eq, opts, save }: {
         {isFood ? (
           <div className="text-[14px]">
             <b className="text-heading">Alternate (Long) Description</b>
-            {calc?.length
-              ? <ul aria-label={`Amounts for ${line.name}`} className="mt-[3px] rounded-[2.5px] border border-black/[0.08] bg-white px-[5px] py-[3px] text-[14px] leading-[20px]">{calc.map((x, i) => <li key={i}>{x}</li>)}</ul>
-              : <p className="mt-[3px] text-muted">Worked out from the guest count in Catering amounts below.</p>}
+            <FoodAmounts line={line} calc={calc} />
             <textarea aria-label={`More lines for ${line.name}`} placeholder="More lines (optional), added after the amounts" value={long} rows={2}
               onChange={e => setLong(e.target.value)} onBlur={() => { if (long.trim() !== line.long_description.trim()) void save({ long_description: long }) }}
               className={cx(field, 'mt-[5px] h-auto min-h-[27px] py-[3px] leading-[20px]')} />
@@ -523,10 +573,31 @@ const PICK_SEARCH: Fuse.IFuseOptions<PickRow> = {
 }
 const PICK_GRID = 'grid grid-cols-[28px_140px_minmax(0,1fr)_140px_90px] items-center gap-x-[8px]'
 
+/** The food style lists among the items being added whose heading is not on the menu yet; each gets its heading line
+ *  just above its items. A list already has one when a Food heading line was added for it, reads as its course and
+ *  style ("Main Course - Family Style - 10 Tables"), or is the list's own title; or when its title is being added. */
+function headingsToAdd(menu: Pick<MenuLine, 'section' | 'heading' | 'name' | 'style'>[], chosen: { l: ItemList; it: PickItem }[]) {
+  const have = new Set<string>()
+  for (const h of menu) if (h.section === 'food' && h.heading) { if (h.style) have.add(`s:${h.style}`); have.add(`k:${styleKey(h.name)}`) }
+  have.delete('k:')
+  const out = new Set<string>()
+  for (const l of new Set(chosen.map(c => c.l))) {
+    if (!isFoodStyle(l.name)) continue
+    const own = styleKey(l.name)
+    const title = l.items[0] && isTitleItem(l.items[0]) ? l.items[0] : null
+    const keys = [`s:${l.name}`, `k:${own}`, ...(title ? [`k:${styleKey(title.name)}`] : [])].filter(k => k !== 'k:')
+    const picksTitle = chosen.some(c => c.l === l && isTitleItem(c.it) && (c.it === title || (own !== '' && styleKey(c.it.name) === own)))
+    if (!picksTitle && !keys.some(k => have.has(k))) out.add(l.key)
+    for (const k of keys) have.add(k)
+  }
+  return out
+}
+
 /** Tripleseat's "Select Items to Add": search, one folding list per picklist (in Tripleseat's order), tick items,
- *  set Qty. and Price, Add Selected. Quantities start empty, as there; prices come from the picklist. */
-function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
-  eventId: number; section: SectionKey; picklists: Picklist[] | null; onClose: () => void; onAdded: () => void
+ *  set Qty. and Price, Add Selected. Quantities start empty, as there; prices come from the picklist. Food items from
+ *  a style list whose heading is not on the menu yet get that heading line just above them (what Tripleseat shows). */
+function AddFromMenu({ eventId, section, picklists, billing, onClose, onAdded }: {
+  eventId: number; section: SectionKey; picklists: Picklist[] | null; billing: Rec[] | null; onClose: () => void; onAdded: () => void
 }) {
   const [q, setQ] = useState('')
   const [opened, setOpened] = useState<Set<string>>(new Set())
@@ -560,14 +631,35 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
     setBusy(true); setErr('')
     let done = 0
     try {
+      // Checked against the menu as saved right now (another window may have added a heading meanwhile).
+      let heads = new Set<string>()
+      let ticks: number[] = []
+      if (section === 'food' && chosen.some(c => isFoodStyle(c.l.name))) {
+        const [menu, bills] = await Promise.all([
+          get<MenuLine[]>(`/events/${eventId}/menu_selections`),
+          billing ? Promise.resolve(billing) : get<Rec[]>('/settings/records/billing_detail'),
+        ])
+        heads = headingsToAdd(menu, chosen)
+        ticks = bills.filter(b => b.active !== false && HEADING_TICKS.includes(b.name.trim().toLowerCase())).map(b => b.id)
+      }
       for (const { l, it, k } of chosen) {
+        if (heads.delete(l.key)) {
+          // The style's heading, as Tripleseat shows it: the list's name, centred bold underlined, no qty or price.
+          await post(`/events/${eventId}/menu_selections`, {
+            name: l.name, section, category: 'Heading', heading: true, format: 'buc', quantity: null, price_blank: true,
+            unit_price: 0, billing_ids: ticks, long_description: '', picklist: l.name, style: l.name,
+          })
+          done++
+        }
+        const title = section === 'food' && isTitleItem(it)
         const blank = !sel[k].price.trim()
         await post(`/events/${eventId}/menu_selections`, {
           name: it.name, section, category: ITEM_CATEGORY[it.category] ?? SECTION_CATEGORY[section], format: it.format ?? 'b',
+          ...(title ? { heading: true } : {}),
           quantity: parseQty(sel[k].qty), price_blank: blank, unit_price: blank ? 0 : parseMoney(sel[k].price), billing_ids: it.billing_ids ?? [],
           // Food amounts are calculated for the guest count, so a food item's sample amounts are left out; other
-          // lines (serviceware, equipment, headings) keep their picklist text.
-          long_description: section === 'food' && it.category === 'food' ? '' : it.long_description,
+          // lines (titles, serviceware, equipment, headings) keep their picklist text.
+          long_description: section === 'food' && it.category === 'food' && !title ? '' : it.long_description,
           picklist: l.name,
           style: section === 'food' && isFoodStyle(l.name) ? l.name : '',
         })

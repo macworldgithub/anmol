@@ -65,8 +65,9 @@ pub struct MenuSelection {
     pub name: String,
     #[serde(default)]
     pub section: Section,
-    /// A title row such as "Appetizer - Buffet Style - 2 Stations" (Tripleseat's "Heading" category). The
-    /// calculators skip it; like in Tripleseat it may still carry a quantity and price.
+    /// A title row such as "Appetizer - Buffet Style - 2 Stations" (Tripleseat's "Heading" category, or a picklist
+    /// title or sub-heading such as "Rice/Noodles" that Tripleseat files under "Food"). The calculators skip it;
+    /// like in Tripleseat it may still carry a quantity and price.
     #[serde(default)]
     pub heading: bool,
     /// Tripleseat's line "Category" (Settings › Line Item Categories, e.g. "Food", "Labor"); '' = the section's.
@@ -175,7 +176,8 @@ struct Order {
     ids: Vec<i64>,
 }
 
-/// Puts the given lines of the event in this order (the rest keep theirs).
+/// Puts the given lines of the event in this order (the rest keep theirs). A line that moved counts as changed
+/// (`updated_at`), so the Tripleseat sync sees the new order and writes it.
 async fn order(
     State(st): State<AppState>,
     u: CurrentUser,
@@ -184,6 +186,7 @@ async fn order(
 ) -> AppResult<StatusCode> {
     editable_event(&st, &u, id).await?;
     let coll = st.db.collection::<Document>("menu_selections");
+    let now = ts::now_string();
     for (i, mid) in o.ids.iter().enumerate() {
         let r = coll
             .update_one(
@@ -196,6 +199,13 @@ async fn order(
                 "ids",
                 "has a line that is not on this event",
             ));
+        }
+        if r.modified_count > 0 {
+            coll.update_one(
+                doc! { "id": mid, "event_id": id },
+                doc! { "$set": { "updated_at": &now } },
+            )
+            .await?;
         }
     }
     Ok(StatusCode::NO_CONTENT)
@@ -210,9 +220,11 @@ struct SelectionInput {
     name: Option<String>,
     #[serde(default)]
     section: Option<Section>,
+    /// A title row. The "Heading" category always makes one; `true` also makes one in another category (a picklist
+    /// title or sub-heading such as "Rice/Noodles" that Tripleseat files under "Food").
     #[serde(default)]
     heading: Option<bool>,
-    /// Given: also decides `heading` ("Heading" is a heading).
+    /// Choosing another category decides `heading` again ("Heading" is a heading, anything else is not).
     #[serde(default)]
     category: Option<String>,
     #[serde(default)]
@@ -359,11 +371,7 @@ async fn create(
         None => (0, typed),
     };
     let category = s.category.as_deref().unwrap_or_default().trim().to_string();
-    let heading = if category.is_empty() {
-        s.heading.unwrap_or(false)
-    } else {
-        category.eq_ignore_ascii_case("heading")
-    };
+    let heading = category.eq_ignore_ascii_case("heading") || s.heading.unwrap_or(false);
     let price_blank = s.price_blank.unwrap_or(false);
     let last = st
         .db
@@ -458,10 +466,15 @@ async fn update(
         m.heading = h;
     }
     if let Some(c) = &s.category {
-        m.category = c.trim().to_string();
-        if !m.category.is_empty() {
-            m.heading = m.category.eq_ignore_ascii_case("heading");
+        let c = c.trim().to_string();
+        // Another category decides it again; the same one keeps a title row filed under e.g. "Food" a heading.
+        if !c.is_empty() && !c.eq_ignore_ascii_case(&m.category) {
+            m.heading = c.eq_ignore_ascii_case("heading");
         }
+        m.category = c;
+    }
+    if m.category.eq_ignore_ascii_case("heading") {
+        m.heading = true;
     }
     if let Some(f) = &s.format {
         m.format = Some(f.clone());

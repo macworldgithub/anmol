@@ -52,21 +52,28 @@ export function CateringLines({ report }: { report: CateringReport }) {
 export function CateringPanel({ report }: { report: CateringReport | null }) {
   if (!report) return null
   const { lines, guests } = report
-  const ready = lines.filter(l => l.text)
+  // Without the event's guest count, only items with their own guest count can be worked out.
+  const shown = guests > 0 ? lines : lines.filter(l => l.guests > 0)
+  const ready = shown.filter(l => l.text)
   const all = ready.map(l => `${l.item}\n${l.text}`).join('\n\n')
   return (
     <section aria-label="Catering amounts" className="mt-[25px] border-t border-line pt-[15px]">
       <div className="mb-[6px] flex items-center justify-between gap-[10px]">
         <h3 className="text-[18px]">Catering amounts</h3>
-        {guests > 0 && ready.length > 0 && <CopyButton text={all} label="Copy all" what="catering amounts" />}
+        {ready.length > 0 && <CopyButton text={all} label="Copy all" what="catering amounts" />}
       </div>
       <p className="mb-[10px] text-[13px] text-muted">
         Worked out from the guest count with the Excel's portions and tray sizes, exactly as written there, and
         the <Link to="/settings/food-items">catering rules</Link> for what the Excel does not say. Paste each block into the item's
         Alternate (Long) Description in Tripleseat.
       </p>
-      {guests === 0 && <Notice tone="warning" className="mb-[10px]">This event has no guest count yet, so nothing can be calculated.</Notice>}
-      {lines.length === 0 ? <p className="text-[14px]">Add a menu item to see how much to send.</p> : guests > 0 && <CateringLines report={report} />}
+      {guests === 0 && lines.length > 0 && (
+        <Notice tone="warning" className="mb-[10px]">
+          This event has no guest count yet, so {shown.length ? 'only the items with their own guest count are worked out' : 'nothing can be calculated'}.
+          Tripleseat shows “No guest count yet” on the other items until it is entered.
+        </Notice>
+      )}
+      {lines.length === 0 ? <p className="text-[14px]">Add a menu item to see how much to send.</p> : shown.length > 0 && <CateringLines report={{ ...report, lines: shown }} />}
     </section>
   )
 }
