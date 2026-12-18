@@ -3,6 +3,7 @@
 // Below it, the catering amounts and serviceware worked out from the Food lines, and the equipment counts.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import Fuse from 'fuse.js'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronDown, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { cx } from '../components/kit'
@@ -507,6 +508,19 @@ function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; on
 }
 
 type ItemList = { key: string; name: string; items: PickItem[] }
+type PickRow = { it: PickItem; k: string; name: string }
+
+/** Tripleseat's own "Search available items", copied from its page code: Fuse.js 6.6.2 with these options, on the
+ *  item name with HTML removed ("&amp;" reads as "&"). A word a letter or so off still matches ("qeema" finds
+ *  "Keema"); best matches come first in each list. */
+const stripTags = (s: string) => {
+  try { return new DOMParser().parseFromString(s, 'text/html').body.textContent || '' } catch { return s }
+}
+const PICK_SEARCH: Fuse.IFuseOptions<PickRow> = {
+  minMatchCharLength: 2, threshold: 0.25, useExtendedSearch: true, ignoreLocation: true, shouldSort: true,
+  keys: [{ name: 'name', weight: 1 }],
+  getFn: (o, path) => { const v = Fuse.config.getFn(o, path); return typeof v === 'string' ? stripTags(v) : v.map(stripTags) },
+}
 const PICK_GRID = 'grid grid-cols-[28px_140px_minmax(0,1fr)_140px_90px] items-center gap-x-[8px]'
 
 /** Tripleseat's "Select Items to Add": search, one folding list per picklist (in Tripleseat's order), tick items,
@@ -525,8 +539,12 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [busy, onClose])
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const hit = (it: PickItem) => words.every(w => it.name.toLowerCase().includes(w))
+  const indexed = useMemo(() => lists.map(l => {
+    const rows: PickRow[] = l.items.map((it, i) => ({ it, k: `${l.key}:${i}`, name: it.name }))
+    return { l, rows, fuse: new Fuse(rows, PICK_SEARCH) }
+  }), [lists])
+  const searching = q !== ''
+  const found = useMemo(() => indexed.map(({ l, rows, fuse }) => ({ l, shown: searching ? fuse.search(q).map(r => r.item) : rows })), [indexed, q, searching])
   const pick = (k: string, it: PickItem, on: boolean) => setSel(s => {
     const n = { ...s }
     if (!on) delete n[k]
@@ -578,15 +596,15 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
           </div>
           {loading ? <p className="text-[14px] text-muted">Loading…</p> : (
             <div className="border-t border-black/[0.08]">
-              {lists.map(l => ({ l, shown: l.items.map((it, i) => ({ it, k: `${l.key}:${i}` })).filter(x => hit(x.it)) })).filter(v => v.shown.length).map(({ l, shown }) => {
+              {found.filter(v => v.shown.length).map(({ l, shown }) => {
                 const total = l.items.filter((_, i) => sel[`${l.key}:${i}`]).length
                 const visible = shown.filter(x => sel[x.k]).length
                 const extra = total ? (total > visible ? `(${total} selected total, ${total - visible} hidden by search)` : `(${total} selected)`) : ''
-                const isOpen = opened.has(l.key) || words.length > 0
+                const isOpen = opened.has(l.key) || searching
                 const all = shown.every(x => sel[x.k])
                 return (
                   <div key={l.key} className="border-x border-b border-black/[0.08]">
-                    <button type="button" aria-expanded={isOpen} disabled={words.length > 0}
+                    <button type="button" aria-expanded={isOpen} disabled={searching}
                       onClick={() => setOpened(s => { const n = new Set(s); if (n.has(l.key)) n.delete(l.key); else n.add(l.key); return n })}
                       className={cx('flex w-full cursor-pointer items-center gap-[8px] px-[10px] py-[7px] text-left text-[14px] text-primary disabled:cursor-default', isOpen && 'bg-[#f5f5f5] outline outline-1 outline-black/[0.15]')}>
                       <span className="flex-1">{l.name}{extra && <span className="ml-[6px] text-[13px] text-muted">{extra}</span>}</span>
@@ -623,7 +641,7 @@ function AddFromMenu({ eventId, section, picklists, onClose, onAdded }: {
               })}
             </div>
           )}
-          {!loading && !lists.some(l => l.items.some(hit)) && <p className="my-[10px] text-center text-[14px]">{lists.some(l => l.items.length)
+          {!loading && !found.some(v => v.shown.length) && <p className="my-[10px] text-center text-[14px]">{lists.some(l => l.items.length)
             ? 'No items match your search.' : <>There are no picklist items yet. Add them in <Link to="/settings/picklist_categories">Settings › Picklists</Link>.</>}</p>}
         </div>
         {err && <p role="alert" className="border-t border-black/[0.08] px-[16px] py-[8px] text-[13px] text-[#a94442]">{err}</p>}
