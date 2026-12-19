@@ -42,6 +42,18 @@ const SECTION_CATEGORY: Record<SectionKey, string> = { food: 'Food', beverage: '
 const ITEM_CATEGORY: Record<string, string> = { ...SECTION_CATEGORY, heading: 'Heading' }
 /** Taxes and fees Tripleseat ticks for its "Heading" category; a style heading EventDesk adds gets the same ticks. */
 const HEADING_TICKS = ['credit card processing fee', 'sales tax']
+/** Tripleseat's line item categories and the taxes and fees each one ticks (Settings > Line Item Categories there):
+ *  choosing a category on a line ticks these, and a typed (freehand) line starts with its category's. */
+const CATEGORY_TICKS: Record<string, string[]> = {
+  food: ['credit card processing fee', 'gratuity', 'sales tax'], beverage: ['credit card processing fee', 'gratuity', 'sales tax'],
+  delivery: ['credit card processing fee', 'sales tax'], equiptment: ['credit card processing fee', 'sales tax'],
+  heading: HEADING_TICKS, labor: ['credit card processing fee'],
+}
+/** The billing ids a category ticks, by name (EventDesk keeps Tripleseat's names); unknown categories tick nothing. */
+const ticksOf = (category: string, billing: Rec[]) => {
+  const names = CATEGORY_TICKS[category.trim().toLowerCase()] ?? []
+  return billing.filter(b => b.active !== false && names.includes(b.name.trim().toLowerCase())).map(b => b.id)
+}
 /** What the Tripleseat sync writes in a Food item's Alternate (Long) Description when it can't work out the amounts
  *  (sync/menu.py NO_GUESTS and NOT_CALCULATED); shown here as written there. */
 const NO_GUESTS = '(No guest count yet - the amounts are filled in once the guest count is entered in EventDesk)'
@@ -73,9 +85,10 @@ const ICON_BTN = 'inline-flex h-[27px] w-[27px] cursor-pointer items-center just
 /** Columns of a line: [spacer] Qty. Description Price Total [actions]. */
 const GRID = 'grid grid-cols-[40px_100px_minmax(0,1fr)_110px_120px_70px] items-start'
 const price2 = (cents: number) => (cents / 100).toFixed(2)
-/** A price as typed: "12", "12.50", "$1,200.00"; letters or a minus sign are not a price. */
-const isMoney = (s: string) => /^\$?\s*(\d{1,3}(,\d{3})+|\d+)?(\.\d{1,2})?$/.test(s.trim()) && /\d/.test(s)
-const PRICE_ERR = 'Price must be an amount such as 12 or 12.50'
+/** A price as typed: "12", "12.50", "$1,200.00", "-5" (Tripleseat takes a negative price, such as a credit); letters
+ *  are not a price. */
+const isMoney = (s: string) => /^(-\s*\$?|\$\s*-?)?\s*(\d{1,3}(,\d{3})+|\d+)?(\.\d{1,2})?$/.test(s.trim()) && /\d/.test(s)
+const PRICE_ERR = 'Price must be an amount such as 12, 12.50 or -5'
 
 /** Tripleseat's line discount in cents: '' 0; "10%" of the total; "5" = $5.00 once, or per unit ("Per Item"). */
 const discountOf = (value: string, total: number, qty: number | null, kind: DiscountType): number | undefined => {
@@ -95,6 +108,15 @@ const lineTotal = (l: Totals) => {
   const base = l.price_blank ? (l.total_price ?? 0) : (l.quantity ?? 0) * l.unit_price
   return base - (discountOf(l.discount_value ?? '', base, l.quantity, l.discount_type ?? 'from_total') ?? 0)
 }
+/** What Tripleseat's Total column shows for a priced line: Qty. × Price, before any discount; nothing when either
+ *  is empty or 0. */
+const baseTotal = (qty: number | null | undefined, unitPrice: number) => (qty && unitPrice ? Math.round(qty * unitPrice) : null)
+/** Tripleseat's red "$x (after discount)" under the Total of a discounted line. */
+const AfterDiscount = ({ l }: { l: Totals }) => {
+  const base = l.price_blank ? (l.total_price ?? 0) : (l.quantity ?? 0) * l.unit_price
+  const d = discountOf(l.discount_value ?? '', base, l.quantity, l.discount_type ?? 'from_total') ?? 0
+  return d > 0 ? <span className="block pr-[10px] text-right text-[12px] leading-[16px] text-[#ca1400]">{money(lineTotal(l) / 100)}<br />(after discount)</span> : null
+}
 /** The description's look, from Tripleseat's rich text (b u i c); lines saved before formats existed are bold. */
 const fmtClass = (f: string | null | undefined) => {
   const x = f ?? 'b'
@@ -107,14 +129,16 @@ const MoveIcon = () => (
     <path d="M8 0.6 12.4 5.2H9.1V7.6H6.9V5.2H3.6Z" /><path d="M8 19.4 3.6 14.8H6.9V12.4H9.1V14.8H12.4Z" />
   </svg>
 )
-/** '' -> null (blank, as Tripleseat allows); a whole number -> it; anything else -> undefined (refused). */
+/** '' -> null (blank, as Tripleseat allows); a number from 0 to 100000, decimals too (0.5), as Tripleseat takes;
+ *  anything else -> undefined (refused). */
 const parseQty = (s: string): number | null | undefined => {
-  const t = s.trim()
+  const t = s.trim().replace(/,/g, '')
   if (!t) return null
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(t)) return undefined
   const n = Number(t)
-  return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : undefined
+  return n <= 100000 ? n : undefined
 }
-const QTY_ERR = 'Qty. must be a whole number from 1 to 100000, or blank'
+const QTY_ERR = 'Qty. must be a number from 0 to 100000 (such as 2 or 0.5), or blank'
 
 /** Everything PUT /menu_selections/{id} takes, from a line with some fields changed. */
 const body = (l: MenuLine, p: Partial<MenuLine> = {}) => {
@@ -127,7 +151,7 @@ const body = (l: MenuLine, p: Partial<MenuLine> = {}) => {
   }
 }
 
-export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<string, unknown> }) {
+export function MenuSelections({ eventId, cf, onMoney }: { eventId: number; cf?: Record<string, unknown>; onMoney?: () => void }) {
   const [rows, reload] = useApi<MenuLine[]>(`/events/${eventId}/menu_selections`)
   const [ware, reloadWare] = useApi<WareReport>(`/events/${eventId}/serviceware`)
   const [food, reloadFood] = useApi<CateringReport>(`/events/${eventId}/catering`)
@@ -139,7 +163,8 @@ export function MenuSelections({ eventId, cf }: { eventId: number; cf?: Record<s
   const [open, setOpen] = useState(true)
   const [adding, setAdding] = useState<SectionKey | null>(null)
   const list = rows ?? []
-  const changed = () => { reload(); reloadWare(); reloadFood(); reloadEquip() }
+  // a menu change also changes the event's money (Actual Amount, Grand Total, Deposit, Amount Due)
+  const changed = () => { reload(); reloadWare(); reloadFood(); reloadEquip(); onMoney?.() }
   const styles = (picklists ?? []).map(p => p.name).filter(isFoodStyle)
   const foodLines = list.filter(l => l.section === 'food' && !l.heading)
   const clashes = styleMismatches(foodLines, cf)
@@ -248,7 +273,7 @@ function SectionBox({ sk, label, eventId, lines, styles, calc, eq, opts, onChang
             move={{ start: () => { dragged.current = l.id }, over: () => dragOver(l.id), end: dragEnd, step: d => step(l.id, d) }} />
         ))}
         {drafts.map(d => (
-          <DraftRow key={d} sk={sk} eventId={eventId} onDone={saved => { setDrafts(x => x.filter(y => y !== d)); if (saved) onChanged() }} />
+          <DraftRow key={d} sk={sk} eventId={eventId} billing={opts.billing} onDone={saved => { setDrafts(x => x.filter(y => y !== d)); if (saved) onChanged() }} />
         ))}
         </div></div>
         {!lines.length && !drafts.length && <p className="my-[10px] text-center text-[14px]">No items selected.</p>}
@@ -304,7 +329,7 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, eq, opts, onChan
   }
   const q = parseQty(qty)
   const blank = !price.trim()
-  const shownTotal = lineTotal({ ...line, quantity: q ?? null, price_blank: blank, unit_price: blank ? 0 : parseMoney(price), total_price: total.trim() ? parseMoney(total) : null })
+  const shownTotal = blank ? null : baseTotal(q, parseMoney(price))
   const commitQty = () => {
     if (q === undefined) { setErr(QTY_ERR); return }
     if (q !== line.quantity) void save({ quantity: q })
@@ -340,17 +365,20 @@ function LineRow({ line, alt, expanded, onToggle, styles, calc, eq, opts, onChan
           className="mt-[5px] flex h-[20px] w-[24px] cursor-move items-center justify-center text-[#3d3d3d]">
           <MoveIcon />
         </button>
-        <input ref={qRef} aria-label={`Qty. of ${line.name}`} value={qty} inputMode="numeric" onChange={e => setQty(e.target.value)} onBlur={commitQty} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
+        <input ref={qRef} aria-label={`Qty. of ${line.name}`} value={qty} inputMode="decimal" onChange={e => setQty(e.target.value)} onBlur={commitQty} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
         <div className="pr-[8px] pl-[21px]">
           <input ref={nRef} aria-label={`Description of ${line.name}`} value={name} onChange={e => setName(e.target.value)} onBlur={commitName} onKeyDown={enter}
             className={cx(BOX, 'w-full', fmtClass(line.format))} />
         </div>
         <MoneyBox inputRef={pRef} label={`Price of ${line.name}`} title="Item Price" value={price} onChange={setPrice} onBlur={commitPrice} onKeyDown={enter} />
-        {line.price_blank
-          ? <span className="flex justify-end pr-[10px]"><MoneyBox inputRef={tRef} label={`Total of ${line.name}`} title="Total" value={total} onChange={setTotal} onBlur={commitTotal} onKeyDown={enter} /></span>
-          : <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(shownTotal / 100)}</span>}
+        <span>
+          {line.price_blank
+            ? <span className="flex justify-end pr-[10px]"><MoneyBox inputRef={tRef} label={`Total of ${line.name}`} title="Total" value={total} onChange={setTotal} onBlur={commitTotal} onKeyDown={enter} /></span>
+            : <span aria-label={`Total of ${line.name}`} className="block min-h-[24px] pt-[4px] pr-[10px] text-right text-[14px]">{shownTotal == null ? '' : money(shownTotal / 100)}</span>}
+          <AfterDiscount l={line} />
+        </span>
         <span className="flex justify-end">
-          <button type="button" aria-label={`Details of ${line.name}`} aria-expanded={expanded} title={expanded ? 'Collapse' : 'Expand'} onClick={onToggle} className={ICON_BTN}><FontAwesomeIcon icon={faEllipsis} /></button>
+          <button type="button" aria-label={`Details of ${line.name}`} aria-expanded={expanded} title={expanded ? 'Collapse' : 'Expand'} onClick={onToggle} className={ICON_BTN}><FontAwesomeIcon icon={expanded ? faExpand : faEllipsis} /></button>
           <button type="button" aria-label={`Remove ${line.name}`} title="Remove" onClick={remove} className={cx(ICON_BTN, 'text-[#ca1400]')}><FontAwesomeIcon icon={faTrashCan} /></button>
         </span>
       </div>
@@ -460,7 +488,11 @@ function LineDetails({ line, styles, calc, eq, opts, save }: {
             onBlur={() => { if (long.trim() !== line.long_description) void save({ long_description: long }) }}
             className={cx(field, 'h-auto min-h-[27px] py-[3px] leading-[20px]')} />)}
         {row('Category', (
-          <select aria-label={`Category of ${line.name}`} value={category} onChange={e => { setCategory(e.target.value); void save({ category: e.target.value }) }} className={field}>
+          <select aria-label={`Category of ${line.name}`} value={category} className={field} onChange={e => {
+            // as Tripleseat: another category ticks that category's taxes and fees
+            const c = e.target.value, next = ticksOf(c, opts.billing)
+            setCategory(c); setIds(next); void save({ category: c, billing_ids: next })
+          }}>
             {cats.map(c => <option key={c}>{c}</option>)}
           </select>
         ))}
@@ -509,7 +541,7 @@ function LineDetails({ line, styles, calc, eq, opts, save }: {
 }
 
 /** "Add Freehand": an empty line (as Tripleseat adds one) that is saved once it has a description and the cursor leaves it. */
-function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; onDone: (saved: boolean) => void }) {
+function DraftRow({ sk, eventId, billing, onDone }: { sk: SectionKey; eventId: number; billing: Rec[]; onDone: (saved: boolean) => void }) {
   const [qty, setQty] = useState('')
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
@@ -529,25 +561,27 @@ function DraftRow({ sk, eventId, onDone }: { sk: SectionKey; eventId: number; on
       await post(`/events/${eventId}/menu_selections`, {
         name: name.trim(), section: sk, category: SECTION_CATEGORY[sk], format: '', quantity: q,
         price_blank: blank, unit_price: blank ? 0 : parseMoney(price), total_price: blank && total.trim() ? parseMoney(total) : null,
+        // a typed line on Tripleseat gets its category's taxes and fees
+        billing_ids: ticksOf(SECTION_CATEGORY[sk], billing),
       })
       onDone(true)
     } catch (x) { setErr(errText(x)); busy.current = false }
   }
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') void save() }
-  const shown = blank ? (total.trim() ? parseMoney(total) : 0) : (parseQty(qty) ?? 0) * parseMoney(price)
+  const shown = blank ? null : baseTotal(parseQty(qty), parseMoney(price))
   return (
     <div role="group" aria-label="New freehand line" className="border-b border-black/[0.04] px-[3.5px] py-[7px]"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save() }}>
       <div className={GRID}>
         <span className="mt-[5px] flex h-[20px] w-[24px] items-center justify-center text-[#3d3d3d]"><MoveIcon /></span>
-        <input aria-label="Qty. of new line" value={qty} inputMode="numeric" onChange={e => setQty(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
+        <input aria-label="Qty. of new line" value={qty} inputMode="decimal" onChange={e => setQty(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-[100px]')} />
         <div className="pr-[8px] pl-[21px]">
           <input ref={nRef} aria-label="Description of new line" value={name} onChange={e => setName(e.target.value)} onKeyDown={enter} className={cx(BOX, 'w-full')} />
         </div>
         <MoneyBox label="Price of new line" title="Item Price" value={price} onChange={setPrice} onKeyDown={enter} />
         {blank
           ? <span className="flex justify-end pr-[10px]"><MoneyBox label="Total of new line" title="Total" value={total} onChange={setTotal} onKeyDown={enter} /></span>
-          : <span className="pt-[4px] pr-[10px] text-right text-[14px]">{money(shown / 100)}</span>}
+          : <span className="pt-[4px] pr-[10px] text-right text-[14px]">{shown == null ? '' : money(shown / 100)}</span>}
         <span className="flex justify-end">
           <button type="button" aria-label="Remove new line" title="Remove" onMouseDown={e => e.preventDefault()} onClick={() => onDone(false)} className={cx(ICON_BTN, 'text-[#ca1400]')}><FontAwesomeIcon icon={faTrashCan} /></button>
         </span>
@@ -706,7 +740,7 @@ function AddFromMenu({ eventId, section, picklists, billing, onClose, onAdded }:
                       <div className="px-[6px] pt-[6px] pb-[6px]">
                         <label className="mb-[8px] flex w-fit cursor-pointer items-center gap-[10px] pl-[6px] text-[14px]">
                           <input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = !all && shown.some(x => sel[x.k]) }}
-                            onChange={() => shown.forEach(x => pick(x.k, x.it, !all))} />Select All
+                            onChange={() => shown.forEach(x => pick(x.k, x.it, !all))} />{all ? 'Select None' : 'Select All'}
                         </label>
                         <div className={cx(PICK_GRID, 'pb-[6px] text-[14px] uppercase')}>
                           <span /><span className="pl-[4px]">Qty.</span><span>Description</span><span>Price</span><span className="text-right">Total</span>
@@ -714,7 +748,7 @@ function AddFromMenu({ eventId, section, picklists, billing, onClose, onAdded }:
                         {shown.map(({ it, k }) => {
                           const s = sel[k], on = !!s
                           const blank = on && !s.price.trim()
-                          const t = on && !blank ? (parseQty(s.qty) ?? 0) * parseMoney(s.price) : 0
+                          const t = on && !blank ? baseTotal(parseQty(s.qty), parseMoney(s.price)) : null
                           const id = `pick-${k}`
                           return (
                             <div key={k} className={cx(PICK_GRID, 'py-[6px] text-[14px]')}>
@@ -722,7 +756,7 @@ function AddFromMenu({ eventId, section, picklists, billing, onClose, onAdded }:
                               <input aria-label={`Qty. for ${it.name}`} disabled={!on} value={s?.qty ?? ''} onChange={e => setVal(k, 'qty', e.target.value)} className={cx(BOX, 'w-[135px] disabled:bg-white')} />
                               <label htmlFor={id} className={cx('cursor-pointer', fmtClass((it.format ?? 'b').replace('c', '')))}>{it.name}</label>
                               <MoneyBox label={`Price for ${it.name}`} title="Item Price" disabled={!on} value={on ? s.price : it.price != null ? price2(it.price) : ''} onChange={v => setVal(k, 'price', v)} />
-                              <span className="text-right">{on && !blank ? money(t / 100) : ''}</span>
+                              <span className="text-right">{t == null ? '' : money(t / 100)}</span>
                             </div>
                           )
                         })}

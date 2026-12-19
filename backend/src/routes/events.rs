@@ -42,6 +42,10 @@ pub struct EventView {
     pub owner: Option<Ref>,
     pub rooms: Vec<Ref>,
     pub event_style_label: String,
+    /// The money comes from the event's menu, as in Tripleseat once there is a document: Deposit, Actual Amount,
+    /// Grand Total and Amount Due are worked out and locked on the edit form.
+    #[serde(default)]
+    pub money_locked: bool,
 }
 
 pub async fn views(st: &AppState, events: Vec<Event>) -> AppResult<Vec<EventView>> {
@@ -90,6 +94,18 @@ pub async fn views(st: &AppState, events: Vec<Event>) -> AppResult<Vec<EventView
         .filter_map(|d| Some((d.get_i64("id").ok()?, d.get_i64("account_id").ok()?)))
         .collect();
     let accounts = names(st, "accounts", acc_of.values().copied(), false).await?;
+    let eids: Vec<i64> = events.iter().map(|e| e.id).collect();
+    let locked: std::collections::HashSet<i64> = if eids.is_empty() {
+        Default::default()
+    } else {
+        st.db
+            .collection::<Document>("event_money")
+            .distinct("event_id", doc! { "event_id": { "$in": eids } })
+            .await?
+            .iter()
+            .filter_map(super::menus::bson_int)
+            .collect()
+    };
     Ok(events
         .into_iter()
         .map(|e| {
@@ -106,6 +122,7 @@ pub async fn views(st: &AppState, events: Vec<Event>) -> AppResult<Vec<EventView
                     .filter_map(|r| reference(&rooms, Some(*r)))
                     .collect(),
                 event_style_label: e.fields.event_style.label().into(),
+                money_locked: locked.contains(&e.id),
                 event: e,
             }
         })
@@ -457,6 +474,14 @@ async fn update(
     if fields.booking_id.is_none() {
         fields.booking_id = before.fields.booking_id;
     }
+    // Worked out from the menu (locked on the form, as in Tripleseat): what was typed does not count
+    let locked = super::menus::money_locked(&st, id).await?;
+    if locked {
+        fields.deposit_amount = before.fields.deposit_amount;
+        fields.actual_amount = before.fields.actual_amount;
+        fields.grand_total = before.fields.grand_total;
+        fields.amount_due = before.fields.amount_due;
+    }
     check_form(&st, &fields).await?;
     check_refs(&st, &fields).await?;
     learn_options(&st, &fields).await?;
@@ -464,6 +489,9 @@ async fn update(
     after.fields = fields;
     after.meta.touch(Some(u.id()));
     replace(&st, "events", id, &after).await?;
+    if locked {
+        super::menus::refresh_money(&st, id).await?;
+    }
     activity::log_update(&st, &u, Kind::Event, id, &before.fields, &after.fields).await?;
     for b in [before.fields.booking_id, after.fields.booking_id]
         .into_iter()

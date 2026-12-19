@@ -1091,7 +1091,7 @@ async fn hardening_saved_filters_menu_selections() {
         .call(
             Method::POST,
             "/events/1011/menu_selections",
-            Some(json!({ "item_id": 999_999, "quantity": 0 })),
+            Some(json!({ "item_id": 999_999, "quantity": -1 })),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -1173,7 +1173,9 @@ async fn hardening_saved_filters_menu_selections() {
         json!({ "name": "x", "format": "bold" }),
         json!({ "name": "x", "discount_value": "ten" }),
         json!({ "name": "x", "discount_value": "120%" }),
-        json!({ "name": "x", "price_blank": true, "total_price": -5 }),
+        json!({ "name": "x", "price_blank": true, "total_price": 200_000_000_000_i64 }),
+        json!({ "name": "x", "quantity": 0.5, "unit_price": -200_000_000_000_i64 }),
+        json!({ "name": "x", "quantity": -2 }),
     ] {
         let (s, e) = t
             .call(Method::POST, "/events/1011/menu_selections", Some(bad))
@@ -1765,5 +1767,97 @@ async fn catering_amounts_from_the_excel() {
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(e["error"]["fields"]["guests"].is_string() && e["error"]["fields"]["item"].is_string());
+    t.done().await;
+}
+
+/// Once an event has a menu, its money is worked out from it as Tripleseat does (and locked on the edit form):
+/// Actual = line totals, Grand = Actual + 9% Sales Tax on the lines ticked for it, Deposit = 50% of Grand unless
+/// typed before, Amount Due = Grand - payments.
+#[tokio::test]
+async fn event_money_from_the_menu() {
+    let t = T::new(ALI).await;
+    let ev = t.get("/events/1011").await;
+    assert_eq!(
+        (ev["actual_amount"].as_i64(), ev["money_locked"].as_bool()),
+        (Some(12000), Some(false)),
+        "{ev}"
+    );
+    let mut ids = vec![];
+    for b in [
+        json!({ "name": "Chicken Biryani", "quantity": 10, "unit_price": 1500, "billing_ids": [116, 112, 115] }),
+        json!({ "name": "Mango Lassi", "section": "beverage", "quantity": 2, "unit_price": 2500, "billing_ids": [115, 112] }),
+        json!({ "name": "Main Course - Buffet Style - 1 Station", "category": "Heading", "quantity": null,
+                "price_blank": true, "billing_ids": [116, 112] }),
+        json!({ "name": "Delivery Fee", "section": "misc", "quantity": null, "price_blank": true, "total_price": 2000,
+                "billing_ids": [116] }),
+        json!({ "name": "Half tray", "quantity": 0.5, "unit_price": 1000, "billing_ids": [116] }),
+    ] {
+        let (s, m) = t
+            .call(Method::POST, "/events/1011/menu_selections", Some(b))
+            .await;
+        assert_eq!(s, StatusCode::CREATED, "{m}");
+        ids.push(m["id"].clone());
+    }
+    let money = |v: &Value| {
+        (
+            v["actual_amount"].as_i64(),
+            v["grand_total"].as_i64(),
+            v["deposit_amount"].as_i64(),
+            v["amount_due"].as_i64(),
+        )
+    };
+    // $150 + $50 + $20 + $5 = $225.00; 9% of $175.00 = $15.75; Grand $240.75; Deposit 50% = $120.38 (half up)
+    let ev = t.get("/events/1011").await;
+    assert_eq!(money(&ev), (Some(22500), Some(24075), Some(12038), Some(24075)), "{ev}");
+    assert_eq!(ev["money_locked"].as_bool(), Some(true));
+    let (s, _) = t
+        .call(
+            Method::POST,
+            "/events/1011/payments",
+            Some(json!({ "amount": 5000, "payment_method": "Cash" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let ev = t.get("/events/1011").await;
+    assert_eq!(money(&ev), (Some(22500), Some(24075), Some(12038), Some(19075)), "{ev}");
+    // removing a line works it out again: $75.00; 9% of $25.00 = $2.25; Grand $77.25; Deposit $38.63; Due $27.25
+    let (s, _) = t
+        .call(Method::DELETE, &format!("/menu_selections/{}", ids[0]), None)
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let ev = t.get("/events/1011").await;
+    assert_eq!(money(&ev), (Some(7500), Some(7725), Some(3863), Some(2725)), "{ev}");
+    // a deposit typed before the menu existed stays, as on Tripleseat
+    let mut ed = t.get("/events/1009").await;
+    ed["deposit_amount"] = json!(12000);
+    ed["custom_field_values"] = json!(t.offsite_info().await);
+    let (s, v) = t.call(Method::PUT, "/events/1009", Some(ed)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, m) = t
+        .call(
+            Method::POST,
+            "/events/1009/menu_selections",
+            Some(json!({ "name": "Samosa", "quantity": 100, "unit_price": 300, "billing_ids": [116] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{m}");
+    let ev = t.get("/events/1009").await;
+    assert_eq!(
+        (ev["actual_amount"].as_i64(), ev["grand_total"].as_i64(), ev["deposit_amount"].as_i64()),
+        (Some(30000), Some(32700), Some(12000)),
+        "{ev}"
+    );
+    // typed amounts on the edit form don't count once the menu decides them (locked there, as in Tripleseat)
+    let mut ed = ev.clone();
+    for k in ["actual_amount", "grand_total", "deposit_amount", "amount_due"] {
+        ed[k] = json!(1);
+    }
+    let (s, v) = t.call(Method::PUT, "/events/1009", Some(ed)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        (v["actual_amount"].as_i64(), v["grand_total"].as_i64(), v["deposit_amount"].as_i64(), v["amount_due"].as_i64()),
+        (Some(30000), Some(32700), Some(12000), ev["amount_due"].as_i64()),
+        "{v}"
+    );
     t.done().await;
 }

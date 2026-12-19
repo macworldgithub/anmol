@@ -542,6 +542,9 @@ async fn create_payment(
         meta: Meta::new(Some(u.id())),
     };
     insert(&st, "payments", &p).await?;
+    if kind == Kind::Event {
+        super::menus::refresh_money(&st, id).await?; // Amount Due
+    }
     activity::log(
         &st,
         Some(&u),
@@ -562,6 +565,9 @@ async fn delete_payment(
 ) -> AppResult<StatusCode> {
     let p: Payment = fetch(&st, "payments", id).await?;
     soft_delete(&st, "payments", id, u.id()).await?;
+    if p.payable_type == Kind::Event {
+        super::menus::refresh_money(&st, p.payable_id).await?; // Amount Due
+    }
     activity::log(
         &st,
         Some(&u),

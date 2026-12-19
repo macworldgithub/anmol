@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get } from '../api/client'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCircleQuestion, faUsers, faPenToSquare, faClock, faStar, faTrashCan } from '@fortawesome/free-solid-svg-icons'
+import { faCircleQuestion, faUsers, faPenToSquare, faClock, faStar, faTrashCan, faLock } from '@fortawesome/free-solid-svg-icons'
 import {
   AddBtn, AddMore, AddonInput, Check, EditBtn, FormCard, FormPage, FormSection, Halves, Input, MultiSelect, Req, Row, Select, TagSelect,
   SideBox, StatusRadios, TextArea, Toggle, TrashBtn, useBad,
@@ -37,6 +37,15 @@ const CONTACT_OPTS = () => CONTACTS.map(c => ({ value: String(c.id), label: `${c
 const Managers = ({ initial = [] }: { initial?: string[] }) => <AddMore label="Add a Manager" name="managers" options={ownerOpts()} initial={initial} btnClass="mt-[7px]" />
 /** Stored amount for an edit form ('1234.50'); blank when zero or unknown, like an untouched field. */
 const amount = (v?: number) => (v ? v.toFixed(2) : undefined)
+/** An amount Tripleseat works out from the event's menu document and locks on its edit form ("$2,634.00" and a
+ *  lock); the stored value still goes with the form (the server keeps the worked-out one). */
+const LockedAmount = ({ name, value }: { name: string; value?: number }) => (
+  <span className="inline-flex items-center">
+    {'$' + (value ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+    <FontAwesomeIcon icon={faLock} title="Worked out from the menu" className="ml-[6px] text-[13px] text-primary" />
+    <input type="hidden" name={name} value={amount(value) ?? ''} />
+  </span>
+)
 const usDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${+m}/${+d}/${y}` }
 /** 'Sat, Jan 9, 2027' (or '... at 7:05 am') -> '2027-01-09' */
 const isoOf = (s: string) => { const d = new Date(s.replace(/ at .*/, '').replace(/ \d+:\d+ [ap]m$/, '')); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -411,12 +420,22 @@ export function EventForm({ edit = false }: { edit?: boolean }) {
               <Row label="F&B Minimum"><AddonInput name="food_and_beverage_min" addon="$" width={282} defaultValue={amount(ev?.fnbMin)} /></Row>
               <Row label="Rental Fee"><AddonInput name="rental_fee" addon="$" width={282} defaultValue={amount(ev?.rentalFee)} /></Row>
               <Row label={<>Forecast <ForecastHelp /></>} static>&nbsp;</Row>
-              <Row label="Deposit amount"><AddonInput name="deposit_amount" addon="$" width={282} defaultValue={amount(ev?.deposit)} /></Row>
-              <Row label="Actual amount"><AddonInput name="actual_amount" addon="$" width={282} defaultValue={amount(ev?.actual)} /></Row>
+              {ev?.moneyLocked ? <>
+                <Row label="Deposit amount" static><LockedAmount name="deposit_amount" value={ev.deposit} /></Row>
+                <Row label="Actual amount" static><LockedAmount name="actual_amount" value={ev.actual} /></Row>
+              </> : <>
+                <Row label="Deposit amount"><AddonInput name="deposit_amount" addon="$" width={282} defaultValue={amount(ev?.deposit)} /></Row>
+                <Row label="Actual amount"><AddonInput name="actual_amount" addon="$" width={282} defaultValue={amount(ev?.actual)} /></Row>
+              </>}
             </>}
             right={<>
-              <Row label="Grand total"><AddonInput name="grand_total" addon="$" width={282} defaultValue={amount(ev?.grandTotal)} /></Row>
-              <Row label="Amount due"><AddonInput name="amount_due" addon="$" width={282} defaultValue={amount(ev?.amountDue)} /></Row>
+              {ev?.moneyLocked ? <>
+                <Row label="Grand total" static><LockedAmount name="grand_total" value={ev.grandTotal} /></Row>
+                <Row label="Amount due" static><LockedAmount name="amount_due" value={ev.amountDue} /></Row>
+              </> : <>
+                <Row label="Grand total"><AddonInput name="grand_total" addon="$" width={282} defaultValue={amount(ev?.grandTotal)} /></Row>
+                <Row label="Amount due"><AddonInput name="amount_due" addon="$" width={282} defaultValue={amount(ev?.amountDue)} /></Row>
+              </>}
               <Row label="Price per person"><AddonInput name="price_per_person" addon="$" width={282} defaultValue={amount(ev?.perPerson)} /></Row>
               <Row label="Deposit Type"><Select name="payment_type" options={DEPOSIT_TYPES} width={282} defaultValue={ev?.paymentType} /></Row>
             </>}

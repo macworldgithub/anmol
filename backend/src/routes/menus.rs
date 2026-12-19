@@ -77,9 +77,10 @@ pub struct MenuSelection {
     /// None (lines saved before this existed): bold.
     #[serde(default)]
     pub format: Option<String>,
-    /// Blank (None) as on a picklist line nobody has counted yet.
-    #[serde(default)]
-    pub quantity: Option<i32>,
+    /// Blank (None) as on a picklist line nobody has counted yet. Any amount from 0, decimals too (0.5), as Tripleseat.
+    /// Whole numbers are stored and sent as whole numbers (as before decimals were allowed).
+    #[serde(default, serialize_with = "whole_or_decimal")]
+    pub quantity: Option<f64>,
     /// Cents per unit.
     pub unit_price: i64,
     /// The Price box is empty (Tripleseat's price null). Then the Total is typed in instead (`total_price`).
@@ -231,7 +232,7 @@ struct SelectionInput {
     format: Option<String>,
     /// Left out: 1. `null`: blank.
     #[serde(default = "one")]
-    quantity: Option<i32>,
+    quantity: Option<f64>,
     #[serde(default)]
     unit_price: i64,
     /// Given: `total_price` is taken too (`null` clears it).
@@ -260,17 +261,33 @@ struct SelectionInput {
     #[serde(default)]
     packaging: food::Packaging,
 }
-fn one() -> Option<i32> {
-    Some(1)
+fn one() -> Option<f64> {
+    Some(1.0)
 }
+
+/// A quantity as a whole number when it is one (40, not 40.0), else as it is (0.5).
+fn whole_or_decimal<S: serde::Serializer>(q: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
+    match q {
+        Some(v) if v.fract() == 0.0 && v.abs() <= f64::from(i32::MAX) => s.serialize_some(&(*v as i32)),
+        Some(v) => s.serialize_some(v),
+        None => s.serialize_none(),
+    }
+}
+
+/// The largest price or total a line takes, in cents (a billion dollars).
+const MAX_CENTS: i64 = 100_000_000_000;
 
 fn validate(s: &SelectionInput) -> AppResult<()> {
     let mut e = Errors::default();
-    if s.quantity.is_some_and(|q| !(1..=100_000).contains(&q)) {
-        e.add("quantity", "must be between 1 and 100000");
+    // Tripleseat takes any amount here (0.5, 0); prices may be negative (a credit line)
+    if s
+        .quantity
+        .is_some_and(|q| !q.is_finite() || !(0.0..=100_000.0).contains(&q))
+    {
+        e.add("quantity", "must be a number from 0 to 100000");
     }
-    if s.unit_price < 0 {
-        e.add("unit_price", "can't be negative");
+    if s.unit_price.abs() > MAX_CENTS {
+        e.add("unit_price", "is too large");
     }
     if let Some(n) = &s.name {
         if n.trim().is_empty() {
@@ -297,11 +314,11 @@ fn validate(s: &SelectionInput) -> AppResult<()> {
             e.add("format", "may only hold the letters b, u, i and c");
         }
     }
-    if s.total_price.is_some_and(|t| t < 0) {
-        e.add("total_price", "can't be negative");
+    if s.total_price.is_some_and(|t| t.abs() > MAX_CENTS) {
+        e.add("total_price", "is too large");
     }
     if let Some(d) = &s.discount_value {
-        if discount_of(d, 0, Some(1), DiscountType::FromTotal).is_none() {
+        if discount_of(d, 0, Some(1.0), DiscountType::FromTotal).is_none() {
             e.add(
                 "discount_value",
                 "must be an amount such as 5 or 2.50, or a percentage up to 100%",
@@ -316,7 +333,7 @@ fn validate(s: &SelectionInput) -> AppResult<()> {
 
 /// Tripleseat's line discount in cents: '' = 0; "10%" = 10% of `total`; "5" = $5.00 once ("From Total") or per
 /// unit ("Per Item"). None when the text is not a discount.
-pub fn discount_of(value: &str, total: i64, qty: Option<i32>, kind: DiscountType) -> Option<i64> {
+pub fn discount_of(value: &str, total: i64, qty: Option<f64>, kind: DiscountType) -> Option<i64> {
     let v = value.trim();
     if v.is_empty() {
         return Some(0);
@@ -336,8 +353,180 @@ pub fn discount_of(value: &str, total: i64, qty: Option<i32>, kind: DiscountType
     let cents = (n * 100.0).round() as i64;
     Some(match kind {
         DiscountType::FromTotal => cents,
-        DiscountType::PerItem => cents * i64::from(qty.unwrap_or(0)),
+        DiscountType::PerItem => (cents as f64 * qty.unwrap_or(0.0)).round() as i64,
     })
+}
+
+/// A line's Total as Tripleseat works it out: quantity x price (nothing while either is missing), or the typed Total
+/// of a line without a price; less the line discount.
+pub fn line_total(m: &MenuSelection) -> i64 {
+    let base = if m.price_blank {
+        m.total_price.unwrap_or(0)
+    } else {
+        (m.quantity.unwrap_or(0.0) * m.unit_price as f64).round() as i64
+    };
+    base - discount_of(&m.discount_value, base, m.quantity, m.discount_type).unwrap_or(0)
+}
+
+/// The event's money as Tripleseat shows it once the event has a menu (its "Catering Contract & Event Order"
+/// document; Tripleseat then locks these four fields on the event's edit form):
+/// - Actual Amount = the line totals;
+/// - Grand Total = Actual Amount + Sales Tax on the lines ticked for it (the only charge on that document; the
+///   other ticks cost nothing there);
+/// - Deposit = 50% of the Grand Total (the document's payment schedule), unless one was typed in before;
+/// - Amount Due = Grand Total - payments.
+/// Kept on the event itself, so lists, bookings and reports show the same. Events that never had a menu line keep
+/// what was typed.
+pub async fn refresh_money(st: &AppState, event_id: i64) -> AppResult<()> {
+    let lines: Vec<MenuSelection> = find_all(
+        &st.db,
+        "menu_selections",
+        doc! { "event_id": event_id },
+        doc! {},
+    )
+    .await?;
+    let book = st.db.collection::<Document>("event_money");
+    let prev = book.find_one(doc! { "event_id": event_id }).await?;
+    if lines.is_empty() && prev.is_none() {
+        return Ok(());
+    }
+    let Some(ev) = st
+        .db
+        .collection::<Event>("events")
+        .find_one(doc! { "id": event_id })
+        .await?
+    else {
+        return Ok(());
+    };
+    let (tax_ids, rate_bp) = sales_tax(st).await?;
+    let actual: i64 = lines.iter().map(line_total).sum();
+    let taxable: i64 = lines
+        .iter()
+        .filter(|l| l.billing_ids.iter().any(|b| tax_ids.contains(b)))
+        .map(line_total)
+        .sum();
+    // rounded half up to the cent, as Tripleseat's document total (9% of $4,805.00 = $432.45)
+    let tax = (taxable * rate_bp + 5_000).div_euclid(10_000);
+    let grand = actual + tax;
+    let auto_deposit = (grand + 1).div_euclid(2); // 50% of $5,237.45 = $2,618.73
+    let stored = ev.fields.deposit_amount;
+    let last_auto = prev
+        .as_ref()
+        .and_then(|p| p.get("deposit"))
+        .and_then(bson_int);
+    let typed = prev
+        .as_ref()
+        .and_then(|p| p.get_bool("deposit_typed").ok())
+        .unwrap_or(stored != 0)
+        && stored != 0
+        && Some(stored) != last_auto;
+    let deposit = if typed { stored } else { auto_deposit };
+    let paid = paid_for(st, event_id).await?;
+    let due = (grand - paid).max(0);
+    st.db
+        .collection::<Document>("events")
+        .update_one(
+            doc! { "id": event_id },
+            doc! { "$set": { "actual_amount": actual, "grand_total": grand, "deposit_amount": deposit, "amount_due": due } },
+        )
+        .await?;
+    book.update_one(
+        doc! { "event_id": event_id },
+        doc! { "$set": {
+            "event_id": event_id, "actual": actual, "taxable": taxable, "tax": tax, "grand": grand,
+            "deposit": auto_deposit, "deposit_typed": typed, "paid": paid, "lines": lines.len() as i64,
+            "updated_at": ts::now_string(),
+        } },
+    )
+    .upsert(true)
+    .await?;
+    Ok(())
+}
+
+/// A stored whole number, whichever way Mongo holds it.
+pub fn bson_int(b: &Bson) -> Option<i64> {
+    match b {
+        Bson::Int32(i) => Some(i64::from(*i)),
+        Bson::Int64(i) => Some(*i),
+        Bson::Double(f) if f.fract() == 0.0 => Some(*f as i64),
+        _ => None,
+    }
+}
+
+/// True once the event's money comes from its menu (see `refresh_money`).
+pub async fn money_locked(st: &AppState, event_id: i64) -> AppResult<bool> {
+    Ok(st
+        .db
+        .collection::<Document>("event_money")
+        .find_one(doc! { "event_id": event_id })
+        .await?
+        .is_some())
+}
+
+/// Works the money out for every event with menu lines that has not had it yet (run at start-up).
+pub async fn backfill_money(st: &AppState) -> AppResult<usize> {
+    let ids: Vec<i64> = st
+        .db
+        .collection::<Document>("menu_selections")
+        .distinct("event_id", doc! {})
+        .await?
+        .iter()
+        .filter_map(bson_int)
+        .collect();
+    let done: Vec<i64> = st
+        .db
+        .collection::<Document>("event_money")
+        .distinct("event_id", doc! {})
+        .await?
+        .iter()
+        .filter_map(bson_int)
+        .collect();
+    let mut n = 0;
+    for id in ids.into_iter().filter(|i| !done.contains(i)) {
+        refresh_money(st, id).await?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// The "Sales Tax" billing details (Settings > Billing Details) and their rate in basis points: the record's
+/// `data.percent` when set, else Tripleseat's 9% ("Sales Tax 8% IL & 1% Local").
+async fn sales_tax(st: &AppState) -> AppResult<(Vec<i64>, i64)> {
+    let recs: Vec<SettingsRecord> = find_all(
+        &st.db,
+        "settings_records",
+        doc! { "section": "billing_detail", "deleted_at": null },
+        doc! {},
+    )
+    .await?;
+    let mut ids = vec![];
+    let mut bp = 900;
+    for r in recs
+        .iter()
+        .filter(|r| r.name.trim().to_lowercase().starts_with("sales tax"))
+    {
+        ids.push(r.id);
+        if let Some(p) = r.data.get("percent").and_then(serde_json::Value::as_f64) {
+            bp = (p * 100.0).round() as i64;
+        }
+    }
+    Ok((ids, bp))
+}
+
+/// What was paid on the event (payments not deleted, status Paid).
+async fn paid_for(st: &AppState, event_id: i64) -> AppResult<i64> {
+    let ps: Vec<Payment> = find_all(
+        &st.db,
+        "payments",
+        doc! { "payable_type": Kind::Event.as_str(), "payable_id": event_id, "deleted_at": null },
+        doc! {},
+    )
+    .await?;
+    Ok(ps
+        .iter()
+        .filter(|p| p.status == "Paid")
+        .map(|p| p.fields.amount)
+        .sum())
 }
 
 async fn create(
@@ -422,6 +611,7 @@ async fn create(
         .collection::<MenuSelection>("menu_selections")
         .insert_one(&m)
         .await?;
+    refresh_money(&st, id).await?;
     let what = match m.quantity {
         Some(q) if !m.heading => format!("{q} x {}", m.name),
         _ => m.name.clone(),
@@ -510,6 +700,7 @@ async fn update(
         .collection::<MenuSelection>("menu_selections")
         .replace_one(doc! { "id": id }, &m)
         .await?;
+    refresh_money(&st, m.event_id).await?;
     let what = match m.quantity {
         _ if m.heading => format!("changed {}", m.name),
         Some(q) => format!("changed {} to {q} at {} each", m.name, money(m.unit_price)),
@@ -543,6 +734,7 @@ async fn remove(
         .collection::<MenuSelection>("menu_selections")
         .delete_one(doc! { "id": id })
         .await?;
+    refresh_money(&st, m.event_id).await?;
     activity::log(
         &st,
         Some(&u),
@@ -919,16 +1111,16 @@ mod tests {
     #[test]
     fn discounts_like_tripleseat() {
         let ft = DiscountType::FromTotal;
-        assert_eq!(discount_of("", 5000, Some(5), ft), Some(0));
-        assert_eq!(discount_of("10%", 5000, Some(5), ft), Some(500));
-        assert_eq!(discount_of("2.50", 5000, Some(5), ft), Some(250));
-        assert_eq!(discount_of("$2.50", 5000, Some(5), ft), Some(250));
+        assert_eq!(discount_of("", 5000, Some(5.0), ft), Some(0));
+        assert_eq!(discount_of("10%", 5000, Some(5.0), ft), Some(500));
+        assert_eq!(discount_of("2.50", 5000, Some(5.0), ft), Some(250));
+        assert_eq!(discount_of("$2.50", 5000, Some(5.0), ft), Some(250));
         assert_eq!(
-            discount_of("2.50", 5000, Some(5), DiscountType::PerItem),
+            discount_of("2.50", 5000, Some(5.0), DiscountType::PerItem),
             Some(1250)
         );
-        assert_eq!(discount_of("150%", 5000, Some(5), ft), None);
-        assert_eq!(discount_of("1.2.3", 5000, Some(5), ft), None);
-        assert_eq!(discount_of("-3", 5000, Some(5), ft), None);
+        assert_eq!(discount_of("150%", 5000, Some(5.0), ft), None);
+        assert_eq!(discount_of("1.2.3", 5000, Some(5.0), ft), None);
+        assert_eq!(discount_of("-3", 5000, Some(5.0), ft), None);
     }
 }

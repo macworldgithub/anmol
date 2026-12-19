@@ -29,7 +29,7 @@ export interface ApiEvent {
   delivery_instructions: string; description: string; event_type_id: number | null; setup_type_id: number | null; ticketed_event: boolean
   managing_user_ids: number[]; custom_field_values: CfValue[]; lead_id: number | null; meal_ids: number[]
   lost_reason_id: number | null; lost_reason_details: string; setup_time: string | null; teardown_time: string | null
-  created_at: string; updated_at: string; owner: Ref | null; rooms: Ref[]
+  created_at: string; updated_at: string; owner: Ref | null; rooms: Ref[]; money_locked?: boolean
 }
 export interface ApiBooking {
   id: number; name: string; status: Status; account_id: number | null; contact_id: number | null; start_date: string | null; owned_by: number | null
@@ -172,6 +172,7 @@ export const toEvent = (e: ApiEvent): EventRow => ({
   leadSources: sourceNames(e.selected_lead_sources), cf: cfByName(e.custom_field_values),
   leadId: e.lead_id ?? undefined, meals: (e.meal_ids ?? []).map(pickName).filter(Boolean), lostReason: pickName(e.lost_reason_id) || undefined,
   lostDetails: e.lost_reason_details || undefined, setup: e.setup_time ? fmt12(e.setup_time) : undefined, teardown: e.teardown_time ? fmt12(e.teardown_time) : undefined,
+  moneyLocked: !!e.money_locked,
 })
 export const toBooking = (b: ApiBooking): Booking => ({
   id: b.id, name: b.name, status: b.status, accountId: b.account_id ?? 0, contactId: b.contact_id ?? 0, owner: b.owner?.name ?? '', date: b.start_date ?? '',
@@ -216,6 +217,13 @@ const all = <T,>(path: string) => get<Page<T>>(`${path}${path.includes('?') ? '&
 
 let listeners: (() => void)[] = []
 export const onRefresh = (f: () => void) => { listeners.push(f); return () => { listeners = listeners.filter(x => x !== f) } }
+
+/** Reload one event: its menu or payments changed its money (Actual Amount, Grand Total, Deposit, Amount Due). */
+export async function refreshEvent(id: number) {
+  const e = toEvent(await get<ApiEvent>(`/events/${id}`))
+  const i = EVENTS.findIndex(x => x.id === id)
+  if (i >= 0) EVENTS[i] = e
+}
 
 /** Load (or reload) everything the pages render. */
 export async function refresh() {

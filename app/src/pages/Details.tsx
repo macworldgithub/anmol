@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -18,7 +18,7 @@ import {
 import { BRAND } from '../brand'
 import { ApiError, del, post } from '../api/client'
 import { MenuSelections } from './EventMenu'
-import { customField, fmt12, fmtShortStamp, lookups, me, parseDate, parseMoney, refresh } from '../api/store'
+import { customField, fmt12, fmtShortStamp, lookups, me, parseDate, parseMoney, refresh, refreshEvent } from '../api/store'
 import { LAID_OUT_EVENT_CFS } from '../data/options'
 import { DateInput } from '../components/pickers'
 import { LeadActionDialog, type LeadDialog } from './leadActions'
@@ -412,6 +412,11 @@ export function EventDetail() {
   const [history, setHistory] = useState(false)
   const [dialog, setDialog] = useState<EventDialog | null>(null)
   const rel = useRelated(e ? { kind: 'events', id: e.id } : null)
+  // The menu and the payments set the event's money on the server: show what it worked out
+  const [, setMoneyTick] = useState(0)
+  const reloadMoney = () => { if (e) void refreshEvent(e.id).then(() => setMoneyTick(n => n + 1)).catch(() => {}) }
+  const paidNow = rel.payments?.paid
+  useEffect(() => { if (paidNow !== undefined && e?.moneyLocked) reloadMoney() }, [paidNow])
   if (!e) return <NotFound what="Event" />
   const openTab = (t: string, adding = false) => { setTab(t); setStartAdding(adding) }
   const onAction = (a: string) => {
@@ -429,7 +434,9 @@ export function EventDetail() {
   const locked = e.status === 'closed'
   const extraCfs = lookups.custom_fields.filter(c => c.record_type === 'event' && !LAID_OUT_EVENT_CFS.has(c.name))
   const paid = rel.payments ? rel.payments.paid / 100 : 0
-  const due = e.amountDue || e.grandTotal
+  // Tripleseat's "Amount Due" line is the whole amount to pay (the Grand Total); "Paid" and "Remaining" follow it.
+  // (The stored amount_due is what is left, as on Tripleseat's locked edit form.)
+  const due = e.grandTotal || e.amountDue || 0
 
   return (
     <div>
@@ -477,7 +484,9 @@ export function EventDetail() {
                 <SectionHead>Financials</SectionHead>
                 <TwoCol left={<Fields rows={[
                   ['F&B Minimum', e.fnbMin ? money(e.fnbMin) : ''], ['Rental Fee', e.rentalFee ? money(e.rentalFee) : ''], ['Forecast', ''],
-                  ['Deposit', e.deposit ? <>{money(e.deposit)}{paid >= e.deposit && <span className="ml-[6px] rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold text-white">Paid</span>}</> : ''],
+                  // Tripleseat: the menu document schedules the deposit, shown "Unpaid" until paid (same green badge)
+                  ['Deposit', e.deposit ? <>{money(e.deposit)}{(paid >= e.deposit || e.moneyLocked) &&
+                    <span className="ml-[6px] rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold text-white">{paid >= e.deposit ? 'Paid' : 'Unpaid'}</span>}</> : ''],
                   ['Actual Amount', money(e.actual)],
                 ]} />} right={<Fields labelWidth={160} rows={[
                   ['Grand Total', money(e.grandTotal)],
@@ -515,7 +524,7 @@ export function EventDetail() {
               {tab === 'tasks' && <TasksTab rel={rel} startAdding={startAdding} />}
               {tab === 'notes' && <NotesTab rel={rel} />}
               {tab === 'log' && <LogTab rel={rel} />}
-              {tab === 'menu' && <MenuSelections eventId={e.id} cf={e.cf} />}
+              {tab === 'menu' && <MenuSelections eventId={e.id} cf={e.cf} onMoney={reloadMoney} />}
             </div>
           </div>
         </>}

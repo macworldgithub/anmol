@@ -24,6 +24,12 @@ async fn main() -> anyhow::Result<()> {
         db: database,
         cfg: Arc::new(cfg.clone()),
     };
+    // events with a menu get their money worked out from it once (later on every menu change)
+    match routes::menus::backfill_money(&st).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!("worked out the money of {n} event(s) from their menus"),
+        Err(e) => tracing::warn!("money from menus not worked out: {e}"),
+    }
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {

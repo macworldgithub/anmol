@@ -37,6 +37,9 @@ export interface EventRow {
   amountDue?: number; perPerson?: number; paymentType?: string; description?: string; deliveryInstructions?: string
   offsiteAddress?: { address1: string; address2: string; city: string; state: string; zip_code: string }
   leadId?: number; meals?: string[]; lostReason?: string; lostDetails?: string; setup?: string; teardown?: string
+  /** The money comes from the menu (as in Tripleseat once there is a document): Deposit, Actual, Grand Total and
+   *  Amount Due are worked out and locked on the edit form. */
+  moneyLocked?: boolean
 }
 /** "Where" column: the event's area, or for an off-site event without one its style (as the live list shows it). */
 export const OFFSITE_WHERE: Partial<Record<EventStyle, string>> = { catering: 'Full-Service', pickup: 'Pick-Up', dropoff: 'Drop-Off' }
