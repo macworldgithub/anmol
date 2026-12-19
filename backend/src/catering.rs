@@ -201,13 +201,65 @@ pub fn course_style(style: &str) -> (&'static str, &'static str) {
     (course, kind)
 }
 
-/// The food record for a menu line: same name; Excel before past-event averages; then the same course and style,
-/// the same course in Buffet, the same course, anything; then the row with more parts.
-pub fn find<'a>(items: &'a [FoodItem], pick: &Pick) -> Option<&'a FoodItem> {
-    let key = norm(&pick.item);
+/// A name as spelled out loud: `norm` with "q" read as "k" and a doubled letter as one, so the menu's
+/// "Beef Keema Pulao" is the food table's "Beef Qeema Pullao" and "Tandori" is "Tandoori".
+pub fn spoken(s: &str) -> String {
+    let mut out = String::new();
+    for c in norm(s).chars().map(|c| if c == 'q' { 'k' } else { c }) {
+        if !out.ends_with(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Whether `a` becomes `b` by one letter added, dropped, changed or two side by side swapped.
+fn one_letter_off(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a == b || a.len().abs_diff(b.len()) > 1 {
+        return a == b;
+    }
+    let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    if a.len() == b.len() {
+        let end = a.len() - a.iter().rev().zip(b.iter().rev()).take_while(|(x, y)| x == y).count();
+        return end == start + 1 || (end == start + 2 && a[start] == b[start + 1] && a[start + 1] == b[start]);
+    }
+    let (short, long) = if a.len() < b.len() { (&a, &b) } else { (&b, &a) };
+    short[start..] == long[start + 1..]
+}
+
+/// The food table name a menu line's item is: the same name, else the same spoken name, else (for names of
+/// 8 letters or more) the one spoken name a letter off ("Karhai" / "Karahi", "Talapia" / "Tilapia"). Where two
+/// names are as close, none is taken: an amount for the wrong dish is worse than none.
+fn food_key(items: &[FoodItem], item: &str) -> Option<String> {
+    let key = norm(item);
     if key.is_empty() {
         return None;
     }
+    if items.iter().any(|f| norm(&f.item) == key) {
+        return Some(key);
+    }
+    let said = spoken(item);
+    let mut same: Vec<String> = items.iter().filter(|f| spoken(&f.item) == said).map(|f| norm(&f.item)).collect();
+    same.sort();
+    same.dedup();
+    if same.len() == 1 {
+        return same.pop();
+    }
+    if !same.is_empty() || said.chars().count() < 8 {
+        return None;
+    }
+    let mut near: Vec<String> =
+        items.iter().filter(|f| one_letter_off(&said, &spoken(&f.item))).map(|f| norm(&f.item)).collect();
+    near.sort();
+    near.dedup();
+    if near.len() == 1 { near.pop() } else { None }
+}
+
+/// The food record for a menu line: same name (see `food_key`); Excel before past-event averages; then the same
+/// course and style, the same course in Buffet, the same course, anything; then the row with more parts.
+pub fn find<'a>(items: &'a [FoodItem], pick: &Pick) -> Option<&'a FoodItem> {
+    let key = food_key(items, &pick.item)?;
     let (course, kind) = course_style(&pick.style);
     items
         .iter()
@@ -1030,6 +1082,28 @@ mod tests {
         let l = calculate(100, &pick("Vegetable Pakora", BUTLER), &items, &r);
         assert_eq!(l.matched, "Appetizer, Butler (Excel row 233)");
         assert_eq!(l.lines[0], "2 Full & 1 Medium Tray");
+    }
+
+    #[test]
+    fn spellings_of_the_same_dish_are_found() {
+        let items: Vec<FoodItem> =
+            serde_json::from_str(include_str!("../seed/food_items.json")).unwrap();
+        let named = |item: &str, style: &str| find(&items, &pick(item, style)).map(|f| f.item.clone());
+        let main = "Main Course - Buffet Style - (X - Station)";
+        // q / k and a doubled letter
+        assert_eq!(named("Beef Keema Pulao", main).as_deref(), Some("Beef Qeema Pullao"));
+        assert_eq!(named("Beef Qeema Pulao", main).as_deref(), Some("Beef Qeema Pullao"));
+        assert_eq!(named("Beef Tandori Boti", BUTLER).as_deref(), Some("Beef Tandoori Boti"));
+        // one letter off
+        assert_eq!(named("Chicken White Karhai", main).as_deref(), Some("Chicken White Karahi"));
+        assert_eq!(named("Fish - Grilled Talapia", main).as_deref(), Some("Fish - Grilled Tilapia"));
+        assert_eq!(named("Paneer Shahlik", BUTLER).as_deref(), Some("Paneer Shashlik"));
+        // the exact name still wins, short names need the exact spelling, and other dishes are not taken
+        assert_eq!(named("Qeema Naan", main).as_deref(), Some("Qeema Naan"));
+        assert_eq!(named("Beef Qeema Karhai", main), None);
+        assert_eq!(named("Chicken Qeema Samosa", BUTLER), None);
+        assert!(one_letter_off("karhai", "karahi") && one_letter_off("abcd", "abdc") && !one_letter_off("abcd", "abef"));
+        assert_eq!(spoken("Beef Qeema Pullao (MOS)"), "befkemapulao");
     }
 
     #[test]
