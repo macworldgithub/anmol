@@ -11,7 +11,7 @@ import { BRAND } from '../brand'
 import { REQUIRED_EVENT_FIELDS, saveAccount, saveBooking, saveContact, saveEvent, saveLead } from '../api/forms'
 import { customField, fmt12, lookups, me, userName, type ApiCustomField } from '../api/store'
 import { TimeInput } from '../components/pickers'
-import { ACCOUNTS, BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, type EventRow } from '../data/seed'
+import { ACCOUNTS, BOOKINGS, CONTACTS, EVENTS, LEADS, OWNERS, TODAY, accountOfContact, contactName, money, type EventRow } from '../data/seed'
 import { STATUS_COLOR } from '../components/ui'
 import { EVENT_STYLES, LEAD_SOURCES, REFERRED_BY, EVENT_TYPES, SETUP_TYPES, DEPOSIT_TYPES, AREAS, PHONE_TYPES, ADDRESS_TYPES, CONTACT_TYPES, STATES, COUNTRIES, SERVICE, LAID_OUT_EVENT_CFS } from '../data/options'
 
@@ -41,7 +41,7 @@ const amount = (v?: number) => (v ? v.toFixed(2) : undefined)
  *  lock); the stored value still goes with the form (the server keeps the worked-out one). */
 const LockedAmount = ({ name, value }: { name: string; value?: number }) => (
   <span className="inline-flex items-center">
-    {'$' + (value ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+    {money(value ?? 0)}
     <FontAwesomeIcon icon={faLock} title="Worked out from the menu" className="ml-[6px] text-[13px] text-primary" />
     <input type="hidden" name={name} value={amount(value) ?? ''} />
   </span>

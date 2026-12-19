@@ -79,7 +79,8 @@ export const contactName = (id: number) => { const c = CONTACTS.find(c => c.id =
 export const contactById = (id: number) => CONTACTS.find(c => c.id === id)
 export const accountById = (id: number) => ACCOUNTS.find(a => a.id === id)
 export const accountOfContact = (id: number) => accountById(contactById(id)?.accountId ?? 0)
-export const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** $1,234.50; a negative amount as -$10.00 (as Tripleseat shows a credit) */
+export const money = (n: number) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const longDate = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 export const shortDate = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: '2-digit' })
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase()
