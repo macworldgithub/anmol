@@ -16,8 +16,32 @@ export class ApiError extends Error {
 let csrf = ''
 export const setCsrf = (t: string) => { csrf = t }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+/** The page is being closed or left (set before any page's own pagehide handler runs: this module loads first). */
+let leaving = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { leaving = true })
+  window.addEventListener('pageshow', () => { leaving = false })
+}
+
+/** Changes on their way to the server (every non-GET request), so a Save button can wait for them. */
+const inFlight = new Set<Promise<unknown>>()
+/** Resolves once every change sent so far has been answered (ok or not), including ones sent meanwhile. */
+export async function writesSettled(): Promise<void> {
+  while (inFlight.size) await Promise.allSettled([...inFlight])
+}
+
+export function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined || opts.form ? 'POST' : 'GET')
+  const p = send<T>(path, method, opts)
+  if (method !== 'GET') {
+    inFlight.add(p)
+    const done = () => { inFlight.delete(p) }
+    p.then(done, done)
+  }
+  return p
+}
+
+async function send<T>(path: string, method: string, opts: { body?: unknown; form?: FormData }): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') headers['X-CSRF-Token'] = csrf
   let body: BodyInit | undefined
@@ -25,7 +49,10 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body) }
   let res: Response
   try {
-    res = await fetch(`/api/v1${path}`, { method, headers, body, credentials: 'same-origin' })
+    // keepalive while the page closes, so a change sent then still reaches the server (only then: the browser
+    // limits keepalive requests to 64 KB in all)
+    const keepalive = leaving && method !== 'GET' && !opts.form && (typeof body !== 'string' || body.length < 60_000)
+    res = await fetch(`/api/v1${path}`, { method, headers, body, credentials: 'same-origin', keepalive })
   } catch {
     throw new ApiError(0, 'network', 'Could not reach the server. Check your connection and try again.')
   }

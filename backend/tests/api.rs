@@ -1333,6 +1333,19 @@ async fn hardening_saved_filters_menu_selections() {
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    // The menu's Save button: asks the sync to send the menu now; stored per event, changes no line.
+    let lines_before = t.get("/events/1011/menu_selections").await;
+    let (s, _) = t.call(Method::POST, "/events/1011/menu_selections/save", None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _) = t.call(Method::POST, "/events/1011/menu_selections/save", None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let saves = t.st.db.collection::<bson::Document>("menu_saves");
+    assert_eq!(saves.count_documents(bson::doc! { "event_id": 1011 }).await.unwrap(), 1);
+    let saved = saves.find_one(bson::doc! { "event_id": 1011 }).await.unwrap().unwrap();
+    assert!(saved.get_str("saved_at").unwrap().ends_with('Z'));
+    assert_eq!(t.get("/events/1011/menu_selections").await, lines_before);
+    let (s, _) = t.call(Method::POST, "/events/999999/menu_selections/save", None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
     // A picklist title or sub-heading that Tripleseat files under "Food" (e.g. "Rice/Noodles") is a heading too,
     // and stays one while its category is kept; choosing another category decides it again.
     let (s, title) = t

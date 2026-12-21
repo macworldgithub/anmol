@@ -131,6 +131,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/events/{id}/menu_selections", get(list).post(create))
         .route("/events/{id}/menu_selections/order", post(order))
+        .route("/events/{id}/menu_selections/save", post(save_now))
         .route("/events/{id}/serviceware", get(serviceware))
         .route("/serviceware/preview", get(preview))
         .route("/events/{id}/catering", get(catering))
@@ -179,6 +180,26 @@ struct Order {
 
 /// Puts the given lines of the event in this order (the rest keep theirs). A line that moved counts as changed
 /// (`updated_at`), so the Tripleseat sync sees the new order and writes it.
+/// The menu's Save button. Every change is already saved as it is made; Save asks the Tripleseat sync to send
+/// the menu now instead of after it has been still for a while (TS_MENU_SETTLE_SECONDS). Kept per event in
+/// `menu_saves`; the sync compares `saved_at` with the menu's newest change.
+async fn save_now(
+    State(st): State<AppState>,
+    u: CurrentUser,
+    Path(id): Path<i64>,
+) -> AppResult<StatusCode> {
+    editable_event(&st, &u, id).await?;
+    st.db
+        .collection::<Document>("menu_saves")
+        .update_one(
+            doc! { "event_id": id },
+            doc! { "$set": { "event_id": id, "saved_at": ts::now_string(), "saved_by": u.id() } },
+        )
+        .upsert(true)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn order(
     State(st): State<AppState>,
     u: CurrentUser,

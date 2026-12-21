@@ -1,13 +1,13 @@
 // The event's Menu Selections tab, laid out like Tripleseat's: one document panel with five sections, each with
 // Qty. / Description / Price / Total lines, "Add from Menu" (picklist items with their prices) and "Add Freehand".
 // Below it, the catering amounts and serviceware worked out from the Food lines, and the equipment counts.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Fuse from 'fuse.js'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faChevronDown, faChevronUp, faEllipsis, faExpand, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { cx } from '../components/kit'
-import { del, get, post, put } from '../api/client'
+import { del, get, post, put, writesSettled } from '../api/client'
 import { useApi } from '../api/related'
 import { errText, isFoodStyle } from '../api/settings'
 import { parseMoney } from '../api/store'
@@ -171,7 +171,7 @@ export function MenuSelections({ eventId, cf, onMoney }: { eventId: number; cf?:
   const calc = new Map((food?.lines ?? []).map(l => [l.pick_id, l]))
   const eqLines = new Map((equip?.lines ?? []).map(l => [l.line_id, l]))
   return (
-    <div className={cx('p-[10px]', TEXT)}>
+    <div data-menu-root className={cx('p-[10px]', TEXT)}>
       <div className="mt-[10px] border border-black/[0.08] bg-white">
         <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}
           className="flex w-full cursor-pointer items-center justify-between px-[10px] py-[7.5px] text-left">
@@ -185,6 +185,7 @@ export function MenuSelections({ eventId, cf, onMoney }: { eventId: number; cf?:
                 calc={calc} eq={eqLines} opts={opts} onChanged={changed} onAddFromMenu={() => setAdding(k)}
                 top={k === 'equipment' && equip && list.some(l => l.section === 'equipment') ? <EquipmentUnits eventId={eventId} report={equip} onChanged={changed} /> : null} />
             ))}
+            {rows && <SaveBar eventId={eventId} onSaved={changed} />}
           </div>
         )}
       </div>
@@ -203,6 +204,47 @@ export function MenuSelections({ eventId, cf, onMoney }: { eventId: number; cf?:
       {adding && (
         <AddFromMenu eventId={eventId} section={adding} picklists={picklists} billing={billing} onClose={() => setAdding(null)} onAdded={changed} />
       )}
+    </div>
+  )
+}
+
+/** The box being typed in, if it is inside `root`: leaving it saves it (each box saves itself on blur). */
+function blurInside(root: HTMLElement | null) {
+  const a = document.activeElement
+  if (a instanceof HTMLElement && root?.contains(a)) a.blur()
+}
+
+/** The menu's Save button. Every change already saves itself as it is made, and the Tripleseat sync sends the menu
+ *  once it has been still for a short while (about 20 seconds). Save finishes the box being typed in, waits for the
+ *  changes on their way, then asks the sync to send the menu now. Leaving the page saves the box being typed in too. */
+function SaveBar({ eventId, onSaved }: { eventId: number; onSaved: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [err, setErr] = useState('')
+  useLayoutEffect(() => {
+    const root = () => ref.current?.closest('[data-menu-root]') as HTMLElement | null
+    const node = root()
+    const leave = () => blurInside(node)
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); blurInside(node) }  // another tab or page: save too
+  }, [])
+  const save = async () => {
+    setErr(''); setState('saving')
+    blurInside(ref.current?.closest('[data-menu-root]') as HTMLElement | null)
+    try {
+      await new Promise(r => setTimeout(r, 0))  // let the box that was left send its change
+      await writesSettled()
+      await post(`/events/${eventId}/menu_selections/save`)
+      setState('saved'); onSaved()
+      setTimeout(() => setState(x => (x === 'saved' ? 'idle' : x)), 10_000)
+    } catch (x) { setErr(errText(x)); setState('idle') }
+  }
+  return (
+    <div ref={ref} className="mt-[15px] flex flex-wrap items-center justify-end gap-[10px]">
+      {state === 'saved' && !err && <span role="status" className="text-[13px] text-[#3c763d]">Saved. Tripleseat is updated within about half a minute.</span>}
+      {err && <span role="alert" className="text-[13px] text-[#a94442]">{err}</span>}
+      <button type="button" className={cx(BTN, 'min-w-[80px] justify-center bg-primary text-white disabled:opacity-60')} disabled={state === 'saving'}
+        onMouseDown={e => e.preventDefault()} onClick={() => void save()}>{state === 'saving' ? 'Saving…' : 'Save'}</button>
     </div>
   )
 }
