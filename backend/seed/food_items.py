@@ -52,7 +52,7 @@ def unit_of(e):
 def container_of(m):
     m = str(m or "").strip()
     u = m.upper().replace(" ", "")
-    return {"FT": "FT", "MT": "MT", "ST": "ST", "QT": "QT", "8OZ": "8 Oz", "16OZ": "16 Oz", "6OZ": "6 Oz",
+    return {"FT": "FT", "MT": "MT", "ST": "ST", "QT": "QT", "8OZ": "8 Oz", "16OZ": "16 Oz", "6OZ": "6 Oz", "4OZ": "4 Oz",
             "PC": "Pcs", "PCS": "Pcs", "PIECES": "Pcs", "PKTS": "Pkts", "PKT": "Pkts", "CS": "Cs", "PACK": "Pack"}.get(u, m or "FT")
 
 
@@ -90,10 +90,12 @@ def excel_rows(path):
         gs = str(g or "")
         mdiv = re.search(r"F\d+/(\d+)", gs)
         per_bread = float(mdiv.group(1)) if mdiv and mdiv.group(1) not in ("16",) else 1.0
-        if per_bread == 32:
-            per_bread = 1.0  # F/32 rows: quarts of a drink, handled by unit
+        per_32 = per_bread == 32  # G = F/32: ounces to quarts (the falooda syrups)
+        if per_32:
+            per_bread = 1.0
         cap = num(h)
-        if cap is None and num(g) is not None:  # Snacks rows typed the capacity in G
+        cap_in_g = cap is None and num(g) is not None
+        if cap_in_g:  # Snacks rows typed the capacity in G
             cap = num(g)
             fixes.append(f"H{r} is empty; the capacity typed in G{r} ({g}) is used")
         if isinstance(l, (int, float)):
@@ -104,10 +106,14 @@ def excel_rows(path):
         # Where the case column divides by K (O = F/K, P = L/K), K is pieces per case, not meat lb per tray.
         k_is_case = any(re.search(r"/K\d+", str(ws[f"{c}{r}"].value or "")) for c in "OP")
         kval = num(ws[f"K{r}"].value) or 0.0
+        # K is meat lb per tray only where the Excel works out a meat total (column N); without N it is not meat
+        # (Sweet Chili Sauce has K = 125, rice K = 5) and no Lb is written.
+        n_cell = ws[f"N{r}"].value
+        meat_row = n_cell not in (None, "")
         row = {
             "row": r, "portion": num(d), "unit": unit_of(ws[f"E{r}"].value), "per_bread": per_bread,
             "capacity": cap, "container": container_of(ws[f"M{r}"].value),
-            "meat_per_tray": 0.0 if k_is_case else kval,
+            "meat_per_tray": 0.0 if k_is_case or not meat_row else kval,
             "case_size": kval if k_is_case else (num(ws[f"J{r}"].value) or 0.0),
             "case_label": str(ws[f"P{r}"].value or "").strip() if not str(ws[f"P{r}"].value or "").startswith("=") else "",
             "status": str(ws[f"Q{r}"].value or "").strip(), "fixes": fixes,
@@ -115,6 +121,14 @@ def excel_rows(path):
         # Ounces or a plain count: column E and the ÷16 in column G sometimes disagree, and once both say ounces
         # where the tray size H can only be pieces (Gulab Jamun, row 1290). H decides, because it is the size of
         # one container: a QT holds about 2 lb (or 32 oz), a Full Tray 7-25 lb (or 40-120 pieces).
+        if per_32 and row["unit"] == "oz" and cap:
+            # The Excel: guests × D oz ÷ 32 = quarts ÷ H. Kept in ounces: ÷ (32 × H) oz.
+            row["unit"], row["capacity"] = "n", cap * 32
+            row["fixes"].append(f"G{r} divides by 32 (oz to QT): {trim(cap * 32)} oz per {row['container']}")
+        if cap_in_g and row["unit"] == "oz" and re.fullmatch(r"=\(?F%d/G%d\)?" % (r, r), str(l or "").replace(" ", "")):
+            # L = F/G with F in ounces: the capacity typed in G is ounces per tray (no ÷16).
+            row["unit"] = "n"
+            row["fixes"].append(f"L{r} = F/G: G{r} ({g}) is ounces per {row['container']}, so no ÷16")
         g_plain = bool(re.fullmatch(r"=(SUM\()?F\d+\)?", gs.replace(" ", "")))
         g_16 = bool(re.search(r"F\d+/16\b", gs))
         m_up, hv = row["container"].upper().replace(" ", ""), cap or 0

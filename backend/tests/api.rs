@@ -1531,7 +1531,7 @@ async fn serviceware_counts_from_rules() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Garden Salad"), "style": style, "guest_count": 0 })),
+            Some(json!({ "quantity": null, "item_id": id_of("Garden Salad"), "style": style, "guest_count": 0 })),
         )
         .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -1540,7 +1540,7 @@ async fn serviceware_counts_from_rules() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Garden Salad"), "style": style, "guest_count": 50 })),
+            Some(json!({ "quantity": null, "item_id": id_of("Garden Salad"), "style": style, "guest_count": 50 })),
         )
         .await;
     assert_eq!(
@@ -1551,7 +1551,7 @@ async fn serviceware_counts_from_rules() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Aloo Pakora"), "style": style })),
+            Some(json!({ "quantity": null, "item_id": id_of("Aloo Pakora"), "style": style })),
         )
         .await;
     assert_eq!(s, StatusCode::CREATED);
@@ -1677,7 +1677,7 @@ async fn catering_amounts_from_the_excel() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Vegetable Pakora"), "style": style })),
+            Some(json!({ "quantity": null, "item_id": id_of("Vegetable Pakora"), "style": style })),
         )
         .await;
     assert_eq!(
@@ -1688,7 +1688,7 @@ async fn catering_amounts_from_the_excel() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "insert" })),
+            Some(json!({ "quantity": null, "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "insert" })),
         )
         .await;
     assert_eq!(
@@ -1700,7 +1700,7 @@ async fn catering_amounts_from_the_excel() {
             Method::POST,
             "/events/1009/menu_selections",
             Some(
-                json!({ "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "boxes" }),
+                json!({ "quantity": null, "item_id": id_of("Chicken Pakora"), "style": style, "packaging": "boxes" }),
             ),
         )
         .await;
@@ -1709,7 +1709,7 @@ async fn catering_amounts_from_the_excel() {
         .call(
             Method::POST,
             "/events/1009/menu_selections",
-            Some(json!({ "item_id": id_of("Copy of Haleem"), "style": style })),
+            Some(json!({ "quantity": null, "item_id": id_of("Copy of Haleem"), "style": style })),
         )
         .await;
     assert_eq!(s, StatusCode::CREATED);
@@ -1734,6 +1734,21 @@ async fn catering_amounts_from_the_excel() {
         (odd["id"].clone(), Some(false))
     );
     assert!(lines[2]["lines"].as_array().unwrap().is_empty());
+
+    // A filled-in Qty is the guests the line is for (Excel amounts for 50, not the event's 200):
+    // 50 × 3.2 oz = 10 lb ÷ 7.5 = 1.33 Full Trays → 1 Full & 1 Small; blank again: the event's 200.
+    let (s, _) = t
+        .call(Method::PUT, &format!("/menu_selections/{}", veg["id"]), Some(json!({ "style": style, "quantity": 50 })))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let r = t.get("/events/1009/catering").await;
+    assert_eq!((r["lines"][0]["guests"].as_i64(), r["lines"][0]["lines"][0].as_str()), (Some(50), Some("1 Full & 1 Small Tray")), "{r}");
+    let (s, _) = t
+        .call(Method::PUT, &format!("/menu_selections/{}", veg["id"]), Some(json!({ "style": style, "quantity": null })))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let r = t.get("/events/1009/catering").await;
+    assert_eq!(r["lines"][0]["lines"][0], "5 Full & 1 Small Tray", "{r}");
 
     // Made on site: the raw ingredients (besan) replace the cooked trays.
     let (s, m) = t

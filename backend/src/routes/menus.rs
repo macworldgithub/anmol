@@ -763,7 +763,7 @@ async fn serviceware(
             id: m.id,
             item: m.name,
             style: m.style,
-            guests: m.guest_count.map(i64::from),
+            guests: food_guests(m.quantity, m.guest_count),
         })
         .collect();
     let (templates, rules) = ware_setup(&st).await?;
@@ -771,6 +771,15 @@ async fn serviceware(
 }
 
 /// The event's Food items (not headings, not the other sections): what the calculators work on.
+/// The guests a Food line is worked out for: its Qty when filled in (Qty is the number of guests the item is
+/// ordered for, as in Tripleseat; a part guest rounds up), else the line's own guest count, else (None) the event's.
+fn food_guests(quantity: Option<f64>, guest_count: Option<i32>) -> Option<i64> {
+    match quantity {
+        Some(q) if q > 0.0 && q.is_finite() => Some((q - 1e-9).ceil().min(100_000.0) as i64),
+        _ => guest_count.map(i64::from),
+    }
+}
+
 async fn food_lines(st: &AppState, event_id: i64) -> AppResult<Vec<MenuSelection>> {
     Ok(find_all::<MenuSelection>(
         &st.db,
@@ -874,7 +883,7 @@ async fn catering(
             id: m.id,
             item: m.name,
             style: m.style,
-            guests: m.guest_count.map(i64::from),
+            guests: food_guests(m.quantity, m.guest_count),
             mos: m.mos,
             packaging: m.packaging,
         })
@@ -1107,6 +1116,17 @@ async fn equipment_units(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn food_lines_follow_their_qty() {
+        assert_eq!(food_guests(Some(135.0), None), Some(135));
+        assert_eq!(food_guests(Some(135.0), Some(50)), Some(135));
+        assert_eq!(food_guests(Some(12.5), None), Some(13));
+        assert_eq!(food_guests(None, Some(50)), Some(50));
+        assert_eq!(food_guests(Some(0.0), Some(50)), Some(50));
+        assert_eq!(food_guests(Some(0.0), None), None);
+        assert_eq!(food_guests(None, None), None);
+    }
 
     #[test]
     fn discounts_like_tripleseat() {

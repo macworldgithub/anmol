@@ -135,7 +135,7 @@ function FoodTable({ recs }: { recs: ReturnType<typeof useRecords<Food>> }) {
   const editFields = (d: Food): EditField[] => [
     { name: 'portion', label: d.unit === 'ft' ? 'Full Trays per guest' : `Portion per guest (${d.unit})`, value: n(d.portion, 5) },
     { name: 'capacity', label: 'One container holds (column H)', value: n(d.capacity, 5) },
-    { name: 'container', label: 'Container (column M)', type: 'select', value: d.container ?? 'FT', options: ['FT', 'MT', 'ST', 'QT', '8 Oz', '16 Oz', '6 Oz', 'Pcs', 'Pkts', 'Cs', 'Pack', ...(d.container && !['FT', 'MT', 'ST', 'QT', '8 Oz', '16 Oz', '6 Oz', 'Pcs', 'Pkts', 'Cs', 'Pack'].includes(d.container) ? [d.container] : [])] },
+    { name: 'container', label: 'Container (column M)', type: 'select', value: d.container ?? 'FT', options: ['FT', 'MT', 'ST', 'QT', '8 Oz', '16 Oz', '6 Oz', '4 Oz', 'Pcs', 'Pkts', 'Cs', 'Pack', ...(d.container && !['FT', 'MT', 'ST', 'QT', '8 Oz', '16 Oz', '6 Oz', '4 Oz', 'Pcs', 'Pkts', 'Cs', 'Pack'].includes(d.container) ? [d.container] : [])] },
     { name: 'meat_per_tray', label: 'Meat lb per tray (column K)', value: n(d.meat_per_tray) },
   ]
   const saveEdit = (r: SRecord<Food>) => (v: Record<string, string>) => recs.update(r, { data: {

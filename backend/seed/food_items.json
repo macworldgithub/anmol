@@ -785,7 +785,7 @@
     "per_bread": 1.0,
     "capacity": 15.0,
     "container": "FT",
-    "meat_per_tray": 15.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "Approved",
@@ -856,7 +856,7 @@
     "per_bread": 1.0,
     "capacity": 15.0,
     "container": "FT",
-    "meat_per_tray": 15.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
@@ -2901,7 +2901,7 @@
   "per_bread": 1.0,
   "capacity": 50.0,
   "container": "FT",
-  "meat_per_tray": 7.0,
+  "meat_per_tray": 0.0,
   "case_size": 0.0,
   "case_label": "",
   "status": "Revise",
@@ -5069,7 +5069,7 @@
     "per_bread": 1.0,
     "capacity": 40.0,
     "container": "MT",
-    "meat_per_tray": 15.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "Approved",
@@ -5728,7 +5728,7 @@
     "unit": "oz",
     "per_bread": 1.0,
     "capacity": 0.4,
-    "container": "4 oz",
+    "container": "4 Oz",
     "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
@@ -6960,7 +6960,7 @@
     "per_bread": 1.0,
     "capacity": 32.0,
     "container": "QT",
-    "meat_per_tray": 125.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
@@ -6978,7 +6978,7 @@
     "per_bread": 1.0,
     "capacity": 32.0,
     "container": "QT",
-    "meat_per_tray": 125.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
@@ -7057,7 +7057,7 @@
     "per_bread": 1.0,
     "capacity": 100.0,
     "container": "FT",
-    "meat_per_tray": 10.0,
+    "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
@@ -7525,7 +7525,7 @@
   "per_bread": 1.0,
   "capacity": 12.5,
   "container": "FT",
-  "meat_per_tray": 5.0,
+  "meat_per_tray": 0.0,
   "case_size": 0.0,
   "case_label": "",
   "status": "Approved",
@@ -7547,7 +7547,7 @@
   "per_bread": 1.0,
   "capacity": 12.5,
   "container": "FT",
-  "meat_per_tray": 5.0,
+  "meat_per_tray": 0.0,
   "case_size": 0.0,
   "case_label": "",
   "status": "Approved",
@@ -25959,15 +25959,17 @@
    {
     "row": 1466,
     "portion": 2.0,
-    "unit": "oz",
+    "unit": "n",
     "per_bread": 1.0,
-    "capacity": 1.0,
+    "capacity": 32.0,
     "container": "QT",
     "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
-    "fixes": [],
+    "fixes": [
+     "G1466 divides by 32 (oz to QT): 32 oz per QT"
+    ],
     "h_is_pieces": false,
     "name": "White Malai Syrup",
     "mos_only": false
@@ -26110,15 +26112,17 @@
    {
     "row": 1477,
     "portion": 2.0,
-    "unit": "oz",
+    "unit": "n",
     "per_bread": 1.0,
-    "capacity": 1.0,
+    "capacity": 32.0,
     "container": "QT",
     "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "",
     "status": "",
-    "fixes": [],
+    "fixes": [
+     "G1477 divides by 32 (oz to QT): 32 oz per QT"
+    ],
     "h_is_pieces": false,
     "name": "Green Syrup",
     "mos_only": false
@@ -26245,15 +26249,17 @@
    {
     "row": 1485,
     "portion": 2.0,
-    "unit": "oz",
+    "unit": "n",
     "per_bread": 1.0,
-    "capacity": 1.0,
+    "capacity": 32.0,
     "container": "QT",
     "meat_per_tray": 0.0,
     "case_size": 0.0,
     "case_label": "-Green Syrup",
     "status": "280",
-    "fixes": [],
+    "fixes": [
+     "G1485 divides by 32 (oz to QT): 32 oz per QT"
+    ],
     "h_is_pieces": false,
     "name": "Yellow Falooda Syrup",
     "mos_only": false
@@ -31330,7 +31336,7 @@
  {
   "row": 1746,
   "portion": 6.0,
-  "unit": "oz",
+  "unit": "n",
   "per_bread": 1.0,
   "capacity": 100.0,
   "container": "FT",
@@ -31339,7 +31345,8 @@
   "case_label": "",
   "status": "",
   "fixes": [
-   "H1746 is empty; the capacity typed in G1746 (100) is used"
+   "H1746 is empty; the capacity typed in G1746 (100) is used",
+   "L1746 = F/G: G1746 (100) is ounces per FT, so no \u00f716"
   ],
   "h_is_pieces": false,
   "course": "Snacks",
@@ -31350,7 +31357,7 @@
    {
     "row": 1747,
     "portion": 6.0,
-    "unit": "oz",
+    "unit": "n",
     "per_bread": 1.0,
     "capacity": 100.0,
     "container": "FT",
@@ -31359,7 +31366,8 @@
     "case_label": "",
     "status": "",
     "fixes": [
-     "H1747 is empty; the capacity typed in G1747 (100) is used"
+     "H1747 is empty; the capacity typed in G1747 (100) is used",
+     "L1747 = F/G: G1747 (100) is ounces per FT, so no \u00f716"
     ],
     "h_is_pieces": false,
     "name": "Asian Zing",
@@ -31368,7 +31376,7 @@
    {
     "row": 1748,
     "portion": 6.0,
-    "unit": "oz",
+    "unit": "n",
     "per_bread": 1.0,
     "capacity": 100.0,
     "container": "FT",
@@ -31377,7 +31385,8 @@
     "case_label": "",
     "status": "",
     "fixes": [
-     "H1748 is empty; the capacity typed in G1748 (100) is used"
+     "H1748 is empty; the capacity typed in G1748 (100) is used",
+     "L1748 = F/G: G1748 (100) is ounces per FT, so no \u00f716"
     ],
     "h_is_pieces": false,
     "name": "Garlic Parmesan",

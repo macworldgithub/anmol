@@ -61,7 +61,7 @@ pub struct Part {
     pub capacity: Option<f64>,
     /// For breads: H is pieces per tray (over 30), not dough per tray.
     pub h_is_pieces: bool,
-    /// FT, MT, ST, QT, "8 Oz", "16 Oz", "6 Oz", Pcs, Pkts, Cs or Pack (column M).
+    /// FT, MT, ST, QT, "8 Oz", "16 Oz", "6 Oz", "4 Oz", Pcs, Pkts, Cs or Pack (column M).
     pub container: String,
     /// Meat lb per tray (column K); 0 when not a meat dish.
     pub meat_per_tray: f64,
@@ -213,6 +213,34 @@ pub fn spoken(s: &str) -> String {
     out
 }
 
+/// A name's words in any order, each spoken (see `spoken`) and without a plural "s": "Roasted Lamb Leg" is
+/// "Lamb Leg Roasted", "Truffles" is "Truffle". Nothing in brackets.
+fn word_set(s: &str) -> Vec<String> {
+    let mut plain = String::new();
+    let mut depth = 0;
+    for c in s.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = (depth - 1).max(0),
+            _ if depth == 0 => plain.push(c),
+            _ => {}
+        }
+    }
+    let mut words: Vec<String> = plain
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let w = spoken(w);
+            match w.strip_suffix('s') {
+                Some(one) if one.chars().count() >= 3 => one.to_string(),
+                _ => w,
+            }
+        })
+        .collect();
+    words.sort();
+    words
+}
+
 /// Whether `a` becomes `b` by one letter added, dropped, changed or two side by side swapped.
 fn one_letter_off(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
@@ -228,8 +256,8 @@ fn one_letter_off(a: &str, b: &str) -> bool {
     short[start..] == long[start + 1..]
 }
 
-/// The food table name a menu line's item is: the same name, else the same spoken name, else (for names of
-/// 8 letters or more) the one spoken name a letter off ("Karhai" / "Karahi", "Talapia" / "Tilapia"). Where two
+/// The food table name a menu line's item is: the same name, else the same spoken name, else the same words in
+/// another order (see `word_set`), else (for names of 8 letters or more) the one spoken name a letter off ("Karhai" / "Karahi", "Talapia" / "Tilapia"). Where two
 /// names are as close, none is taken: an amount for the wrong dish is worse than none.
 fn food_key(items: &[FoodItem], item: &str) -> Option<String> {
     let key = norm(item);
@@ -246,7 +274,18 @@ fn food_key(items: &[FoodItem], item: &str) -> Option<String> {
     if same.len() == 1 {
         return same.pop();
     }
-    if !same.is_empty() || said.chars().count() < 8 {
+    if !same.is_empty() {
+        return None;
+    }
+    let words = word_set(item);
+    let mut reordered: Vec<String> =
+        items.iter().filter(|f| word_set(&f.item) == words).map(|f| norm(&f.item)).collect();
+    reordered.sort();
+    reordered.dedup();
+    if reordered.len() == 1 {
+        return reordered.pop();
+    }
+    if !reordered.is_empty() || said.chars().count() < 8 {
         return None;
     }
     let mut near: Vec<String> =
@@ -496,7 +535,7 @@ fn part_line(
         "MT" => medium_tray_mix(l),
         "ST" => plural(ceil(l), "Small Tray", "Small Trays"),
         "QT" => format!("{} QT", ceil(l)),
-        "8OZ" | "16OZ" | "6OZ" => {
+        "8OZ" | "16OZ" | "6OZ" | "4OZ" => {
             let size = container.trim_end_matches("OZ");
             match ceil(l) {
                 1 => format!("{size} Oz"),
@@ -1082,6 +1121,16 @@ mod tests {
         let l = calculate(100, &pick("Vegetable Pakora", BUTLER), &items, &r);
         assert_eq!(l.matched, "Appetizer, Butler (Excel row 233)");
         assert_eq!(l.lines[0], "2 Full & 1 Medium Tray");
+        // Pani Puri Pipettes (Excel row 270 "Pippets"): 1.5 pc, 45 per FT; sides 0.64 oz in QT (2 lb).
+        let butler = "Appetizer - Butler Style - (X - Servers)";
+        let mut pk = pick("Pani Puri Pipettes", butler);
+        pk.guests = Some(135);
+        let l = calculate(20, &pk, &items, &r);
+        assert_eq!(l.guests, 135);
+        assert_eq!(l.lines[0], "4 Full & 1 Medium Tray 210 Pcs");
+        assert_eq!(l.lines[1], "3 QT Chickpeas");
+        let l = calculate(20, &pick("Pani Puri Pipettes", butler), &items, &r);
+        assert_eq!(l.lines[0], "1 Medium Tray 30 Pcs");
     }
 
     #[test]
@@ -1093,6 +1142,13 @@ mod tests {
         // q / k and a doubled letter
         assert_eq!(named("Beef Keema Pulao", main).as_deref(), Some("Beef Qeema Pullao"));
         assert_eq!(named("Beef Qeema Pulao", main).as_deref(), Some("Beef Qeema Pullao"));
+        // the same words in another order, or a plural
+        assert_eq!(named("Roasted Lamb Leg", main).as_deref(), Some("Lamb Leg Roasted"));
+        assert_eq!(named("Nashville Hot Chicken Sandwich", main).as_deref(), Some("Chicken Nashville Hot Sandwich"));
+        assert_eq!(named("Mini Vegetable Puff Pastry", BUTLER).as_deref(), Some("Vegetable Mini Puff Pastry"));
+        assert_eq!(named("Truffles", "Dessert - Buffet Style - (X - Station)").as_deref(), Some("Truffle"));
+        // a word more or less is not the same dish
+        assert_eq!(named("Penne Rosa Pasta", main), None);
         assert_eq!(named("Beef Tandori Boti", BUTLER).as_deref(), Some("Beef Tandoori Boti"));
         // one letter off
         assert_eq!(named("Chicken White Karhai", main).as_deref(), Some("Chicken White Karahi"));

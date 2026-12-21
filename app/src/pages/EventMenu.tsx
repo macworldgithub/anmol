@@ -393,11 +393,11 @@ function FoodAmounts({ line, calc }: { line: MenuLine; calc?: CateringLine }) {
   const box = 'mt-[3px] rounded-[2.5px] border px-[5px] py-[3px] text-[14px] leading-[20px]'
   const note = 'border-[#faebcc] bg-[#fcf8e3] text-[#8a6d3b]'
   const hint = (t: string) => <p className="mt-[3px] text-[12px] text-muted">{t}</p>
-  if (!calc) return hint('Worked out from the guest count in Catering amounts below.')
+  if (!calc) return hint('Worked out from the Qty (blank: the guest count) in Catering amounts below.')
   if (calc.found && calc.guests === 0) return (
     <>
       <p aria-label={`Amounts for ${line.name}`} className={cx(box, note)}>{NO_GUESTS}</p>
-      {hint("Enter the event's guest count (or this item's own guests below); the amounts then take this note's place, here and in Tripleseat.")}
+      {hint("Enter the Qty (the guests this item is for) or the event's guest count; the amounts then take this note's place, here and in Tripleseat.")}
     </>
   )
   if (calc.found && calc.lines.length) return (
@@ -518,7 +518,7 @@ function LineDetails({ line, styles, calc, eq, opts, save }: {
               {[...styles, ...(line.style && !styles.includes(line.style) ? [line.style] : [])].map(s => <option key={s}>{s}</option>)}
             </select>
           ))}
-          {row('Guests for this item (blank: all)', (
+          {row('Guests for this item (used when Qty is blank)', (
             <input value={g} inputMode="numeric" onChange={e => setG(e.target.value)}
               onBlur={() => { const n = g.trim() ? Number(g) : null; if (n !== line.guest_count) void save({ guest_count: n }) }} className={field} />
           ))}
